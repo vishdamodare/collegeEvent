@@ -168,7 +168,8 @@ function toPublicDetails(raw: unknown, isRegistered: boolean): PublicEventDetail
       codeOfConduct: d.rules?.codeOfConduct || "",
       judgingCriteria: d.rules?.judgingCriteria || "",
     },
-    prizes: (d.rules?.prizes || []).filter((p) => p?.title),
+    // Skip empty placeholder rows ("1st Prize" with no amount or goodies) that older saves kept
+    prizes: (d.rules?.prizes || []).filter((p) => p?.title && (Number(p.cashPrize) > 0 || p.goodies || p.description || !/^\d(st|nd|rd|th) prize$/i.test(p.title.trim()))),
     faqs: (d.rules?.faqs || []).filter((f) => f?.question),
     contact: {
       name: d.contact?.coordinatorName || "",

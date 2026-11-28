@@ -285,7 +285,8 @@ export function QuickEventForm({ categories, initial }: { categories: Category[]
         eligibility: eligibility.trim(),
         instructions: rulesText.trim(),
         judgingCriteria: judging.trim(),
-        prizes: prizes.filter((p) => p.title.trim()).map((p) => ({ ...p, title: p.title.trim() })),
+        // A row only counts as a prize if it has an amount, goodies, or a custom title; the untouched 1st/2nd/3rd rows are dropped
+        prizes: prizes.filter((p) => p.cashPrize || p.goodies?.trim() || (p.title.trim() && !PLACES.includes(p.title.trim()))).map((p) => ({ ...p, title: p.title.trim() })),
         faqs: faqs.filter((f) => f.question.trim()).map((f) => ({ question: f.question.trim(), answer: f.answer.trim() })),
       },
       contact: { ...d.contact, coordinatorName: contactName.trim(), coordinatorEmail: contactEmail.trim(), coordinatorPhone: contactPhone.trim() },
