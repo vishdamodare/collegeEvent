@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { uploadImage } from "@/lib/uploadImage";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { CalendarClock, ChevronDown, ImagePlus, Loader2, MapPin, Plus, Trash2, Users, X } from "lucide-react";
@@ -50,27 +51,7 @@ const toLocalInput = (iso?: unknown) => {
 const toIso = (local: string) => (local ? new Date(local).toISOString() : "");
 const str = (v: unknown) => (typeof v === "string" ? v : "");
 
-// Direct browser -> Cloudinary upload using a server-signed request (see /api/cloudinary/sign)
-async function uploadBanner(file: File): Promise<string> {
-  if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) throw new Error("Please choose a JPG, PNG or WebP image.");
-  if (file.size > 5 * 1024 * 1024) throw new Error("Image must be under 5 MB.");
-  const sig = await fetch("/api/cloudinary/sign", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ folder: "events" }),
-  }).then((r) => r.json());
-  if (!sig.success) throw new Error("Image upload isn't available right now. You can paste an image link instead.");
-  const fd = new FormData();
-  fd.append("file", file);
-  fd.append("api_key", sig.apiKey);
-  fd.append("timestamp", String(sig.timestamp));
-  fd.append("signature", sig.signature);
-  fd.append("folder", sig.folder);
-  const res = await fetch(`https://api.cloudinary.com/v1_1/${sig.cloudName}/image/upload`, { method: "POST", body: fd });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data?.error?.message || "Upload failed. Please try again.");
-  return data.secure_url as string;
-}
+const uploadBanner = (file: File) => uploadImage(file, "events");
 
 function Field({ id, label, hint, error, children }: { id: string; label: string; hint?: string; error?: string; children: React.ReactNode }) {
   return (
@@ -484,7 +465,7 @@ export function QuickEventForm({ categories, initial }: { categories: Category[]
             >
               {uploading ? <Loader2 className="w-6 h-6 animate-spin" /> : <ImagePlus className="w-6 h-6" />}
               <span className="text-[13.5px] font-semibold">{uploading ? "Uploading…" : "Upload a banner image"}</span>
-              <span className="text-[12px] text-white/40">JPG, PNG or WebP · up to 5 MB</span>
+              <span className="text-[12px] text-white/40">JPG, PNG or WebP · up to 4 MB</span>
             </button>
           )}
           <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" aria-label="Upload banner image" onChange={(e) => onFile(e.target.files?.[0])} />

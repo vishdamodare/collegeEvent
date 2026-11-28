@@ -18,7 +18,7 @@ export default function PendingApprovalPage() {
         </div>
         <h2 className="text-[26px] font-anton uppercase mb-2">Pending Approval</h2>
         <p className="text-[14.5px] text-text-muted mb-8 max-w-sm leading-relaxed">
-          Your event organizer application has been received. Our team will review your verification documents within 24-48 hours. We will email you once your account is activated.
+          Your organizer application has been received. Our team will review it within 24-48 hours. Once approved, log in and open “College page” to add your logo, photo and details. Your college page goes live from there.
         </p>
         
         <button 

@@ -11,7 +11,7 @@ const INQUIRY_STATUSES = ["NEW", "READ", "RESOLVED"] as const;
 type InquiryStatus = (typeof INQUIRY_STATUSES)[number];
 
 const ORGANIZER_MESSAGES: Record<OrganizerStatus, string> = {
-  APPROVED: "Your organizer account has been approved. You can now create and manage events.",
+  APPROVED: "Your organizer account has been approved. You can now create and manage events. Open the College page in the menu to add your logo, photo and details.",
   REJECTED: "Your organizer application was not approved. Please contact support if you think this is a mistake.",
   BLOCKED: "Your organizer account has been suspended. Please contact support.",
   PENDING: "Your organizer account is back under review.",

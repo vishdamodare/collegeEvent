@@ -8,10 +8,12 @@ import {
   Loader2,
   Plus,
   Trash2,
-  ExternalLink
+  ExternalLink,
+  Upload
 } from "lucide-react";
 import { updateOrganizerProfile } from "@/actions/admin";
 import { toast } from "sonner";
+import { uploadImage } from "@/lib/uploadImage";
 
 const Instagram = ({ className }: { className?: string }) => (
   <svg
@@ -92,6 +94,20 @@ export default function CollegeProfileClient({ initialProfile, pageDefaults }: C
   const [accent, setAccent] = useState(initialProfile.pageAccent);
 
   const [isPending, startTransition] = useTransition();
+  const [uploading, setUploading] = useState<string | null>(null);
+
+  const upload = async (id: string, file: File | undefined, set: (v: string) => void) => {
+    if (!file) return;
+    setUploading(id);
+    try {
+      set(await uploadImage(file, "colleges"));
+      toast.success("Uploaded. Save to publish it.");
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setUploading(null);
+    }
+  };
 
   const handleSave = () => {
     if (!collegeName.trim() || !department.trim()) {
@@ -132,6 +148,21 @@ export default function CollegeProfileClient({ initialProfile, pageDefaults }: C
         <h1 className="text-[28px] font-anton uppercase tracking-wider text-white">College Profile</h1>
         <p className="text-[13px] text-white/40">Manage institutional branding, official contact handles, and campus coordinates.</p>
       </div>
+
+      {(() => {
+        const steps = [["Logo", logo], ["Hero photo", hero], ["Tagline", tagline], ["Location line (Official Address)", address]] as const;
+        const left = steps.filter(([, v]) => !v.trim());
+        return left.length ? (
+          <div role="status" className="rounded-2xl border border-[var(--color-lime)]/30 bg-[var(--color-lime)]/5 p-5">
+            <p className="text-[14px] font-bold text-white">Finish your college page ({steps.length - left.length}/{steps.length})</p>
+            <ul className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-[13px]">
+              {steps.map(([label, v]) => (
+                <li key={label} className={v.trim() ? "text-white/40 line-through" : "text-white/80"}>{v.trim() ? "✓" : "○"} {label}</li>
+              ))}
+            </ul>
+          </div>
+        ) : null;
+      })()}
 
       <div className="rounded-2xl border border-white/10 bg-[#121212]/40 p-6 md:p-8 backdrop-blur-xl relative">
         <div className="space-y-6">
@@ -188,7 +219,7 @@ export default function CollegeProfileClient({ initialProfile, pageDefaults }: C
               ></textarea>
             </div>
             <div>
-              <label className="block text-[13px] font-bold mb-2 text-white/70">Official Address</label>
+              <label className="block text-[13px] font-bold mb-2 text-white/70">Official Address <span className="font-normal text-white/40">(also the location line on your card, e.g. Malad West, Mumbai)</span></label>
               <input 
                 type="text" 
                 value={address}
@@ -304,13 +335,13 @@ export default function CollegeProfileClient({ initialProfile, pageDefaults }: C
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {([
-                { id: "page-logo", label: "Logo", note: "direct https link to an image", value: logo, set: setLogo, contain: true },
-                { id: "page-hero", label: "Hero photo", note: "direct https link to an image", value: hero, set: setHero, contain: false },
+                { id: "page-logo", label: "Logo", note: "square or wide, transparent PNG works best", value: logo, set: setLogo, contain: true },
+                { id: "page-hero", label: "Hero photo", note: "landscape campus photo", value: hero, set: setHero, contain: false },
               ] as const).map((f) => (
                 <div key={f.id}>
                   <label htmlFor={f.id} className={labelCls}>{f.label} <span className="font-normal text-white/40">({f.note})</span></label>
                   <div className="flex gap-3">
-                    <input id={f.id} type="url" value={f.value} onChange={(e) => f.set(e.target.value)} placeholder="https://…" className={fieldCls} />
+                    <input id={f.id} type="url" value={f.value} onChange={(e) => f.set(e.target.value)} placeholder="https://… or upload" className={fieldCls} />
                     {f.value && (
                       <span className="w-12 h-12 shrink-0 rounded-lg bg-white overflow-hidden self-center">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -318,6 +349,11 @@ export default function CollegeProfileClient({ initialProfile, pageDefaults }: C
                       </span>
                     )}
                   </div>
+                  <label className="mt-2 inline-flex items-center gap-1.5 text-[13px] font-semibold text-[var(--color-lime)] hover:underline cursor-pointer focus-within:underline">
+                    {uploading === f.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" /> : <Upload className="w-3.5 h-3.5" aria-hidden="true" />}
+                    {uploading === f.id ? "Uploading…" : `Upload ${f.label.toLowerCase()} (JPG, PNG, WebP, max 4 MB)`}
+                    <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={uploading !== null} onChange={(e) => { upload(f.id, e.target.files?.[0], f.set); e.target.value = ""; }} />
+                  </label>
                 </div>
               ))}
             </div>

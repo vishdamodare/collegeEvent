@@ -3,6 +3,7 @@ import type { NextRequest } from "next/server";
 import { getSessionCookie } from "better-auth/cookies";
 import { prisma } from "@/lib/prisma";
 import { campusBySlug } from "@/lib/campuses";
+import { allCampuses } from "@/lib/colleges";
 
 // Unmatched internal path: rewriting here renders app/not-found.tsx with a real 404 status
 const NOT_FOUND_PATH = "/__not-found";
@@ -17,7 +18,14 @@ async function missingPublicPage(request: NextRequest): Promise<boolean> {
   if (request.method !== "GET" && request.method !== "HEAD") return false;
   const [, section, slug, extra] = request.nextUrl.pathname.split("/");
   if (!slug || extra !== undefined) return false;
-  if (section === "colleges") return !campusBySlug(slug);
+  if (section === "colleges") {
+    if (campusBySlug(slug)) return false;
+    try {
+      return !campusBySlug(slug, await allCampuses());
+    } catch {
+      return false; // DB hiccup: let the page decide
+    }
+  }
   if (section === "events") {
     try {
       // Existence only (drafts still reach the page, which handles organizer previews itself)

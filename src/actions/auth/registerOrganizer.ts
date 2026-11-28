@@ -6,10 +6,20 @@ import { after } from "next/server";
 import { sendOrganizerWelcomeEmail } from "@/lib/email";
 import { organizerSignupSchema } from "@/validators/organizerSignupSchema";
 
-/** Registered colleges for the organizer sign-up dropdown. */
+/**
+ * Colleges organizers can join: every registered college except ones whose only organizers are still awaiting
+ * approval (a self-registered college isn't live until a super admin approves it). Colleges a super admin added
+ * by hand have no organizers yet and are listed.
+ */
 export async function listColleges() {
-  const rows = await prisma.college.findMany({ select: { name: true }, orderBy: { name: "asc" } });
-  return rows.map((r) => r.name);
+  const [rows, orgs] = await Promise.all([
+    prisma.college.findMany({ select: { name: true }, orderBy: { name: "asc" } }),
+    prisma.organizerProfile.findMany({ select: { college: true, verificationStatus: true } }),
+  ]);
+  const key = (s: string) => s.trim().toLowerCase();
+  const has = new Set(orgs.map((o) => key(o.college)));
+  const live = new Set(orgs.filter((o) => o.verificationStatus === "APPROVED").map((o) => key(o.college)));
+  return rows.map((r) => r.name).filter((n) => !has.has(key(n)) || live.has(key(n)));
 }
 
 export async function registerOrganizerAction(formData: unknown) {
@@ -22,18 +32,22 @@ export async function registerOrganizerAction(formData: unknown) {
     };
   }
 
-  const { name, email, phone, password, college: collegeInput, department, position, verificationDocument } = validation.data;
+  const { name, email, phone, password, college: collegeInput, newCollege, department, position, verificationDocument } = validation.data;
 
   try {
-    // Only colleges registered by a super admin can have organizer accounts
+    // Join a listed college, or register a new one (the college record is created below, live only once a super admin approves)
+    const typed = collegeInput.replace(/\s+/g, " ");
     const registered = await prisma.college.findFirst({
-      where: { name: { equals: collegeInput, mode: "insensitive" } },
+      where: { name: { equals: typed, mode: "insensitive" } },
       select: { name: true },
     });
-    if (!registered) {
-      return { success: false, error: "This college isn't registered yet. Ask your college to get registered with CollegeEvent first." };
+    if (newCollege) {
+      if (typed.length < 3 || typed.length > 150) return { success: false, error: "Enter the college's full name (3–150 characters)." };
+      if (registered) return { success: false, error: "This college is already on CollegeEvent. Choose “Join a college” and pick it from the list." };
+    } else if (!registered) {
+      return { success: false, error: "This college isn't listed. Choose “Register my college” to add it." };
     }
-    const college = registered.name;
+    const college = registered?.name ?? typed;
 
     // 2. Check for duplicate email
     const existingUser = await prisma.user.findUnique({
@@ -73,6 +87,7 @@ export async function registerOrganizerAction(formData: unknown) {
             providerId: email,
           },
         }),
+        ...(newCollege ? [prisma.college.create({ data: { name: college } })] : []),
         prisma.organizerProfile.create({
           data: {
             userId: result.user.id,
@@ -80,9 +95,8 @@ export async function registerOrganizerAction(formData: unknown) {
             department,
             position,
             phone,
-            // NOTE: auto-approved because no admin approval screen exists yet;
-            // the admin layout already blocks non-APPROVED organizers.
-            verificationStatus: "APPROVED",
+            // Stays PENDING until a super admin approves it (Super Admin > Organizers); the admin layout blocks the rest.
+            verificationStatus: "PENDING",
             verificationDocument: verificationDocument || null,
           },
         }),

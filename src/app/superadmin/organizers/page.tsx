@@ -12,7 +12,7 @@ export default async function OrganizersPage({ searchParams }: { searchParams: P
   const { status } = await searchParams;
   const active = FILTERS.includes(status as (typeof FILTERS)[number]) ? (status as (typeof FILTERS)[number]) : "ALL";
 
-  const [rows, grouped] = await Promise.all([
+  const [rows, grouped, approvedColleges] = await Promise.all([
     prisma.organizerProfile.findMany({
       where: active === "ALL" ? {} : { verificationStatus: active },
       orderBy: [{ createdAt: "desc" }],
@@ -20,7 +20,9 @@ export default async function OrganizersPage({ searchParams }: { searchParams: P
       include: { user: { select: { id: true, name: true, email: true, createdAt: true, _count: { select: { events: true } } } } },
     }),
     prisma.organizerProfile.groupBy({ by: ["verificationStatus"], _count: true }),
+    prisma.organizerProfile.findMany({ where: { verificationStatus: "APPROVED" }, select: { college: true } }),
   ]);
+  const liveColleges = new Set(approvedColleges.map((c) => c.college.trim().toLowerCase()));
   const counts = new Map(grouped.map((g) => [g.verificationStatus, g._count]));
   const total = grouped.reduce((n, g) => n + g._count, 0);
 
@@ -55,6 +57,9 @@ export default async function OrganizersPage({ searchParams }: { searchParams: P
               <div className="min-w-0 flex gap-4"><Monogram name={o.user.name} size={44} /><div className="min-w-0 space-y-1.5">
                 <p className="font-semibold text-[16px] flex items-center gap-2 flex-wrap">
                   {o.user.name} <StatusBadge value={o.verificationStatus} />
+                  {o.verificationStatus === "PENDING" && !liveColleges.has(o.college.trim().toLowerCase()) && (
+                    <span className="text-[11px] font-bold uppercase tracking-wide px-2 py-0.5 rounded border border-[var(--color-lime)]/40 text-[#FF8A8E]">New college · approving makes its page live</span>
+                  )}
                 </p>
                 <p className="text-[13px] text-sa-fg/60 break-all">{o.user.email}{o.phone ? ` · ${o.phone}` : ""}</p>
                 <p className="text-[13px] text-sa-fg/60">

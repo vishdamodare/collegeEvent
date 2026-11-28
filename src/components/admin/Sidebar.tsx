@@ -3,10 +3,10 @@
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
-import { Award, CalendarDays, HelpCircle, Home, LogOut, ScanLine, Settings, ShieldCheck, Users, X } from "lucide-react";
+import { Award, Building2, CalendarDays, HelpCircle, Home, LogOut, ScanLine, Settings, ShieldCheck, Users, X } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 
-// Organizers do five things; the nav is those five verbs plus settings. Other admin pages
+// Organizers do five things; the nav is those five verbs plus the college page and settings. Other admin pages
 // (analytics, payments, notifications, support) stay reachable from links where they matter.
 const NAV = [
   { href: "/admin", label: "Home", icon: Home },
@@ -14,6 +14,7 @@ const NAV = [
   { href: "/admin/check-in", label: "Check-in", icon: ScanLine },
   { href: "/admin/participants", label: "Participants", icon: Users },
   { href: "/admin/certificates", label: "Certificates", icon: Award },
+  { href: "/admin/college", label: "College page", icon: Building2 },
   { href: "/admin/settings", label: "Settings", icon: Settings },
 ];
 

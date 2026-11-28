@@ -4,7 +4,8 @@ import { prisma } from "@/lib/prisma";
 import { EventStatus, type Prisma } from "@prisma/client";
 import { fuzzyRank } from "@/lib/fuzzy";
 import { auth } from "@/lib/auth";
-import { CAMPUSES, campusFor } from "@/lib/campuses";
+import { campusFor } from "@/lib/campuses";
+import { allCampuses } from "@/lib/colleges";
 import { headers } from "next/headers";
 
 /**
@@ -379,6 +380,7 @@ export async function getDynamicColleges() {
     select: {
       college: true,
       verificationStatus: true,
+      pageHero: true,
       user: {
         select: {
           events: {
@@ -393,12 +395,14 @@ export async function getDynamicColleges() {
     },
   });
 
-  const agg = new Map(CAMPUSES.map((c) => [c.slug, { events: 0, registrations: 0, verified: false, categories: new Set<string>() }]));
+  const campuses = await allCampuses();
+  const agg = new Map(campuses.map((c) => [c.slug, { events: 0, registrations: 0, verified: false, hero: "", categories: new Set<string>() }]));
   for (const org of organizers) {
-    const campus = campusFor(org.college);
+    const campus = campusFor(org.college, campuses);
     if (!campus) continue; // test/demo organizers and unlisted colleges stay off the public site
     const a = agg.get(campus.slug)!;
     if (org.verificationStatus === "APPROVED") a.verified = true;
+    a.hero ||= org.pageHero ?? ""; // the photo set in Admin > College Profile wins over the curated one
     for (const ev of org.user.events) {
       a.events += 1;
       a.registrations += ev._count.registrations;
@@ -406,15 +410,15 @@ export async function getDynamicColleges() {
     }
   }
 
-  return CAMPUSES.map((c) => {
+  return campuses.map((c) => {
     const a = agg.get(c.slug)!;
     return {
       name: c.name,
       short: c.short,
       loc: c.area,
       slug: c.slug,
-      img: c.img,
-      credit: c.credit,
+      img: a.hero || c.img,
+      credit: a.hero ? undefined : c.credit,
       rating: c.rating?.toFixed(1),
       events: String(a.events),
       registrations: String(a.registrations),

@@ -38,6 +38,12 @@ export default async function AdminHome() {
         </p>
       </header>
 
+      {"pageLogo" in profile && (!profile.pageLogo || !profile.pageHero) && (
+        <Link href="/admin/college" className="block rounded-2xl border border-[var(--color-lime)]/30 bg-[var(--color-lime)]/5 px-5 py-4 text-[14px] hover:bg-[var(--color-lime)]/10">
+          <span className="font-bold">Set up your college page.</span> Add your logo and a campus photo so your college gets its card and page. <span className="font-semibold text-[var(--color-lime)]">Open College page →</span>
+        </Link>
+      )}
+
       {/* Focal point: the next event, as a ticket stub */}
       {next ? (
         <section aria-label="Next event" className="relative flex flex-col sm:flex-row rounded-2xl bg-[var(--desk-raised)] border border-[var(--desk-line)] overflow-hidden">

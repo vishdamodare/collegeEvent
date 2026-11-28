@@ -36,6 +36,7 @@ export default function OrganizerAuthPage() {
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [college, setCollege] = useState("");
+  const [newCollege, setNewCollege] = useState(false); // false = join a listed college
   const [colleges, setColleges] = useState<string[] | null>(null); // null = still loading
   useEffect(() => {
     listColleges().then(setColleges).catch(() => setColleges([]));
@@ -68,7 +69,7 @@ export default function OrganizerAuthPage() {
     setIsSubmitting(true);
     setError(null);
     try {
-      const res = await registerOrganizerAction({ name, email, phone, college, department, position, password });
+      const res = await registerOrganizerAction({ name, email, phone, college, newCollege, department, position, password });
       if (!res.success) {
         setError(res.error || "Sign up failed");
         return;
@@ -180,18 +181,40 @@ export default function OrganizerAuthPage() {
           <input type="text" placeholder="Full name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} className={inputClass} aria-label="Full name" />
           <input type="email" placeholder="Official email" autoComplete="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} className={inputClass} aria-label="Official email" />
           <input type="tel" placeholder="Phone number" autoComplete="tel" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} className={inputClass} aria-label="Phone number" />
-          <select
-            value={college}
-            onChange={(e) => setCollege(e.target.value)}
-            aria-label="College or university"
-            className={cn(inputClass, "appearance-none cursor-pointer", !college && "text-text-faint")}
-          >
-            <option value="" disabled>{colleges === null ? "Loading colleges…" : colleges.length ? "Select your college" : "No colleges registered yet"}</option>
-            {(colleges ?? []).map((c) => (
-              <option key={c} value={c}>{c}</option>
+          <div role="group" aria-label="College" className="grid grid-cols-2 gap-1 rounded-xl border border-border bg-card p-1 text-[13px] font-semibold">
+            {([[false, "Join a college"], [true, "Register my college"]] as const).map(([v, label]) => (
+              <button
+                key={label}
+                type="button"
+                aria-pressed={newCollege === v}
+                onClick={() => { setNewCollege(v); setCollege(""); }}
+                className={cn("rounded-lg py-2.5 transition-colors cursor-pointer", newCollege === v ? "bg-[var(--color-lime)] text-white" : "text-text-muted hover:text-text-main")}
+              >
+                {label}
+              </button>
             ))}
-          </select>
-          <p className="text-[12px] text-text-faint -mt-1.5">College not listed? It must be registered with CollegeEvent first. Contact us to get it added.</p>
+          </div>
+          {newCollege ? (
+            <>
+              <input type="text" placeholder="Full college name, e.g. Atharva College of Engineering" value={college} onChange={(e) => setCollege(e.target.value)} className={inputClass} aria-label="College name" />
+              <p className="text-[12px] text-text-faint -mt-1.5">You become this college&apos;s first organizer. Our team approves it, then you add your logo, photo and details and your college page goes live.</p>
+            </>
+          ) : (
+            <>
+              <select
+                value={college}
+                onChange={(e) => setCollege(e.target.value)}
+                aria-label="College or university"
+                className={cn(inputClass, "appearance-none cursor-pointer", !college && "text-text-faint")}
+              >
+                <option value="" disabled>{colleges === null ? "Loading colleges…" : colleges.length ? "Select your college" : "No colleges listed yet"}</option>
+                {(colleges ?? []).map((c) => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
+              </select>
+              <p className="text-[12px] text-text-faint -mt-1.5">Joining as a club or department? Pick your college. Not listed? Choose “Register my college”.</p>
+            </>
+          )}
           <input type="text" placeholder="Department / Club (e.g. Coding Club, CSE Dept)" value={department} onChange={(e) => setDepartment(e.target.value)} className={inputClass} aria-label="Department or club" />
           <select
             value={position}

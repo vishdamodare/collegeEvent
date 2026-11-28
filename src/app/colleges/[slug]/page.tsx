@@ -6,6 +6,7 @@ import { ThemeToggle } from "@/components/shared/ThemeToggle";
 import { MapPin, Globe, Mail, BookOpen, ArrowLeft, ArrowUpRight, BadgeCheck } from "lucide-react";
 import Image from "next/image";
 import { brandFromAccent, campusBySlug, campusFor, normalizeWebsite } from "@/lib/campuses";
+import { allCampuses } from "@/lib/colleges";
 import type { Metadata } from "next";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { absoluteUrl, breadcrumbLd } from "@/lib/seo";
@@ -55,10 +56,10 @@ interface CollegePageProps {
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: CollegePageProps): Promise<Metadata> {
-  const campus = campusBySlug((await params).slug);
+  const campus = campusBySlug((await params).slug, await allCampuses());
   if (!campus) return { title: "College not found — CollegeEvent", robots: { index: false, follow: true } };
   const title = `${campus.name} Events, Fests & Competitions | CollegeEvent`;
-  const description = `Upcoming fests, hackathons and competitions at ${campus.name}, ${campus.area}. See event dates and venues, and register free on CollegeEvent.`;
+  const description = `Upcoming fests, hackathons and competitions at ${campus.name}${campus.area ? `, ${campus.area}` : ""}. See event dates and venues, and register free on CollegeEvent.`;
   const path = `/colleges/${campus.slug}`;
   return {
     title,
@@ -71,6 +72,10 @@ export async function generateMetadata({ params }: CollegePageProps): Promise<Me
 
 export default async function CollegeDetailPage({ params }: CollegePageProps) {
   const { slug } = await params;
+
+  const campuses = await allCampuses();
+  const campus = campusBySlug(slug, campuses);
+  if (!campus) notFound();
 
   // Fetch organizers and match by slug
   const organizers = await prisma.organizerProfile.findMany({
@@ -86,11 +91,8 @@ export default async function CollegeDetailPage({ params }: CollegePageProps) {
     }
   });
 
-  const campus = campusBySlug(slug);
-  if (!campus) notFound();
-
   // All organizer accounts of this campus; the one with the most events supplies the contact/social details
-  const campusOrgs = organizers.filter((org) => campusFor(org.college)?.slug === slug);
+  const campusOrgs = organizers.filter((org) => campusFor(org.college, campuses)?.slug === slug);
   const organizer = [...campusOrgs].sort((x, y) => y.user.events.length - x.user.events.length)[0];
   if (!organizer) notFound();
 
@@ -127,7 +129,7 @@ export default async function CollegeDetailPage({ params }: CollegePageProps) {
       "@type": "CollegeOrUniversity",
       name: campus.name,
       url: absoluteUrl(`/colleges/${campus.slug}`),
-      address: { "@type": "PostalAddress", addressLocality: campus.city, addressRegion: campus.state, addressCountry: "IN" },
+      address: { "@type": "PostalAddress", ...(campus.area && !campus.city ? { streetAddress: campus.area } : {}), ...(campus.city ? { addressLocality: campus.city, addressRegion: campus.state } : {}), addressCountry: "IN" },
       ...(campus.img ? { image: absoluteUrl(campus.img) } : {}),
       // Only the events actually listed on this page
       event: upcomingEvents.slice(0, 20).map((e) => ({
@@ -156,7 +158,7 @@ export default async function CollegeDetailPage({ params }: CollegePageProps) {
   const logo = cms.pageLogo || campus.logo;
   const heroImg = cms.pageHero || campus.img;
   const site = normalizeWebsite(cms.website) ?? campus.site;
-  const tagline = cms.pageTagline || `Fests, hackathons and competitions from ${campus.area}. Find what is on, then register free.`;
+  const tagline = cms.pageTagline || `Fests, hackathons and competitions${campus.area ? ` from ${campus.area}` : ""}. Find what is on, then register free.`;
   const about = cms.description || `${collegeName} hosts its fests, technical events and competitions on CollegeEvent. Browse the schedule, pick an event and register in a minute.`;
   const upcoming = [...upcomingEvents].sort((a, b) => +new Date(a.date) - +new Date(b.date));
   const next = upcoming[0];
@@ -164,7 +166,7 @@ export default async function CollegeDetailPage({ params }: CollegePageProps) {
   const fmt = (d: Date | string, o: Intl.DateTimeFormatOptions) =>
     new Date(d).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", ...o });
   const siteHost = site?.replace(/^https?:\/\//i, "").replace(/\/$/, "");
-  const mapQuery = encodeURIComponent(`${campus.name}, ${campus.area}`);
+  const mapQuery = encodeURIComponent([campus.name, campus.area].filter(Boolean).join(", "));
 
   const nav: [string, string][] = [
     ["About", "#about"],
@@ -195,7 +197,7 @@ export default async function CollegeDetailPage({ params }: CollegePageProps) {
             </span>
             <span className="min-w-0">
               <span className="block font-anton text-base sm:text-lg leading-tight truncate">{collegeName}</span>
-              <span className="block text-xs text-[color:var(--c-faint)]">{campus.area}</span>
+              {campus.area && <span className="block text-xs text-[color:var(--c-faint)]">{campus.area}</span>}
             </span>
           </a>
           <nav aria-label="College sections" className="order-3 md:order-none w-full md:w-auto md:ml-auto flex items-center gap-6 overflow-x-auto whitespace-nowrap py-1 text-sm font-medium text-[color:var(--c-muted)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -403,7 +405,7 @@ export default async function CollegeDetailPage({ params }: CollegePageProps) {
             <div>
               <h2 className="font-anton text-[clamp(28px,3.4vw,44px)] leading-tight mb-8">Find us</h2>
               <ul className="space-y-5">
-                <li className="flex gap-3"><MapPin className="w-5 h-5 text-[var(--dt)] mt-0.5 shrink-0" /><span>{collegeName}<br /><span className="text-[color:var(--c-faint)]">{campus.area}, {state}</span></span></li>
+                <li className="flex gap-3"><MapPin className="w-5 h-5 text-[var(--dt)] mt-0.5 shrink-0" /><span>{collegeName}<br /><span className="text-[color:var(--c-faint)]">{[campus.area, state].filter(Boolean).join(", ")}</span></span></li>
                 <li className="flex gap-3"><Mail className="w-5 h-5 text-[var(--dt)] mt-0.5 shrink-0" /><a href={`mailto:${organizer.user.email}`} className="hover:text-[var(--dt)] break-all">{organizer.user.email}</a></li>
                 <li className="flex gap-3"><BookOpen className="w-5 h-5 text-[var(--dt)] mt-0.5 shrink-0" /><span>{organizer.department}</span></li>
                 {site && (

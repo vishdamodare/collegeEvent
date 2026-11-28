@@ -2,6 +2,7 @@ import type { MetadataRoute } from "next";
 import { EventStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { campusFor } from "@/lib/campuses";
+import { allCampuses } from "@/lib/colleges";
 import { indexableTopics } from "@/lib/seo-topics";
 import { absoluteUrl } from "@/lib/seo";
 
@@ -15,7 +16,7 @@ export const revalidate = 3600;
  */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // A cold/unreachable DB must not fail the build or the route: fall back to static URLs only
-  const [events, organizers, topics] = await Promise.all([
+  const [events, organizers, topics, campusList] = await Promise.all([
     prisma.event.findMany({
       where: { status: { in: [EventStatus.PUBLISHED, EventStatus.COMPLETED] } },
       select: { slug: true, updatedAt: true },
@@ -23,15 +24,16 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     }),
     prisma.organizerProfile.findMany({ select: { college: true, updatedAt: true } }),
     indexableTopics(),
+    allCampuses(),
   ]).catch((err) => {
     console.error("sitemap: DB unavailable, serving static URLs only:", err);
-    return [[], [], []] as [{ slug: string; updatedAt: Date }[], { college: string | null; updatedAt: Date }[], Awaited<ReturnType<typeof indexableTopics>>];
+    return [[], [], [], []] as [{ slug: string; updatedAt: Date }[], { college: string | null; updatedAt: Date }[], Awaited<ReturnType<typeof indexableTopics>>, Awaited<ReturnType<typeof allCampuses>>];
   });
 
   // Same mapping the /colleges pages use (free-typed college names -> curated campus slugs)
   const campuses = new Map<string, Date>();
   for (const o of organizers) {
-    const slug = campusFor(o.college)?.slug;
+    const slug = campusFor(o.college, campusList)?.slug;
     if (slug && (!campuses.has(slug) || campuses.get(slug)! < o.updatedAt)) campuses.set(slug, o.updatedAt);
   }
   const latestEvent = events.reduce<Date | undefined>((m, e) => (!m || e.updatedAt > m ? e.updatedAt : m), undefined);

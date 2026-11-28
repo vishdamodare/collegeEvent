@@ -21,6 +21,7 @@ export const organizerSignupSchema = z.object({
     .min(8, { message: "Password must be at least 8 characters" }),
 
   // Institution Info
+  newCollege: z.boolean().optional(), // true = register this college (pending approval); false/absent = join a listed one
   college: z.string().trim().min(1, { message: "College / University is required" }),
   department: z.string().trim().min(1, { message: "Department or club is required" }),
   position: z.string().trim().min(1, { message: "Please select your role" }),

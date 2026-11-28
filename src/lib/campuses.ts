@@ -86,13 +86,15 @@ export const CAMPUSES: Campus[] = [
   // },
 ];
 
-/** The listed campus an organizer's free-text college belongs to, or undefined if it isn't one of them. */
-export function campusFor(college: string | null | undefined): Campus | undefined {
+/** The listed campus an organizer's free-text college belongs to, or undefined if it isn't one of them. `list` adds the DB-registered colleges (see lib/colleges.ts). */
+export function campusFor(college: string | null | undefined, list: Campus[] = CAMPUSES): Campus | undefined {
   const c = college?.trim();
-  return c ? CAMPUSES.find((x) => x.match.test(c)) : undefined;
+  return c ? list.find((x) => x.match.test(c)) : undefined;
 }
 
-export const campusBySlug = (slug: string): Campus | undefined => CAMPUSES.find((c) => c.slug === slug);
+export const campusBySlug = (slug: string, list: Campus[] = CAMPUSES): Campus | undefined => list.find((c) => c.slug === slug);
+
+export const slugify = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
 
 const mix = (hex: string, to: number, amt: number) => {
   const n = parseInt(hex.slice(1), 16);
