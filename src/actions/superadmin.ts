@@ -166,3 +166,85 @@ export async function registerCollege(name: string) {
     return { error: "Could not register the college. Please try again." };
   }
 }
+
+const REVALIDATE_PUBLIC = () => {
+  revalidatePath("/superadmin", "layout");
+  revalidatePath("/colleges", "layout");
+  revalidatePath("/events");
+  revalidatePath("/");
+};
+
+/** Rename a college everywhere: the College record and every organizer profile that uses the old name (so its public page keeps working). */
+export async function renameCollege(collegeId: string, name: string) {
+  try {
+    await requireSuperAdmin("throw");
+  } catch {
+    return { error: "Not allowed." };
+  }
+  const clean = name.trim().replace(/\s+/g, " ");
+  if (clean.length < 3 || clean.length > 150) return { error: "Enter the college's full name (3–150 characters)." };
+  try {
+    const college = await prisma.college.findUnique({ where: { id: collegeId }, select: { name: true } });
+    if (!college) return { error: "College not found." };
+    const dupe = await prisma.college.findFirst({ where: { name: { equals: clean, mode: "insensitive" }, NOT: { id: collegeId } }, select: { id: true } });
+    if (dupe) return { error: "Another college already has this name." };
+    await prisma.$transaction([
+      prisma.college.update({ where: { id: collegeId }, data: { name: clean } }),
+      prisma.organizerProfile.updateMany({ where: { college: { equals: college.name, mode: "insensitive" } }, data: { college: clean } }),
+    ]);
+    REVALIDATE_PUBLIC();
+    return { success: true };
+  } catch (err) {
+    console.error("renameCollege failed:", err);
+    return { error: "Could not rename the college." };
+  }
+}
+
+/**
+ * Permanently delete a college: its public page and card, its organizer accounts, and (through them) their events,
+ * registrations and tickets. Super admin accounts are never touched. Irreversible.
+ */
+export async function deleteCollege(collegeId: string) {
+  try {
+    await requireSuperAdmin("throw");
+  } catch {
+    return { error: "Not allowed." };
+  }
+  try {
+    const college = await prisma.college.findUnique({ where: { id: collegeId }, select: { name: true } });
+    if (!college) return { error: "College not found." };
+    const organizers = await prisma.organizerProfile.findMany({
+      where: { college: { equals: college.name, mode: "insensitive" }, user: { role: "ORGANIZER" } },
+      select: { userId: true },
+    });
+    await prisma.$transaction([
+      prisma.user.deleteMany({ where: { id: { in: organizers.map((o) => o.userId) }, role: "ORGANIZER" } }),
+      prisma.college.delete({ where: { id: collegeId } }),
+    ]);
+    REVALIDATE_PUBLIC();
+    return { success: true };
+  } catch (err) {
+    console.error("deleteCollege failed:", err);
+    return { error: "Could not delete the college." };
+  }
+}
+
+/** Permanently delete one organizer account with its events, registrations and tickets. Never a super admin, never yourself. */
+export async function deleteOrganizer(userId: string) {
+  let admin;
+  try {
+    admin = await requireSuperAdmin("throw");
+  } catch {
+    return { error: "Not allowed." };
+  }
+  if (userId === admin.id) return { error: "You can't delete your own account." };
+  try {
+    const { count } = await prisma.user.deleteMany({ where: { id: userId, role: "ORGANIZER" } });
+    if (!count) return { error: "Organizer not found." };
+    REVALIDATE_PUBLIC();
+    return { success: true };
+  } catch (err) {
+    console.error("deleteOrganizer failed:", err);
+    return { error: "Could not delete the organizer." };
+  }
+}

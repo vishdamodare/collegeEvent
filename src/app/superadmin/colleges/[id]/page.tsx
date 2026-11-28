@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { requireSuperAdmin } from "@/lib/superadmin";
-import { Monogram, StatusBadge } from "@/components/superadmin/Controls";
+import { CollegeActions, Monogram, OrganizerActions, StatusBadge } from "@/components/superadmin/Controls";
 
 export const dynamic = "force-dynamic";
 
@@ -23,7 +23,7 @@ export default async function CollegeDetailPage({ params }: { params: Promise<{ 
     include: {
       user: {
         select: {
-          id: true, name: true, email: true, createdAt: true,
+          id: true, name: true, email: true, role: true, createdAt: true,
           events: {
             orderBy: { date: "desc" },
             select: { id: true, title: true, slug: true, date: true, status: true, capacity: true, category: { select: { name: true } }, _count: { select: { registrations: { where: { status: { not: "CANCELLED" } } } } } },
@@ -51,6 +51,7 @@ export default async function CollegeDetailPage({ params }: { params: Promise<{ 
             <p className="text-sa-fg/50 text-[14px] mt-1.5">Registered on {fmt(college.createdAt)}</p>
           </div>
         </div>
+        <CollegeActions id={college.id} name={college.name} organizers={organizers.filter((o) => o.user.role === "ORGANIZER").length} events={organizers.filter((o) => o.user.role === "ORGANIZER").reduce((n, o) => n + o.user.events.length, 0)} />
         <dl className="grid grid-cols-2 sm:grid-cols-4 rounded-2xl border border-sa-fg/10 bg-sa-card/60 divide-x divide-sa-fg/10 [&>div:nth-child(n+3)]:max-sm:border-t [&>div:nth-child(n+3)]:max-sm:border-sa-fg/10 max-sm:[&>div:nth-child(3)]:border-l-0">
           {stats.map(([label, n]) => (
             <div key={label} className="p-4 sm:p-5">
@@ -84,6 +85,7 @@ export default async function CollegeDetailPage({ params }: { params: Promise<{ 
                   <p className="text-[12px] text-sa-fg/40">
                     Joined {fmt(o.user.createdAt)}, created {o.user.events.length} event{o.user.events.length === 1 ? "" : "s"}
                   </p>
+                  <div className="pt-2"><OrganizerActions userId={o.user.id} status={o.verificationStatus} name={o.user.name} canDelete={o.user.role === "ORGANIZER"} events={o.user.events.length} /></div>
                 </div>
               </li>
             ))}

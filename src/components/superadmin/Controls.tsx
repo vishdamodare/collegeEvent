@@ -2,12 +2,12 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Building2, CalendarDays, ClipboardList, Inbox, LayoutDashboard, Moon, ShieldCheck, Sun, Users } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
-import { registerCollege, deleteEventAsSuperAdmin, deleteInquiryAsSuperAdmin, setEventStatus, setInquiryStatus, setOrganizerStatus } from "@/actions/superadmin";
+import { registerCollege, deleteCollege, deleteOrganizer, renameCollege, deleteEventAsSuperAdmin, deleteInquiryAsSuperAdmin, setEventStatus, setInquiryStatus, setOrganizerStatus } from "@/actions/superadmin";
 
 /**
  * Theme for the super admin area. The site-wide theme is pinned to dark (so a saved site theme can't leak in),
@@ -190,7 +190,7 @@ function useAct() {
 
 const btn = "px-3.5 py-2.5 sm:py-2 rounded-lg text-[12.5px] font-bold transition disabled:opacity-50 cursor-pointer";
 
-export function OrganizerActions({ userId, status, name }: { userId: string; status: string; name: string }) {
+export function OrganizerActions({ userId, status, name, canDelete = false, events = 0 }: { userId: string; status: string; name: string; canDelete?: boolean; events?: number }) {
   const { pending, run } = useAct();
   const set = (s: string, msg: string) => run(() => setOrganizerStatus(userId, s), msg);
   return (
@@ -214,6 +214,55 @@ export function OrganizerActions({ userId, status, name }: { userId: string; sta
           Block
         </button>
       )}
+      {canDelete && (
+        <button
+          disabled={pending}
+          onClick={() =>
+            confirm(`PERMANENTLY delete ${name}?\n\nThis also deletes their ${events} event(s) with all registrations and tickets. This cannot be undone.`) &&
+            run(() => deleteOrganizer(userId), `${name} deleted`)
+          }
+          className={`${btn} border border-red-500/40 text-red-400 hover:bg-red-500/10`}
+        >
+          Delete
+        </button>
+      )}
+    </div>
+  );
+}
+
+export function CollegeActions({ id, name, organizers, events }: { id: string; name: string; organizers: number; events: number }) {
+  const { pending, run } = useAct();
+  const router = useRouter();
+  return (
+    <div className="flex flex-wrap gap-2">
+      <button
+        disabled={pending}
+        onClick={() => {
+          const next = prompt("New name for this college:", name);
+          if (next && next.trim() && next.trim() !== name) run(() => renameCollege(id, next), "College renamed");
+        }}
+        className={`${btn} border border-sa-fg/15 text-sa-fg hover:bg-sa-fg/5`}
+      >
+        Rename
+      </button>
+      <button
+        disabled={pending}
+        onClick={() => {
+          const typed = prompt(
+            `PERMANENTLY delete "${name}"?\n\nThis removes its public page and card, its ${organizers} organizer account(s) and their ${events} event(s) with all registrations and tickets. This cannot be undone.\n\nType the college name to confirm:`
+          );
+          if (typed === null) return;
+          if (typed.trim() !== name) return void toast.error("The name didn't match, nothing was deleted.");
+          run(async () => {
+            const res = await deleteCollege(id);
+            if (res.success) router.push("/superadmin/colleges");
+            return res;
+          }, "College deleted");
+        }}
+        className={`${btn} border border-red-500/40 text-red-400 hover:bg-red-500/10`}
+      >
+        Delete college
+      </button>
     </div>
   );
 }
@@ -224,6 +273,9 @@ export function EventActions({ id, status, title, registrations, slug }: { id: s
     <div className="flex flex-wrap gap-2">
       <Link href={`/events/${slug}`} target="_blank" className={`${btn} border border-sa-fg/15 text-sa-fg hover:bg-sa-fg/5`}>
         View
+      </Link>
+      <Link href={`/admin/events/${id}/edit`} className={`${btn} border border-sa-fg/15 text-sa-fg hover:bg-sa-fg/5`}>
+        Edit
       </Link>
       {status === "PUBLISHED" ? (
         <button

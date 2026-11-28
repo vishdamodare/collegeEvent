@@ -17,7 +17,7 @@ export default async function OrganizersPage({ searchParams }: { searchParams: P
       where: active === "ALL" ? {} : { verificationStatus: active },
       orderBy: [{ createdAt: "desc" }],
       take: 200,
-      include: { user: { select: { id: true, name: true, email: true, createdAt: true, _count: { select: { events: true } } } } },
+      include: { user: { select: { id: true, name: true, email: true, role: true, createdAt: true, _count: { select: { events: true } } } } },
     }),
     prisma.organizerProfile.groupBy({ by: ["verificationStatus"], _count: true }),
     prisma.organizerProfile.findMany({ where: { verificationStatus: "APPROVED" }, select: { college: true } }),
@@ -78,7 +78,7 @@ export default async function OrganizersPage({ searchParams }: { searchParams: P
                   )}
                 </p>
               </div></div>
-              <OrganizerActions userId={o.user.id} status={o.verificationStatus} name={o.user.name} />
+              <OrganizerActions userId={o.user.id} status={o.verificationStatus} name={o.user.name} canDelete={o.user.role === "ORGANIZER"} events={o.user._count.events} />
             </li>
           ))}
         </ul>
