@@ -611,6 +611,8 @@ export async function updateOrganizerProfile(data: OrganizerProfileData) {
   if (d.pageCredentials !== undefined) page.pageCredentials = d.pageCredentials === null ? Prisma.JsonNull : d.pageCredentials;
 
   try {
+    const before = await prisma.organizerProfile.findUnique({ where: { userId: user.id }, select: { college: true } });
+
     await prisma.user.update({
       where: { id: user.id },
       data: { name },
@@ -621,6 +623,17 @@ export async function updateOrganizerProfile(data: OrganizerProfileData) {
       update: { college, department, position, phone, description, website, instagram, linkedin, address, ...page },
       create: { userId: user.id, college, department, position, phone, description, website, instagram, linkedin, address, ...page },
     });
+
+    // Renaming the college must carry the public page with it: register the new name, drop the old record once unused
+    const clean = (v: string) => v.trim().replace(/\s+/g, " ");
+    const oldName = before ? clean(before.college) : "";
+    const newName = clean(college);
+    if (oldName && newName && oldName.toLowerCase() !== newName.toLowerCase()) {
+      const exists = await prisma.college.findFirst({ where: { name: { equals: newName, mode: "insensitive" } }, select: { id: true } });
+      if (!exists) await prisma.college.create({ data: { name: newName } });
+      const stillUsed = await prisma.organizerProfile.count({ where: { college: { equals: oldName, mode: "insensitive" } } });
+      if (!stillUsed) await prisma.college.deleteMany({ where: { name: { equals: oldName, mode: "insensitive" } } });
+    }
 
     revalidatePath("/admin/profile");
     revalidatePath("/admin/college");
