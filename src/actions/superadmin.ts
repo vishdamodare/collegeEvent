@@ -29,8 +29,15 @@ export async function setOrganizerStatus(userId: string, status: string) {
   const next = status as OrganizerStatus;
 
   try {
-    const profile = await prisma.organizerProfile.findUnique({ where: { userId }, select: { id: true } });
+    const profile = await prisma.organizerProfile.findUnique({ where: { userId }, select: { id: true, college: true } });
     if (!profile) return { error: "Organizer not found." };
+
+    // Approving an organizer is what makes their college's page and card go live: make sure it's a registered college
+    if (next === "APPROVED") {
+      const name = profile.college.trim().replace(/\s+/g, " ");
+      const exists = await prisma.college.findFirst({ where: { name: { equals: name, mode: "insensitive" } }, select: { id: true } });
+      if (!exists && name) await prisma.college.create({ data: { name } });
+    }
 
     await prisma.$transaction([
       prisma.organizerProfile.update({
