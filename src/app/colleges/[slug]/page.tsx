@@ -97,13 +97,8 @@ export default async function CollegeDetailPage({ params }: CollegePageProps) {
   if (!organizer) notFound();
 
   const collegeName = campus.name;
-  // Skip events held at a different listed campus (e.g. an IIT Bombay fest filed under this organizer)
-  const events = campusOrgs
-    .flatMap((org) => org.user.events)
-    .filter((e) => {
-      const heldAt = campusFor(e.location);
-      return !heldAt || heldAt.slug === slug;
-    });
+  // Every event an organizer of this college publishes is listed here, wherever its venue is
+  const events = campusOrgs.flatMap((org) => org.user.events);
   const now = new Date();
   const upcomingEvents = events.filter(e => new Date(e.date) >= now);
   const pastEvents = events.filter(e => new Date(e.date) < now);
