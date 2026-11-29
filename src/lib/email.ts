@@ -189,6 +189,22 @@ export async function sendTeamInviteEmail({ to, inviterName, college, roleLabel,
   });
 }
 
+/** A super admin's answer to a homepage contact inquiry. Replies to this email land in EMAIL_REPLY_TO (the support inbox). */
+export async function sendInquiryReplyEmail({ to, name, subject, reply, original }: { to: string; name: string; subject: string; reply: string; original: string }) {
+  const content = `
+    <p>Hi ${esc(name)},</p>
+    <div style="white-space:pre-wrap;margin:0 0 24px;">${esc(reply)}</div>
+    <p style="font-size:13px;color:#555555;margin:0 0 6px;">Your message to us:</p>
+    <blockquote style="margin:0;padding:10px 14px;border-left:3px solid #E2E6F3;color:#555555;font-size:14px;white-space:pre-wrap;">${esc(original)}</blockquote>
+  `;
+  return sendEmail({
+    to,
+    subject: `Re: ${subject}`,
+    html: emailWrapper("We replied to your message", content),
+    text: `Hi ${name},\n\n${reply}\n\n--- Your message to us ---\n${original}`,
+  });
+}
+
 /** The 4-digit code people enter to prove they own the email they are signing up with. */
 export async function sendSignupCodeEmail(to: string, code: string) {
   const content = `

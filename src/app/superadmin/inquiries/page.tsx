@@ -6,7 +6,7 @@ import { InquiryActions, Monogram, StatusBadge } from "@/components/superadmin/C
 
 export const dynamic = "force-dynamic";
 
-const FILTERS = ["ALL", "NEW", "READ", "RESOLVED"] as const;
+const FILTERS = ["ALL", "NEW", "READ", "REPLIED", "RESOLVED"] as const;
 
 export default async function InquiriesPage({ searchParams }: { searchParams: Promise<{ status?: string; q?: string }> }) {
   await requireSuperAdmin();

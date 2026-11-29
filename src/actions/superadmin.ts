@@ -4,10 +4,11 @@ import { revalidatePath } from "next/cache";
 import { EventStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireSuperAdmin } from "@/lib/superadmin";
+import { sendInquiryReplyEmail } from "@/lib/email";
 
 const ORGANIZER_STATUSES = ["PENDING", "APPROVED", "REJECTED", "BLOCKED"] as const;
 type OrganizerStatus = (typeof ORGANIZER_STATUSES)[number];
-const INQUIRY_STATUSES = ["NEW", "READ", "RESOLVED"] as const;
+const INQUIRY_STATUSES = ["NEW", "READ", "REPLIED", "RESOLVED"] as const;
 type InquiryStatus = (typeof INQUIRY_STATUSES)[number];
 
 const ORGANIZER_MESSAGES: Record<OrganizerStatus, string> = {
@@ -126,6 +127,33 @@ export async function setInquiryStatus(inquiryId: string, status: string) {
   } catch (err) {
     console.error("setInquiryStatus failed:", err);
     return { error: "Could not update the inquiry." };
+  }
+}
+
+/** Email a reply to the person who sent a homepage inquiry, then mark it REPLIED (a RESOLVED one stays resolved). */
+export async function replyToInquiry(inquiryId: string, message: string) {
+  try {
+    await requireSuperAdmin("throw");
+  } catch {
+    return { error: "Not allowed." };
+  }
+  const reply = (message ?? "").trim();
+  if (reply.length < 2) return { error: "Write a reply first." };
+  if (reply.length > 5000) return { error: "Reply is too long (max 5000 characters)." };
+
+  try {
+    const inq = await prisma.inquiry.findUnique({ where: { id: inquiryId } });
+    if (!inq) return { error: "Inquiry not found." };
+
+    const sent = await sendInquiryReplyEmail({ to: inq.email, name: inq.name, subject: inq.subject, reply, original: inq.message });
+    if (!sent.success) return { error: "The email could not be sent. Nothing was changed, so please try again." };
+
+    if (inq.status !== "RESOLVED") await prisma.inquiry.update({ where: { id: inquiryId }, data: { status: "REPLIED" } });
+    revalidatePath("/superadmin", "layout");
+    return { success: true };
+  } catch (err) {
+    console.error("replyToInquiry failed:", err);
+    return { error: "Could not send the reply." };
   }
 }
 

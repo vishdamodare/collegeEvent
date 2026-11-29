@@ -7,7 +7,7 @@ import { useEffect, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Building2, CalendarDays, ClipboardList, Inbox, LayoutDashboard, Moon, ShieldCheck, Sun, Users } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
-import { registerCollege, deleteCollege, deleteOrganizer, renameCollege, deleteEventAsSuperAdmin, deleteInquiryAsSuperAdmin, setEventStatus, setInquiryStatus, setOrganizerStatus } from "@/actions/superadmin";
+import { registerCollege, deleteCollege, deleteOrganizer, renameCollege, deleteEventAsSuperAdmin, deleteInquiryAsSuperAdmin, replyToInquiry, setEventStatus, setInquiryStatus, setOrganizerStatus } from "@/actions/superadmin";
 
 /**
  * Theme for the super admin area. The site-wide theme is pinned to dark (so a saved site theme can't leak in),
@@ -158,6 +158,7 @@ const BADGE: Record<string, string> = {
   STUDENT: "bg-sa-fg/5 text-sa-fg/60 border-sa-fg/15",
   NEW: "bg-amber-400/10 text-amber-300 border-amber-400/30",
   READ: "bg-blue-500/10 text-blue-300 border-blue-500/25",
+  REPLIED: "bg-violet-500/10 text-violet-300 border-violet-500/25",
   RESOLVED: "bg-green-500/10 text-green-400 border-green-500/25",
 };
 
@@ -305,16 +306,33 @@ export function EventActions({ id, status, title, registrations, slug }: { id: s
   );
 }
 
-export function InquiryActions({ id, status, email, subject }: { id: string; status: string; email: string; subject: string }) {
+export function InquiryActions({ id, status, email }: { id: string; status: string; email: string; subject?: string }) {
   const { pending, run } = useAct();
   const set = (s: string, msg: string) => run(() => setInquiryStatus(id, s), msg);
-  const mailto = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(`Re: ${subject}`)}`;
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState("");
+  const send = () =>
+    start(async () => {
+      try {
+        const res = await replyToInquiry(id, text);
+        if (res?.error) toast.error(res.error);
+        else {
+          toast.success(`Reply sent to ${email}`);
+          setText("");
+          setOpen(false);
+        }
+      } catch {
+        toast.error("Something went wrong. Please try again.");
+      }
+    });
+  const [sending, start] = useTransition();
 
   return (
+    <div className="space-y-3">
     <div className="flex flex-wrap gap-2">
-      <a href={mailto} className={`${btn} border border-sa-fg/15 text-sa-fg hover:bg-sa-fg/5`}>
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className={`${btn} border border-sa-fg/15 text-sa-fg hover:bg-sa-fg/5`}>
         Reply
-      </a>
+      </button>
       {status === "NEW" && (
         <button disabled={pending} onClick={() => set("READ", "Marked as read")} className={`${btn} border border-blue-500/40 text-blue-300 hover:bg-blue-500/10`}>
           Mark read
@@ -336,6 +354,30 @@ export function InquiryActions({ id, status, email, subject }: { id: string; sta
       >
         Delete
       </button>
+    </div>
+    {open && (
+      <div className="space-y-2">
+        <label className="block text-[12.5px] text-sa-fg/60">
+          This will be emailed to <strong className="text-sa-fg">{email}</strong> from CollegeEvent. Their answer will come to the support inbox.
+          <textarea
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            rows={5}
+            maxLength={5000}
+            placeholder="Write your reply…"
+            className="mt-2 w-full px-4 py-3 rounded-xl bg-sa-input border border-sa-fg/10 text-[14px] text-sa-fg placeholder:text-sa-fg/30 outline-none focus:border-[var(--color-lime)]"
+          />
+        </label>
+        <div className="flex gap-2">
+          <button type="button" disabled={sending || text.trim().length < 2} onClick={send} className={`${btn} bg-[var(--color-lime)] text-white hover:opacity-90`}>
+            {sending ? "Sending…" : "Send reply"}
+          </button>
+          <button type="button" disabled={sending} onClick={() => setOpen(false)} className={`${btn} border border-sa-fg/15 text-sa-fg hover:bg-sa-fg/5`}>
+            Cancel
+          </button>
+        </div>
+      </div>
+    )}
     </div>
   );
 }
