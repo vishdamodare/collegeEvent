@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Eye, EyeOff, Loader2 } from "lucide-react";
 import { AuthCard } from "@/components/auth/AuthCard";
-import { listColleges, registerOrganizerAction } from "@/actions/auth/registerOrganizer";
+import { listColleges, registerOrganizerAction, sendOrganizerSignupCode } from "@/actions/auth/registerOrganizer";
 import { loginAction } from "@/actions/auth/login";
 import { authClient } from "@/lib/auth-client";
 import { cn } from "@/utils/cn";
@@ -37,6 +37,14 @@ export default function OrganizerAuthPage() {
   const [phone, setPhone] = useState("");
   const [college, setCollege] = useState("");
   const [newCollege, setNewCollege] = useState(false); // false = join a listed college
+  const [codeSent, setCodeSent] = useState(false); // step 2: the emailed 4-digit code
+  const [code, setCode] = useState("");
+  const [resendIn, setResendIn] = useState(0);
+  useEffect(() => {
+    if (resendIn <= 0) return;
+    const t = setTimeout(() => setResendIn((n) => n - 1), 1000);
+    return () => clearTimeout(t);
+  }, [resendIn]);
   const [colleges, setColleges] = useState<string[] | null>(null); // null = still loading
   useEffect(() => {
     listColleges().then(setColleges).catch(() => setColleges([]));
@@ -66,12 +74,43 @@ export default function OrganizerAuthPage() {
       setError("Password must be at least 8 characters");
       return;
     }
+    await requestCode();
+  };
+
+  // Emails a 4-digit code (also used by "Resend code")
+  const requestCode = async () => {
     setIsSubmitting(true);
     setError(null);
     try {
-      const res = await registerOrganizerAction({ name, email, phone, college, newCollege, department, position, password });
+      const res = await sendOrganizerSignupCode(email);
+      if (!res.success) {
+        setError(res.error || "Could not send the code");
+        if (res.resendAfterSec) setResendIn(res.resendAfterSec);
+        return;
+      }
+      setCode("");
+      setCodeSent(true);
+      setResendIn(res.resendAfterSec ?? 45);
+    } catch {
+      setError("Something went wrong. Please try again.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleVerify = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!/^\d{4}$/.test(code)) {
+      setError("Enter the 4-digit code from your email");
+      return;
+    }
+    setIsSubmitting(true);
+    setError(null);
+    try {
+      const res = await registerOrganizerAction({ name, email, phone, college, newCollege, department, position, password, emailCode: code });
       if (!res.success) {
         setError(res.error || "Sign up failed");
+        setCode("");
         return;
       }
       await signIn();
@@ -176,7 +215,34 @@ export default function OrganizerAuthPage() {
         </div>
       )}
 
-      {tab === "signup" ? (
+      {tab === "signup" && codeSent ? (
+        <form onSubmit={handleVerify} className="flex flex-col gap-3.5" noValidate>
+          <p className="text-[14px] text-text-muted text-center">
+            We emailed a 4-digit code to <strong className="text-text-main break-all">{email}</strong>. It works once and expires in 10 minutes.
+          </p>
+          <input
+            type="text"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            maxLength={4}
+            placeholder="0000"
+            value={code}
+            onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 4))}
+            className={cn(inputClass, "text-center text-[28px] tracking-[0.6em] font-bold")}
+            aria-label="4-digit verification code"
+            autoFocus
+          />
+          {submitButton("Verify and create account", "Verifying…")}
+          <div className="flex items-center justify-between text-[13px]">
+            <button type="button" onClick={() => { setCodeSent(false); setCode(""); setError(null); }} className="font-semibold text-text-muted hover:text-text-main cursor-pointer">
+              Change email
+            </button>
+            <button type="button" onClick={requestCode} disabled={resendIn > 0 || isSubmitting} className="font-semibold text-[var(--color-lime)] hover:underline disabled:opacity-50 disabled:no-underline cursor-pointer">
+              {resendIn > 0 ? `Resend code in ${resendIn}s` : "Send a new code"}
+            </button>
+          </div>
+        </form>
+      ) : tab === "signup" ? (
         <form onSubmit={handleSignup} className="flex flex-col gap-3.5" noValidate>
           <input type="text" placeholder="Full name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} className={inputClass} aria-label="Full name" />
           <input type="email" placeholder="Official email" autoComplete="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} className={inputClass} aria-label="Official email" />
@@ -228,7 +294,7 @@ export default function OrganizerAuthPage() {
             ))}
           </select>
           {passwordField("new-password")}
-          {submitButton("Create organizer account", "Creating account…")}
+          {submitButton("Continue", "Sending code…")}
         </form>
       ) : (
         <form onSubmit={handleLogin} className="flex flex-col gap-3.5" noValidate>

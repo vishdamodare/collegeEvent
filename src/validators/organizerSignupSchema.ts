@@ -26,6 +26,9 @@ export const organizerSignupSchema = z.object({
   department: z.string().trim().min(1, { message: "Department or club is required" }),
   position: z.string().trim().min(1, { message: "Please select your role" }),
 
+  // 4-digit code emailed to the address above (see sendOrganizerSignupCode)
+  emailCode: z.string().trim().regex(/^\d{4}$/, { message: "Enter the 4-digit code from your email" }),
+
   // Verification Document
   verificationDocument: z.string().optional(),
 });
