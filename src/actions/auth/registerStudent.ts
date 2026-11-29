@@ -5,6 +5,7 @@ import { auth } from "@/lib/auth";
 import { after } from "next/server";
 import { sendWelcomeEmail } from "@/lib/email";
 import { studentSignupSchema } from "@/validators/studentSignupSchema";
+import { consumeEmailCode } from "@/lib/emailCode";
 
 export async function registerStudentAction(formData: unknown) {
   // 1. Server-side validation
@@ -16,7 +17,7 @@ export async function registerStudentAction(formData: unknown) {
     };
   }
 
-  const { name, email, password, college, branch, academicYear, graduationYear, interests, profileImage } = validation.data;
+  const { name, email, password, emailCode, college, branch, academicYear, graduationYear, interests, profileImage } = validation.data;
 
   try {
     // 2. Check for duplicate email
@@ -29,6 +30,10 @@ export async function registerStudentAction(formData: unknown) {
         error: "An account with this email already exists",
       };
     }
+
+    // The emailed code must match (and is spent here, so it works once)
+    const verified = await consumeEmailCode(email, emailCode);
+    if (!verified.ok) return { success: false, error: verified.error };
 
     // 3. Create user using Better Auth server API
     // This automatically hashes the password, stores it in Account,
@@ -55,6 +60,7 @@ export async function registerStudentAction(formData: unknown) {
           where: { id: result.user.id },
           data: {
             role: "STUDENT",
+            emailVerified: true, // proven by the emailed code
             provider: "credentials",
             providerId: email,
           },

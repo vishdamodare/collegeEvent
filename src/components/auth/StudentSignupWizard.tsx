@@ -1,12 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { CheckCircle2, Eye, EyeOff, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { AuthCard } from "./AuthCard";
 import { SocialLogin } from "./SocialLogin";
 import { registerStudentAction } from "@/actions/auth/registerStudent";
+import { sendSignupCode } from "@/actions/auth/signupCode";
 
 interface StudentSignupWizardProps {
   onBack?: () => void;
@@ -38,6 +39,14 @@ export function StudentSignupWizard({ onBack, callbackUrl }: StudentSignupWizard
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  const [codeSent, setCodeSent] = useState(false); // step 2: the emailed 4-digit code
+  const [code, setCode] = useState("");
+  const [resendIn, setResendIn] = useState(0);
+  useEffect(() => {
+    if (resendIn <= 0) return;
+    const t = setTimeout(() => setResendIn((n) => n - 1), 1000);
+    return () => clearTimeout(t);
+  }, [resendIn]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -50,12 +59,45 @@ export function StudentSignupWizard({ onBack, callbackUrl }: StudentSignupWizard
       return;
     }
 
+    await requestCode();
+  };
+
+  // Emails a 4-digit code (also used by "Send a new code")
+  const requestCode = async () => {
     setIsSubmitting(true);
     setError(null);
     try {
-      const res = await registerStudentAction({ name, email, password });
+      const res = await sendSignupCode(email);
+      if (!res.success) {
+        setError(res.error || "Could not send the code");
+        if (res.resendAfterSec) setResendIn(res.resendAfterSec);
+        return;
+      }
+      setCode("");
+      setCodeSent(true);
+      setResendIn(res.resendAfterSec ?? 45);
+    } catch {
+      setError("Something went wrong. Please try again.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleVerify = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!/^\d{4}$/.test(code)) {
+      setError("Enter the 4-digit code from your email");
+      return;
+    }
+    setIsSubmitting(true);
+    setError(null);
+    try {
+      const res = await registerStudentAction({ name, email, password, emailCode: code });
       if (res.success) setDone(true);
-      else setError(res.error || "Sign up failed");
+      else {
+        setError(res.error || "Sign up failed");
+        setCode("");
+      }
     } catch (err) {
       setError((err as Error)?.message || "Something went wrong. Please try again.");
     } finally {
@@ -79,6 +121,47 @@ export function StudentSignupWizard({ onBack, callbackUrl }: StudentSignupWizard
             Log in
           </button>
         </div>
+      </AuthCard>
+    );
+  }
+
+  if (codeSent) {
+    return (
+      <AuthCard>
+        <form onSubmit={handleVerify} className="flex flex-col gap-4" noValidate>
+          <h2 className="text-[30px] leading-tight">Check your email</h2>
+          <p className="text-[15px] text-text-muted leading-relaxed">
+            We sent a 4-digit code to <strong className="text-text-main break-all">{email}</strong>. It works once and expires in 10 minutes.
+          </p>
+          {error && (
+            <div role="alert" className="p-3.5 rounded-xl bg-red-500/10 border border-red-500/20 text-red-500 text-[13px] font-semibold text-center">
+              {error}
+            </div>
+          )}
+          <input
+            type="text"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            maxLength={4}
+            placeholder="0000"
+            value={code}
+            onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 4))}
+            className={`${inputClass} text-center text-[28px] tracking-[0.6em] font-bold`}
+            aria-label="4-digit verification code"
+            autoFocus
+          />
+          <button type="submit" disabled={isSubmitting} className="btn btn-primary w-full !py-[15px] text-[16px] flex justify-center items-center gap-2 cursor-pointer disabled:opacity-70">
+            {isSubmitting ? <><Loader2 className="w-5 h-5 animate-spin" /> Verifying…</> : "Verify and create account"}
+          </button>
+          <div className="flex items-center justify-between text-[13px]">
+            <button type="button" onClick={() => { setCodeSent(false); setCode(""); setError(null); }} className="font-semibold text-text-muted hover:text-text-main cursor-pointer">
+              Change email
+            </button>
+            <button type="button" onClick={requestCode} disabled={resendIn > 0 || isSubmitting} className="font-semibold text-[var(--color-lime)] hover:underline disabled:opacity-50 disabled:no-underline cursor-pointer">
+              {resendIn > 0 ? `Resend code in ${resendIn}s` : "Send a new code"}
+            </button>
+          </div>
+        </form>
       </AuthCard>
     );
   }
@@ -172,10 +255,10 @@ export function StudentSignupWizard({ onBack, callbackUrl }: StudentSignupWizard
         >
           {isSubmitting ? (
             <>
-              <Loader2 className="w-5 h-5 animate-spin" /> Creating account…
+              <Loader2 className="w-5 h-5 animate-spin" /> Sending code…
             </>
           ) : (
-            "Create account"
+            "Continue"
           )}
         </button>
       </form>

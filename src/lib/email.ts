@@ -172,10 +172,10 @@ export async function sendVerificationEmail(to: string, url: string) {
   });
 }
 
-/** The 4-digit code organizers enter to prove they own the email they are signing up with. */
+/** The 4-digit code people enter to prove they own the email they are signing up with. */
 export async function sendSignupCodeEmail(to: string, code: string) {
   const content = `
-    <p>Use this code to verify your email and finish creating your organizer account.</p>
+    <p>Use this code to verify your email and finish creating your account.</p>
     <div style="display:inline-block;background:#FFFFFF;border:1px solid #E2E6F3;border-radius:14px;padding:16px 28px;font-size:38px;font-weight:800;letter-spacing:12px;color:#0A1024;margin-bottom:24px;">${esc(code)}</div>
     <p style="font-size:14px;color:#555555;">It works once and expires in 10 minutes. If you didn't request it, you can ignore this email.</p>
   `;

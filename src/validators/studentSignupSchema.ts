@@ -12,6 +12,8 @@ export const studentSignupSchema = z.object({
   password: z
     .string()
     .min(8, { message: "Password must be at least 8 characters" }),
+  // 4-digit code emailed to the address above (see sendSignupCode)
+  emailCode: z.string().trim().regex(/^\d{4}$/, { message: "Enter the 4-digit code from your email" }),
   // Asked later, when the student registers for an event
   college: z.string().trim().optional().default(""),
 

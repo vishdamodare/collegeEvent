@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Eye, EyeOff, Loader2 } from "lucide-react";
 import { AuthCard } from "@/components/auth/AuthCard";
-import { listColleges, registerOrganizerAction, sendOrganizerSignupCode } from "@/actions/auth/registerOrganizer";
+import { listColleges, registerOrganizerAction } from "@/actions/auth/registerOrganizer";
+import { sendSignupCode } from "@/actions/auth/signupCode";
 import { loginAction } from "@/actions/auth/login";
 import { authClient } from "@/lib/auth-client";
 import { cn } from "@/utils/cn";
@@ -82,7 +83,7 @@ export default function OrganizerAuthPage() {
     setIsSubmitting(true);
     setError(null);
     try {
-      const res = await sendOrganizerSignupCode(email);
+      const res = await sendSignupCode(email);
       if (!res.success) {
         setError(res.error || "Could not send the code");
         if (res.resendAfterSec) setResendIn(res.resendAfterSec);

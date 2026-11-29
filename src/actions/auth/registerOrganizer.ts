@@ -5,35 +5,7 @@ import { auth } from "@/lib/auth";
 import { after } from "next/server";
 import { sendOrganizerWelcomeEmail } from "@/lib/email";
 import { organizerSignupSchema } from "@/validators/organizerSignupSchema";
-import { consumeEmailCode, sendEmailCode } from "@/lib/emailCode";
-import { headers } from "next/headers";
-import { z } from "zod";
-
-/** Step 1 of sign-up: email a 4-digit code. Throttled per address (45s) and per IP (10 an hour). */
-export async function sendOrganizerSignupCode(emailInput: string) {
-  const parsed = z.string().trim().email().max(254).safeParse(emailInput);
-  if (!parsed.success) return { success: false, error: "Enter a valid email address." };
-  const email = parsed.data;
-
-  try {
-    const existing = await prisma.user.findUnique({ where: { email }, select: { id: true } });
-    if (existing) return { success: false, error: "An account with this email already exists" };
-
-    const ip = (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
-    const ipKey = `ip:${ip}`;
-    await prisma.otpVerification.deleteMany({ where: { phone: ipKey, createdAt: { lt: new Date(Date.now() - 3600_000) } } });
-    if ((await prisma.otpVerification.count({ where: { phone: ipKey } })) >= 10) {
-      return { success: false, error: "Too many code requests from this network. Please try again in an hour." };
-    }
-    await prisma.otpVerification.create({ data: { phone: ipKey, code: "-", expiresAt: new Date(Date.now() + 3600_000) } });
-
-    const res = await sendEmailCode(email);
-    return res.error ? { success: false, error: res.error, resendAfterSec: res.resendAfterSec } : { success: true, resendAfterSec: res.resendAfterSec };
-  } catch (err) {
-    console.error("sendOrganizerSignupCode failed:", err);
-    return { success: false, error: "Could not send the code. Please try again." };
-  }
-}
+import { consumeEmailCode } from "@/lib/emailCode";
 
 /**
  * Colleges organizers can join: every registered college except ones whose only organizers are still awaiting
