@@ -136,8 +136,8 @@ export default async function ParticipantsPage({ searchParams }: { searchParams:
                           <p className="text-[12.5px] text-sa-fg/45 truncate">{s.user.email}</p>
                         </div>
                       </div>
-                      <p className="text-[13.5px] text-sa-fg/75 truncate">{s.college}</p>
-                      <p className="text-[13.5px] text-sa-fg/75 truncate">{r.event.title}</p>
+                      <p className="text-[13.5px] text-sa-fg/75 break-words">{s.college}</p>
+                      <p className="text-[13.5px] text-sa-fg/75 break-words">{r.event.title}</p>
                       <div><Pill status={r.status} /></div>
                       <span aria-hidden className="hidden lg:block text-sa-fg/30 transition-transform group-open:rotate-90">›</span>
                     </summary>
@@ -148,6 +148,7 @@ export default async function ParticipantsPage({ searchParams }: { searchParams:
                         <dl className="grid grid-cols-2 gap-x-6 gap-y-3">
                           <Field name="Phone">{s.phoneNumber && `${s.phoneNumber}${s.phoneVerified ? " (verified)" : ""}`}</Field>
                           <Field name="Email"><a href={`mailto:${s.user.email}`} className="hover:underline break-all">{s.user.email}</a></Field>
+                          <Field name="College">{s.college}</Field>
                           <Field name="Branch">{s.branch}</Field>
                           <Field name="Year">{s.academicYear}</Field>
                           <Field name="College ID">{s.studentId}</Field>

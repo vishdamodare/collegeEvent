@@ -58,7 +58,7 @@ export default async function CollegesPage() {
                   >
                     <Monogram name={c.name} />
                     <div className="min-w-0 flex-1">
-                      <p className="font-semibold text-[16px] truncate">{c.name}</p>
+                      <p className="font-semibold text-[16px] break-words">{c.name}</p>
                       <p className="text-[13px] text-sa-fg/50 sm:hidden">
                         {t.organizers} organizer{t.organizers === 1 ? "" : "s"} · {t.events} event{t.events === 1 ? "" : "s"}
                       </p>
