@@ -5,16 +5,17 @@ import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { Award, Building2, CalendarDays, HelpCircle, Home, LogOut, ScanLine, Settings, ShieldCheck, Users, X } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
+import { can, type Perm, type TeamLevel } from "@/lib/teamAccess";
 
 // Organizers do five things; the nav is those five verbs plus the college page and settings. Other admin pages
 // (analytics, payments, notifications, support) stay reachable from links where they matter.
-const NAV = [
+const NAV: { href: string; label: string; icon: typeof Home; perm?: Perm }[] = [
   { href: "/admin", label: "Home", icon: Home },
   { href: "/admin/events", label: "Events", icon: CalendarDays },
-  { href: "/admin/check-in", label: "Check-in", icon: ScanLine },
+  { href: "/admin/check-in", label: "Check-in", icon: ScanLine, perm: "attendance" },
   { href: "/admin/participants", label: "Participants", icon: Users },
-  { href: "/admin/certificates", label: "Certificates", icon: Award },
-  { href: "/admin/college", label: "College page", icon: Building2 },
+  { href: "/admin/certificates", label: "Certificates", icon: Award, perm: "certificates" },
+  { href: "/admin/college", label: "College page", icon: Building2, perm: "college" },
   { href: "/admin/settings", label: "Settings", icon: Settings },
 ];
 
@@ -22,9 +23,10 @@ interface SidebarProps {
   isOpen: boolean;
   setIsOpen: (open: boolean) => void;
   profile: { name: string; college: string; logo?: string | null };
+  level: TeamLevel;
 }
 
-export function Sidebar({ isOpen, setIsOpen, profile }: SidebarProps) {
+export function Sidebar({ isOpen, setIsOpen, profile, level }: SidebarProps) {
   const pathname = usePathname();
   const { data: session } = authClient.useSession();
   const isActive = (href: string) => (href === "/admin" ? pathname === "/admin" : pathname.startsWith(href));
@@ -63,7 +65,7 @@ export function Sidebar({ isOpen, setIsOpen, profile }: SidebarProps) {
         </div>
 
         <nav className="flex-1 px-3 pt-4 space-y-0.5 overflow-y-auto overscroll-contain">
-          {NAV.map(({ href, label, icon: Icon }) => {
+          {NAV.filter((n) => !n.perm || can(level, n.perm)).map(({ href, label, icon: Icon }) => {
             const active = isActive(href);
             return (
               <Link
@@ -96,9 +98,9 @@ export function Sidebar({ isOpen, setIsOpen, profile }: SidebarProps) {
           {/* Who you're organizing for: logo, full college name, then log out as its own row */}
           <div className="mt-2 pt-3 border-t border-[var(--desk-line)] space-y-0.5">
             <Link
-              href="/admin/college"
+              href={can(level, "college") ? "/admin/college" : "/admin"}
               onClick={() => setIsOpen(false)}
-              title="Edit college profile and public page"
+              title={can(level, "college") ? "Edit college profile and public page" : profile.college}
               className="flex items-center gap-3 rounded-xl p-2 hover:bg-[var(--desk-raised)] transition-colors"
             >
               <span className="relative w-10 h-10 shrink-0 rounded-lg bg-white border border-[var(--desk-line)] overflow-hidden flex items-center justify-center text-[13px] font-bold text-[#0A1024]">

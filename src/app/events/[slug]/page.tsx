@@ -1,3 +1,4 @@
+import { getAdminUser } from "@/lib/admin-auth";
 import type { ComponentProps } from "react";
 import type { AdminEvent } from "@/types/admin";
 import { appUrl } from "@/lib/app-url";
@@ -79,7 +80,12 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
 
   // Drafts/archived/cancelled events are only visible to their organizer (preview) or a super admin
   const isPublic = event.status === "PUBLISHED" || event.status === "COMPLETED";
-  if (!isPublic && user?.id !== event.organizerId && user?.role !== "SUPER_ADMIN") {
+  let teamPreview = false;
+  if (!isPublic && user && user.id !== event.organizerId && user.role !== "SUPER_ADMIN") {
+    // Only now (rare) look up team membership: public views stay as cheap as before
+    teamPreview = (await getAdminUser()).access?.ownerId === event.organizerId;
+  }
+  if (!isPublic && user?.id !== event.organizerId && user?.role !== "SUPER_ADMIN" && !teamPreview) {
     notFound();
   }
 

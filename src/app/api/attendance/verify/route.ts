@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { auth } from "@/lib/auth";
-import { headers } from "next/headers";
+import { getAdminUser } from "@/lib/admin-auth";
+import { can } from "@/lib/teamAccess";
 import { RegistrationStatus, Prisma } from "@prisma/client";
 
 /**
@@ -121,27 +121,23 @@ export async function GET(req: NextRequest) {
  */
 export async function POST(req: NextRequest) {
   try {
-    const session = await auth.api.getSession({
-      headers: await headers(),
-    });
+    // Role, approval and team membership are re-read from the DB (the session cookie caches the role for 5 minutes)
+    const { session, user: dbUser, access } = await getAdminUser();
 
     if (!session?.user) {
       return NextResponse.json({ error: "Unauthorized. Login required." }, { status: 401 });
     }
-
-    // Re-read from DB: the session cookie caches the role for 5 minutes
-    const dbUser = await prisma.user.findUnique({
-      where: { id: session.user.id },
-      select: { role: true, organizerProfile: { select: { verificationStatus: true } } },
-    });
-    const role = dbUser?.role;
-    const approved = role === "SUPER_ADMIN" || dbUser?.organizerProfile?.verificationStatus === "APPROVED";
-    if ((role !== "ORGANIZER" && role !== "SUPER_ADMIN") || !approved) {
+    if (!dbUser || !access) {
       return NextResponse.json(
         { error: "Access denied. Organizer permissions required." },
         { status: 403 }
       );
     }
+    // Checking people in is for the owner and team admins; editors and viewers can't
+    if (!can(access.level, "attendance")) {
+      return NextResponse.json({ error: "You don't have permission to check people in." }, { status: 403 });
+    }
+    const role = dbUser.role;
 
     const body = await req.json();
     const { ticketIdentifier, verificationToken, device = "Web Scanner", method = "QR" } = body;
@@ -181,7 +177,7 @@ export async function POST(req: NextRequest) {
     }
 
     // Verify organizer permission
-    if (ticket.event.organizerId !== session.user.id && role !== "SUPER_ADMIN") {
+    if (ticket.event.organizerId !== access.ownerId && role !== "SUPER_ADMIN") {
       return NextResponse.json(
         { error: "You are not authorized to check in attendees for this event." },
         { status: 403 }

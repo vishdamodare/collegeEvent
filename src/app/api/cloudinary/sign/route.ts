@@ -1,21 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
-import { headers } from "next/headers";
+import { getAdminUser } from "@/lib/admin-auth";
+import { can } from "@/lib/teamAccess";
 import { generateCloudinarySignature } from "@/lib/cloudinary";
 
 const ALLOWED_FOLDERS = ["events", "colleges", "sponsors", "media", "general"];
 
 export async function POST(req: NextRequest) {
   try {
-    const session = await auth.api.getSession({
-      headers: await headers(),
-    });
+    const { session, access } = await getAdminUser();
 
     if (!session?.user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    const role = (session.user as { role?: string }).role;
-    if (role !== "ORGANIZER" && role !== "SUPER_ADMIN") {
+    if (!access || !(can(access.level, "events:write") || can(access.level, "college"))) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 

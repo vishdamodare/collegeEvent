@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import Link from "next/link";
 import { format } from "date-fns";
 import {
@@ -16,8 +16,7 @@ import {
   Lock,
 } from "lucide-react";
 import { StatusBadge } from "@/components/shared/StatusBadge";
-import { auth } from "@/lib/auth";
-import { headers } from "next/headers";
+import { requireAccess } from "@/lib/admin-auth";
 import { UserRole } from "@prisma/client";
 
 interface PageProps {
@@ -29,12 +28,7 @@ interface PageProps {
 export default async function AdminEventDetailPage({ params }: PageProps) {
   const { id } = await params;
 
-  const session = await auth.api.getSession({
-    headers: await headers(),
-  });
-  if (!session?.user) {
-    redirect("/login");
-  }
+  const { user, access } = await requireAccess();
 
   const event = await prisma.event.findUnique({
     where: { id },
@@ -47,12 +41,12 @@ export default async function AdminEventDetailPage({ params }: PageProps) {
   });
 
   // Only the owning organizer or a super admin may see an event's console
-  if (!event || (session.user.role !== UserRole.SUPER_ADMIN && event.organizerId !== session.user.id)) {
+  if (!event || (user.role !== UserRole.SUPER_ADMIN && event.organizerId !== access.ownerId)) {
     notFound();
   }
 
   const seatsLeft = event.capacity - event._count.registrations;
-  const isSuperAdmin = session.user.role === UserRole.SUPER_ADMIN;
+  const isSuperAdmin = user.role === UserRole.SUPER_ADMIN;
 
   return (
     <div className="space-y-8">

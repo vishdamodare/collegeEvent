@@ -2,6 +2,8 @@
 
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
+import { getAdminUser } from "@/lib/admin-auth";
+import { can } from "@/lib/teamAccess";
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
@@ -32,6 +34,18 @@ async function getCurrentUser() {
   });
   return session?.user ?? null;
 }
+
+/**
+ * Who may check people in, and for whose events. Null unless the person is the owner, a super admin or a team admin
+ * (the "attendance" permission), read from the DB. Team members check in for their OWNER's events, never their own id.
+ */
+async function getCheckInAccess() {
+  const { session, user, access } = await getAdminUser();
+  if (!session?.user || !user || !access || !can(access.level, "attendance")) return null;
+  return { userId: user.id, ownerId: access.ownerId, isSuper: user.role === "SUPER_ADMIN" };
+}
+
+const NO_CHECKIN = "You don't have permission to check people in.";
 
 /**
  * Register a student for a free event
@@ -807,8 +821,9 @@ export async function verifyCheckInTicket(ticketIdentifier: string, verification
       return { error: "Unauthorized. Please log in." };
     }
 
-    if (user.role !== "ORGANIZER" && user.role !== "SUPER_ADMIN") {
-      return { error: "Access denied. Organizer role required." };
+    const who = await getCheckInAccess();
+    if (!who) {
+      return { error: NO_CHECKIN };
     }
 
     const cleanIdentifier = ticketIdentifier.trim();
@@ -841,7 +856,7 @@ export async function verifyCheckInTicket(ticketIdentifier: string, verification
     }
 
     // Verify organizer permission
-    if (user.role !== "SUPER_ADMIN" && ticket.event.organizerId !== user.id) {
+    if (!who.isSuper && ticket.event.organizerId !== who.ownerId) {
       return { error: "This ticket belongs to another organizer's event." };
     }
 
@@ -958,6 +973,10 @@ export async function confirmCheckInAction(
       return { error: "Unauthorized." };
     }
 
+    // Permission first, so nobody without it can probe which tickets exist
+    const who = await getCheckInAccess();
+    if (!who) return { error: NO_CHECKIN };
+
     const ticket = await prisma.ticket.findUnique({
       where: { id: ticketId },
       include: { event: true, registration: true, student: true },
@@ -967,7 +986,7 @@ export async function confirmCheckInAction(
       return { error: "Ticket not found." };
     }
 
-    if (user.role !== "SUPER_ADMIN" && ticket.event.organizerId !== user.id) {
+    if (!who.isSuper && ticket.event.organizerId !== who.ownerId) {
       return { error: "Unauthorized check-in permission." };
     }
 
@@ -1025,9 +1044,8 @@ export async function scanCheckIn(
   try {
     const user = await getCurrentUser();
     if (!user) return { state: "invalid", message: "Session expired. Please log in again." };
-    if (user.role !== "ORGANIZER" && user.role !== "SUPER_ADMIN") {
-      return { state: "invalid", message: "Organizer access required." };
-    }
+    const who = await getCheckInAccess();
+    if (!who) return { state: "invalid", message: NO_CHECKIN };
 
     const id = ticketIdentifier?.trim();
     const token = verificationToken?.trim();
@@ -1037,7 +1055,7 @@ export async function scanCheckIn(
     // The UPDATE only fires for an active, unused, non-cancelled ticket of this organizer, and its
     // "checkedIn = false" guard makes concurrent scans of the same QR safe (only one gets a row back).
     const at = new Date().toISOString();
-    const isSuper = user.role === "SUPER_ADMIN";
+    const isSuper = who.isSuper;
     const label = `Checked In via QR (${device})`;
     const rows = await prisma.$queryRaw<
       {
@@ -1086,7 +1104,7 @@ export async function scanCheckIn(
           AND r."checkedIn" = false
           AND r.status <> 'CANCELLED'
           AND t."ticketStatus" = 'ACTIVE'
-          AND (${isSuper} OR t."organizerId" = ${user.id})
+          AND (${isSuper} OR t."organizerId" = ${who.ownerId})
         RETURNING r.id, r."checkedInAt"
       ),
       used AS (
@@ -1119,7 +1137,7 @@ export async function scanCheckIn(
 
     if (!ticket.claimedAt) {
       // Not checked in by this scan: explain why (all from the row we already have, no extra query)
-      if (!isSuper && ticket.organizerId !== user.id) return { state: "invalid", message: "This ticket is for another organizer's event.", ...info };
+      if (!isSuper && ticket.organizerId !== who.ownerId) return { state: "invalid", message: "This ticket is for another organizer's event.", ...info };
       if (ticket.regStatus === RegistrationStatus.CANCELLED || ticket.ticketStatus === "CANCELLED") {
         return { state: "invalid", message: "Registration was cancelled.", ...info };
       }

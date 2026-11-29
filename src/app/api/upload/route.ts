@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { headers } from "next/headers";
 import { randomUUID } from "crypto";
 import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
-import { auth } from "@/lib/auth";
+import { getAdminUser } from "@/lib/admin-auth";
+import { can } from "@/lib/teamAccess";
 
 // Neon Object Storage (S3-compatible). Credentials/endpoint/region come from the AWS_* env vars; path-style is required.
 const s3 = new S3Client({ forcePathStyle: true });
@@ -11,10 +11,9 @@ const FOLDERS = ["colleges", "events"];
 const MAX_BYTES = 4 * 1024 * 1024; // Vercel functions reject request bodies over ~4.5 MB
 
 export async function POST(req: NextRequest) {
-  const session = await auth.api.getSession({ headers: await headers() });
-  const role = (session?.user as { role?: string } | undefined)?.role;
+  const { session, access } = await getAdminUser();
   if (!session?.user) return NextResponse.json({ error: "Please log in again." }, { status: 401 });
-  if (role !== "ORGANIZER" && role !== "SUPER_ADMIN") return NextResponse.json({ error: "Not allowed." }, { status: 403 });
+  if (!access || !(can(access.level, "events:write") || can(access.level, "college"))) return NextResponse.json({ error: "Not allowed." }, { status: 403 });
 
   const bucket = process.env.NEON_STORAGE_BUCKET;
   const endpoint = process.env.AWS_ENDPOINT_URL_S3;

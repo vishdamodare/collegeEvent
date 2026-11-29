@@ -51,9 +51,18 @@ export async function checkOAuthUserStatusAction() {
 
     const effectiveRole = userRecord?.role || (student ? "STUDENT" : organizer ? "ORGANIZER" : "STUDENT");
 
+    // Accepted team members (invited by an organizer) work in the organizer console
+    const teamAccess =
+      effectiveRole === "STUDENT" &&
+      !!(await prisma.organizerTeamMember.findFirst({
+        where: { email: { equals: session.user.email, mode: "insensitive" }, status: "ACTIVE", organizer: { organizerProfile: { is: { verificationStatus: "APPROVED" } } } },
+        select: { id: true },
+      }));
+
     return {
       success: true,
       user: session.user,
+      teamAccess,
       hasProfile: !!(student || organizer),
       role: effectiveRole,
       organizerStatus: organizer?.verificationStatus || null,

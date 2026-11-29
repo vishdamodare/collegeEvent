@@ -10,22 +10,29 @@ import { EventStatus, UserRole, RegistrationStatus, Prisma } from "@prisma/clien
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { isImageUrl } from "@/utils/imageUrl";
-import { sendCertificateIssuedEmail } from "@/lib/email";
+import { sendCertificateIssuedEmail, sendTeamInviteEmail } from "@/lib/email";
+import { appUrl } from "@/lib/app-url";
+import { can, deny, INVITE_ROLES, ROLE_LABEL, ROLE_SUMMARY, type TeamLevel } from "@/lib/teamAccess";
+import { createInviteToken, deleteInviteToken, resendWaitSeconds } from "@/lib/teamInvite";
 
-// Helper to get authenticated user & verify role
+// Helper to get the signed-in person and whose console they are acting in.
+// `ownerId` is the organizer every query must be scoped to: the person's own id, or, for an accepted team member, the owner's id.
+// `level` is what they may do there (see lib/teamAccess.ts). Mutating actions must call deny(user.level, perm).
 async function getAuthenticatedAdmin() {
-  // Cached per request (shared with admin/layout.tsx); role read from the DB, not the session cookie cache
-  const { session, user: db } = await getAdminUser();
+  // Cached per request (shared with admin/layout.tsx); role, approval and team membership are read from the DB, not the session cookie cache
+  const { session, user: db, access } = await getAdminUser();
   const user = session?.user;
-  if (!user) throw new Error("Unauthorized access");
-  if (!db || (db.role !== UserRole.ORGANIZER && db.role !== UserRole.SUPER_ADMIN)) {
-    throw new Error("Unauthorized access");
-  }
-  // Mirror admin/layout.tsx: blocked/rejected organizers can't call actions directly either
-  if (db.role === UserRole.ORGANIZER && db.organizerProfile?.verificationStatus !== "APPROVED") {
-    throw new Error("Unauthorized access");
-  }
-  return { ...user, role: db.role };
+  if (!user || !db || !access) throw new Error("Unauthorized access");
+  return {
+    ...user,
+    role: db.role,
+    ownerId: access.ownerId,
+    ownerName: access.ownerName,
+    ownerEmail: access.ownerEmail,
+    ownerProfile: access.ownerProfile,
+    level: access.level as TeamLevel,
+    isTeam: access.isTeam,
+  };
 }
 
 // ─── Dashboard Stats ──────────────────────────────────────────────────────────
@@ -33,18 +40,18 @@ async function getAuthenticatedAdmin() {
 export async function getAdminDashboardStats() {
   const user = await getAuthenticatedAdmin();
   const now = new Date();
-  const mine = { event: { organizerId: user.id } };
+  const mine = { event: { organizerId: user.ownerId } };
   const active = { status: { not: RegistrationStatus.CANCELLED } };
 
   const [totalEvents, upcomingEvents, draftEvents, totalRegistrations, checkedInTotal, nextEventRaw, recentRegistrationsRaw] = await Promise.all([
-    prisma.event.count({ where: { organizerId: user.id } }),
-    prisma.event.count({ where: { organizerId: user.id, status: EventStatus.PUBLISHED, date: { gte: now } } }),
-    prisma.event.count({ where: { organizerId: user.id, status: EventStatus.DRAFT } }),
+    prisma.event.count({ where: { organizerId: user.ownerId } }),
+    prisma.event.count({ where: { organizerId: user.ownerId, status: EventStatus.PUBLISHED, date: { gte: now } } }),
+    prisma.event.count({ where: { organizerId: user.ownerId, status: EventStatus.DRAFT } }),
     prisma.registration.count({ where: { ...mine, ...active } }),
     prisma.registration.count({ where: { ...mine, checkedIn: true } }),
     // The event the organizer should be thinking about right now
     prisma.event.findFirst({
-      where: { organizerId: user.id, status: EventStatus.PUBLISHED, date: { gte: now } },
+      where: { organizerId: user.ownerId, status: EventStatus.PUBLISHED, date: { gte: now } },
       orderBy: { date: "asc" },
       select: {
         id: true,
@@ -171,6 +178,8 @@ async function generateUniqueSlug(title: string, currentId?: string): Promise<st
 
 export async function createEvent(data: EventFormData) {
   const user = await getAuthenticatedAdmin();
+  const denied = deny(user.level, "events:write");
+  if (denied) return { error: denied.error };
 
   const parsed = eventFormSchema.safeParse(data);
   if (!parsed.success) {
@@ -204,7 +213,7 @@ export async function createEvent(data: EventFormData) {
         location: parsed.data.location,
         capacity: parsed.data.capacity,
         status: parsed.data.status,
-        organizerId: user.id,
+        organizerId: user.ownerId,
         categoryId,
         ...wizardFields(parsed.data),
         ...(parsed.data.imageUrl
@@ -234,6 +243,8 @@ export async function createEvent(data: EventFormData) {
 
 export async function updateEvent(id: string, data: EventFormData) {
   const user = await getAuthenticatedAdmin();
+  const denied = deny(user.level, "events:write");
+  if (denied) return { error: denied.error };
 
   const parsed = eventFormSchema.safeParse(data);
   if (!parsed.success) {
@@ -250,7 +261,7 @@ export async function updateEvent(id: string, data: EventFormData) {
     return { error: "Event not found" };
   }
 
-  if (!isSuperAdmin && existingEvent.organizerId !== user.id) {
+  if (!isSuperAdmin && existingEvent.organizerId !== user.ownerId) {
     return { error: "You are not authorized to edit this event" };
   }
 
@@ -325,9 +336,11 @@ export async function updateEvent(id: string, data: EventFormData) {
 
 export async function duplicateEvent(id: string) {
   const user = await getAuthenticatedAdmin();
+  const denied = deny(user.level, "events:write");
+  if (denied) return { error: denied.error };
 
   const event = await prisma.event.findFirst({
-    where: { id, organizerId: user.id },
+    where: { id, organizerId: user.ownerId },
     include: { images: true },
     omit: { details: false },
   });
@@ -349,7 +362,7 @@ export async function duplicateEvent(id: string) {
         location: event.location,
         capacity: event.capacity,
         status: EventStatus.DRAFT,
-        organizerId: user.id,
+        organizerId: user.ownerId,
         categoryId: event.categoryId,
         eventType: event.eventType,
         teamMinSize: event.teamMinSize,
@@ -395,9 +408,11 @@ export async function deleteEvent(id: string) {
 
 export async function archiveEvent(id: string) {
   const user = await getAuthenticatedAdmin();
+  const denied = deny(user.level, "events:write");
+  if (denied) return { error: denied.error };
 
   const event = await prisma.event.findFirst({
-    where: { id, organizerId: user.id },
+    where: { id, organizerId: user.ownerId },
   });
 
   if (!event) {
@@ -437,7 +452,7 @@ export async function getAdminEvents(options?: {
   const skip = (page - 1) * perPage;
 
   const where: Prisma.EventWhereInput = {
-    organizerId: user.id,
+    organizerId: user.ownerId,
   };
 
   if (category) {
@@ -468,7 +483,7 @@ export async function getAdminEvents(options?: {
     // Typo-tolerant search: rank this organizer's events (a few hundred at most) in memory, best match first, then page the result
     const all = await prisma.event.findMany({ where, include, orderBy, take: 1000 });
     const ranked = fuzzyRank(all, search, (e) => [{ text: e.title, weight: 2 }, e.location, e.category.name, { text: e.description, weight: 0.5 }]);
-    return { events: ranked.slice(skip, skip + perPage), total: ranked.length, hasMore: skip + perPage < ranked.length };
+    return { events: ranked.slice(skip, skip + perPage), total: ranked.length, hasMore: skip + perPage < ranked.length, canWrite: can(user.level, "events:write"), canDelete: user.role === UserRole.SUPER_ADMIN };
   }
 
   const [events, total] = await Promise.all([
@@ -476,13 +491,15 @@ export async function getAdminEvents(options?: {
     prisma.event.count({ where }),
   ]);
 
-  return { events, total, hasMore: skip + perPage < total };
+  return { events, total, hasMore: skip + perPage < total, canWrite: can(user.level, "events:write"), canDelete: user.role === UserRole.SUPER_ADMIN };
 }
 
 // ─── Category CRUD ───────────────────────────────────────────────────────────
 
 export async function createCategory(name: string, icon: string, description: string, color: string) {
-  await getAuthenticatedAdmin();
+  const user = await getAuthenticatedAdmin();
+  const denied = deny(user.level, "categories");
+  if (denied) return { error: denied.error };
 
   const slug = name
     .toLowerCase()
@@ -501,7 +518,9 @@ export async function createCategory(name: string, icon: string, description: st
 }
 
 export async function updateCategory(id: string, name: string, icon: string, description: string, color: string) {
-  await getAuthenticatedAdmin();
+  const user = await getAuthenticatedAdmin();
+  const denied = deny(user.level, "categories");
+  if (denied) return { error: denied.error };
 
   const slug = name
     .toLowerCase()
@@ -528,7 +547,9 @@ export async function getAdminCategories() {
 }
 
 export async function archiveCategory(id: string, isArchived: boolean) {
-  await getAuthenticatedAdmin();
+  const user = await getAuthenticatedAdmin();
+  const denied = deny(user.level, "categories");
+  if (denied) return { error: denied.error };
 
   // If archiving, ensure no active published events are using this category
   if (isArchived) {
@@ -587,6 +608,8 @@ export type OrganizerProfileData = z.infer<typeof organizerProfileSchema>;
 
 export async function updateOrganizerProfile(data: OrganizerProfileData) {
   const user = await getAuthenticatedAdmin();
+  const denied = deny(user.level, "college");
+  if (denied) return { error: denied.error };
 
   const parsed = organizerProfileSchema.safeParse(data);
   if (!parsed.success) {
@@ -611,17 +634,20 @@ export async function updateOrganizerProfile(data: OrganizerProfileData) {
   if (d.pageCredentials !== undefined) page.pageCredentials = d.pageCredentials === null ? Prisma.JsonNull : d.pageCredentials;
 
   try {
-    const before = await prisma.organizerProfile.findUnique({ where: { userId: user.id }, select: { college: true } });
+    const before = await prisma.organizerProfile.findUnique({ where: { userId: user.ownerId }, select: { college: true } });
 
-    await prisma.user.update({
-      where: { id: user.id },
-      data: { name },
-    });
+    // A team admin edits the owner's college profile, never the owner's personal account name
+    if (!user.isTeam) {
+      await prisma.user.update({
+        where: { id: user.id },
+        data: { name },
+      });
+    }
 
     await prisma.organizerProfile.upsert({
-      where: { userId: user.id },
+      where: { userId: user.ownerId },
       update: { college, department, position, phone, description, website, instagram, linkedin, address, ...page },
-      create: { userId: user.id, college, department, position, phone, description, website, instagram, linkedin, address, ...page },
+      create: { userId: user.ownerId, college, department, position, phone, description, website, instagram, linkedin, address, ...page },
     });
 
     // Renaming the college must carry the public page with it: register the new name, drop the old record once unused
@@ -646,9 +672,9 @@ export async function updateOrganizerProfile(data: OrganizerProfileData) {
 
 export async function getOrganizerProfile() {
   const user = await getAuthenticatedAdmin();
-  const profile = (await getAdminUser()).user?.organizerProfile; // already loaded by the cached auth lookup
+  const profile = user.ownerProfile; // the owner's profile, already loaded by the cached auth lookup
   return {
-    name: user.name || "",
+    name: (user.isTeam ? user.ownerName : user.name) || "",
     college: profile?.college || "",
     department: profile?.department || "",
     position: profile?.position || "",
@@ -663,7 +689,7 @@ export async function getOrganizerProfile() {
     pageHero: profile?.pageHero || "",
     pageAccent: profile?.pageAccent || "",
     phone: profile?.phone || "",
-    email: user.email,
+    email: user.isTeam ? user.ownerEmail : user.email,
     emailAlerts: profile?.emailAlerts ?? true,
     weeklyDigest: profile?.weeklyDigest ?? false,
     deletionRequestedAt: profile?.deletionRequestedAt?.toISOString() ?? null,
@@ -675,6 +701,8 @@ export async function getOrganizerProfile() {
 
 export async function updateNotificationPrefs(prefs: { emailAlerts: boolean; weeklyDigest: boolean }) {
   const user = await getAuthenticatedAdmin();
+  const denied = deny(user.level, "owner");
+  if (denied) return { error: denied.error };
   const result = await prisma.organizerProfile.updateMany({
     where: { userId: user.id },
     data: { emailAlerts: !!prefs.emailAlerts, weeklyDigest: !!prefs.weeklyDigest },
@@ -700,47 +728,110 @@ export async function changeAdminPassword(currentPassword: string, newPassword: 
 
 export async function getTeamMembers() {
   const user = await getAuthenticatedAdmin();
-  const members = await prisma.organizerTeamMember.findMany({
-    where: { organizerId: user.id },
-    orderBy: { createdAt: "asc" },
-  });
+  const canManage = can(user.level, "team");
+  // Only people who may manage the team get the list of who is on it
+  const members = canManage
+    ? await prisma.organizerTeamMember.findMany({ where: { organizerId: user.ownerId }, orderBy: { createdAt: "asc" } })
+    : [];
   return {
-    owner: { name: user.name, email: user.email },
+    owner: { name: user.ownerName, email: user.ownerEmail },
+    college: user.ownerProfile?.college ?? "",
+    level: user.level,
+    canManage,
     members: members.map((m) => ({ ...m, createdAt: m.createdAt.toISOString() })),
   };
 }
 
 const teamInviteSchema = z.object({
-  email: z.string().email("Enter a valid email address"),
-  role: z.enum(["ADMIN", "EDITOR", "VIEWER"]),
+  email: z.string().email("Enter a valid email address").max(254),
+  role: z.enum(INVITE_ROLES),
 });
+
+/** Emails the accept link. Returns an error string (and leaves nothing half-created) if the email can't be sent. */
+async function sendInvite(memberId: string, user: Awaited<ReturnType<typeof getAuthenticatedAdmin>>, email: string, role: string) {
+  const token = await createInviteToken(memberId);
+  const url = `${appUrl}/team-invite?id=${encodeURIComponent(memberId)}&token=${encodeURIComponent(token)}`;
+  const roleKey = (INVITE_ROLES as readonly string[]).includes(role) ? (role as (typeof INVITE_ROLES)[number]) : "VIEWER";
+  const sent = await sendTeamInviteEmail({
+    to: email,
+    inviterName: user.name || "Your team",
+    college: user.ownerProfile?.college || "your college",
+    roleLabel: ROLE_LABEL[roleKey],
+    roleSummary: ROLE_SUMMARY[roleKey],
+    url,
+  });
+  if (!sent.success) {
+    await deleteInviteToken(memberId);
+    return "We couldn't send the invitation email right now. Please try again in a moment.";
+  }
+  return null;
+}
 
 export async function addTeamMember(email: string, role: string) {
   const user = await getAuthenticatedAdmin();
+  const denied = deny(user.level, "team");
+  if (denied) return { error: denied.error };
+
   const parsed = teamInviteSchema.safeParse({ email: email.trim().toLowerCase(), role });
   if (!parsed.success) return { error: parsed.error.issues[0].message };
-  if (parsed.data.email === user.email.toLowerCase()) return { error: "You are already the owner." };
+  const target = parsed.data.email;
+  if (target === user.ownerEmail.toLowerCase() || target === user.email.toLowerCase()) return { error: "That's already you or the owner." };
+
   try {
-    await prisma.organizerTeamMember.create({
-      data: { organizerId: user.id, email: parsed.data.email, role: parsed.data.role },
+    // People who run their own organizer account (or are super admins) already have a console of their own
+    const existing = await prisma.user.findFirst({ where: { email: { equals: target, mode: "insensitive" } }, select: { role: true } });
+    if (existing && (existing.role === "ORGANIZER" || existing.role === "SUPER_ADMIN")) {
+      return { error: "This person already has their own organizer account, so they can't join a team." };
+    }
+
+    const member = await prisma.organizerTeamMember.create({
+      data: { organizerId: user.ownerId, email: target, role: parsed.data.role },
     });
+    const failure = await sendInvite(member.id, user, target, parsed.data.role);
+    if (failure) {
+      await prisma.organizerTeamMember.delete({ where: { id: member.id } });
+      return { error: failure };
+    }
     revalidatePath("/admin/settings");
     return { success: true };
   } catch (err) {
-    if ((err as { code?: string })?.code === "P2002") return { error: "This email is already on your team." };
-    return { error: "Failed to add team member." };
+    if ((err as { code?: string })?.code === "P2002") return { error: "This email is already on your team. Use Resend if they haven't accepted yet." };
+    console.error("addTeamMember failed:", err);
+    return { error: "Failed to send the invitation." };
   }
+}
+
+/** Sends a fresh link to someone who hasn't accepted yet; the old link stops working. */
+export async function resendTeamInvite(id: string) {
+  const user = await getAuthenticatedAdmin();
+  const denied = deny(user.level, "team");
+  if (denied) return { error: denied.error };
+
+  const member = await prisma.organizerTeamMember.findFirst({ where: { id, organizerId: user.ownerId, status: "PENDING" } });
+  if (!member) return { error: "This invitation is no longer pending." };
+  const wait = await resendWaitSeconds(member.id);
+  if (wait > 0) return { error: `Please wait ${wait}s before sending it again.` };
+  const failure = await sendInvite(member.id, user, member.email, member.role);
+  if (failure) return { error: failure };
+  return { success: true };
 }
 
 export async function removeTeamMember(id: string) {
   const user = await getAuthenticatedAdmin();
-  await prisma.organizerTeamMember.deleteMany({ where: { id, organizerId: user.id } });
+  const denied = deny(user.level, "team");
+  if (denied) return { error: denied.error };
+
+  // Scoped to this owner's team, so nobody can remove another team's members by guessing an id
+  const { count } = await prisma.organizerTeamMember.deleteMany({ where: { id, organizerId: user.ownerId } });
+  if (count > 0) await deleteInviteToken(id); // a pending link dies with the invitation; an accepted member loses access on their next request
   revalidatePath("/admin/settings");
   return { success: true };
 }
 
 export async function requestAccountDeletion() {
   const user = await getAuthenticatedAdmin();
+  const denied = deny(user.level, "owner");
+  if (denied) return { error: denied.error };
   const result = await prisma.organizerProfile.updateMany({
     where: { userId: user.id },
     data: { deletionRequestedAt: new Date() },
@@ -754,7 +845,7 @@ export async function requestAccountDeletion() {
 export async function getAdminParticipants() {
   const user = await getAuthenticatedAdmin();
   const registrations = await prisma.registration.findMany({
-    where: { event: { organizerId: user.id } },
+    where: { event: { organizerId: user.ownerId } },
     include: {
       student: { include: { user: true } },
       event: true,
@@ -798,11 +889,11 @@ export async function getAdminAnalytics() {
   // 2 parallel queries instead of 9 sequential round trips (7 per-day counts + top events + categories)
   const [recent, events] = await Promise.all([
     prisma.registration.findMany({
-      where: { event: { organizerId: user.id }, registeredAt: { gte: weekStart } },
+      where: { event: { organizerId: user.ownerId }, registeredAt: { gte: weekStart } },
       select: { registeredAt: true },
     }),
     prisma.event.findMany({
-      where: { organizerId: user.id },
+      where: { organizerId: user.ownerId },
       select: {
         title: true,
         category: { select: { name: true } },
@@ -863,8 +954,10 @@ export async function getAdminNotifications() {
 
 export async function toggleParticipantAttendance(registrationId: string) {
   const user = await getAuthenticatedAdmin();
+  const denied = deny(user.level, "attendance");
+  if (denied) return { error: denied.error };
   const reg = await prisma.registration.findFirst({
-    where: { id: registrationId, event: { organizerId: user.id } }
+    where: { id: registrationId, event: { organizerId: user.ownerId } }
   });
   if (!reg) {
     return { error: "Registration not found or unauthorized" };
@@ -930,7 +1023,7 @@ export async function getEligibleCertificateEvents() {
   const user = await getAuthenticatedAdmin();
   const events = await prisma.event.findMany({
     where: {
-      organizerId: user.id,
+      organizerId: user.ownerId,
       registrations: { some: { checkedIn: true } },
     },
     include: {
@@ -954,9 +1047,11 @@ export async function getEligibleCertificateEvents() {
 
 export async function issueBulkCertificatesAction(eventId: string) {
   const user = await getAuthenticatedAdmin();
+  const denied = deny(user.level, "certificates");
+  if (denied) return { error: denied.error };
 
   const event = await prisma.event.findFirst({
-    where: { id: eventId, organizerId: user.id },
+    where: { id: eventId, organizerId: user.ownerId },
   });
 
   if (!event) {
@@ -1007,7 +1102,7 @@ export async function getAdminAttendanceAction(options?: { eventId?: string; sea
 
   const where: Prisma.RegistrationWhereInput = {
     event: {
-      organizerId: user.role === "SUPER_ADMIN" ? undefined : user.id,
+      organizerId: user.role === "SUPER_ADMIN" ? undefined : user.ownerId,
       ...(eventId ? { id: eventId } : {}),
     },
   };
@@ -1033,7 +1128,7 @@ export async function getAdminAttendanceAction(options?: { eventId?: string; sea
       orderBy: { registeredAt: "desc" },
     }),
     prisma.event.findMany({
-      where: user.role === "SUPER_ADMIN" ? {} : { organizerId: user.id },
+      where: user.role === "SUPER_ADMIN" ? {} : { organizerId: user.ownerId },
       select: { id: true, title: true },
       orderBy: { title: "asc" },
     }),
@@ -1083,7 +1178,7 @@ export async function getAdminTicketsAction(options?: { eventId?: string; search
 
   const where: Prisma.TicketWhereInput = {
     event: {
-      organizerId: user.role === "SUPER_ADMIN" ? undefined : user.id,
+      organizerId: user.role === "SUPER_ADMIN" ? undefined : user.ownerId,
       ...(eventId ? { id: eventId } : {}),
     },
   };
@@ -1107,7 +1202,7 @@ export async function getAdminTicketsAction(options?: { eventId?: string; search
       orderBy: { createdAt: "desc" },
     }),
     prisma.event.findMany({
-      where: user.role === "SUPER_ADMIN" ? {} : { organizerId: user.id },
+      where: user.role === "SUPER_ADMIN" ? {} : { organizerId: user.ownerId },
       select: { id: true, title: true },
       orderBy: { title: "asc" },
     }),
@@ -1143,11 +1238,13 @@ export async function getAdminTicketsAction(options?: { eventId?: string; search
  */
 export async function toggleEventRegistrationStatusAction(eventId: string, isClosed: boolean) {
   const user = await getAuthenticatedAdmin();
+  const denied = deny(user.level, "events:write");
+  if (denied) return { error: denied.error };
 
   const event = await prisma.event.findFirst({
     where: {
       id: eventId,
-      ...(user.role === "SUPER_ADMIN" ? {} : { organizerId: user.id }),
+      ...(user.role === "SUPER_ADMIN" ? {} : { organizerId: user.ownerId }),
     },
   });
 
@@ -1187,7 +1284,7 @@ export async function getAdminRegistrationsAction(options?: {
 
   const where: Prisma.RegistrationWhereInput = {
     event: {
-      organizerId: user.role === "SUPER_ADMIN" ? undefined : user.id,
+      organizerId: user.role === "SUPER_ADMIN" ? undefined : user.ownerId,
       ...(eventId ? { id: eventId } : {}),
     },
   };
@@ -1226,7 +1323,7 @@ export async function getAdminRegistrationsAction(options?: {
       orderBy: { registeredAt: "desc" },
     }),
     prisma.event.findMany({
-      where: user.role === "SUPER_ADMIN" ? {} : { organizerId: user.id },
+      where: user.role === "SUPER_ADMIN" ? {} : { organizerId: user.ownerId },
       select: {
         id: true,
         title: true,

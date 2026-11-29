@@ -69,9 +69,14 @@ export default function AdminEventsPage() {
   const [openDropdownId, setOpenDropdownId] = useState<string | null>(null);
   
   const [isPending, startTransition] = useTransition();
+  // What this person may do with events (the server enforces it; this only hides buttons they can't use)
+  const [canWrite, setCanWrite] = useState(false);
+  const [canDelete, setCanDelete] = useState(false);
 
   const loadEvents = async () => {
     const res = await getAdminEvents();
+    setCanWrite(!!res.canWrite);
+    setCanDelete(!!res.canDelete);
     if (res.events) {
       const mapped = res.events.map(toRow);
       setEvents(mapped);
@@ -274,7 +279,7 @@ export default function AdminEventsPage() {
                 </div>
 
                 {/* Dropdown Action Trigger */}
-                <div className="absolute top-4 right-4 z-20">
+                <div className="absolute top-4 right-4 z-20" hidden={!canWrite && !canDelete}>
                   <button 
                     onClick={() => setOpenDropdownId(openDropdownId === evt.id ? null : evt.id)}
                     className="w-8 h-8 rounded-lg bg-black/60 backdrop-blur-md border border-white/10 flex items-center justify-center text-white/70 hover:text-white hover:bg-black transition-colors cursor-pointer"
@@ -284,6 +289,7 @@ export default function AdminEventsPage() {
 
                   {openDropdownId === evt.id && (
                     <div className="absolute right-0 mt-1.5 w-44 rounded-xl bg-[#141414] border border-white/10 p-1.5 shadow-2xl z-30 animate-in fade-in duration-100 font-archivo">
+                      {canWrite && (
                       <Link 
                         href={`/admin/events/edit/${evt.id}`}
                         className="flex items-center gap-2.5 w-full px-3 py-2.5 rounded-lg text-white/80 hover:text-white hover:bg-white/5 text-[12px] transition-colors"
@@ -291,6 +297,8 @@ export default function AdminEventsPage() {
                         <Edit3 className="w-3.5 h-3.5" />
                         Edit Details
                       </Link>
+                      )}
+                      {canWrite && (
                       <button 
                         onClick={() => handleDuplicate(evt)}
                         className="flex items-center gap-2.5 w-full px-3 py-2.5 rounded-lg text-white/80 hover:text-white hover:bg-white/5 text-[12px] transition-colors cursor-pointer text-left"
@@ -298,8 +306,9 @@ export default function AdminEventsPage() {
                         <Copy className="w-3.5 h-3.5" />
                         Duplicate Event
                       </button>
+                      )}
 
-                      {evt.status !== "ARCHIVED" && (
+                      {canWrite && evt.status !== "ARCHIVED" && (
                         <button 
                           onClick={() => handleArchive(evt.id)}
                           className="flex items-center gap-2.5 w-full px-3 py-2.5 rounded-lg text-orange-400 hover:bg-orange-500/10 text-[12px] transition-colors cursor-pointer text-left"
@@ -309,6 +318,8 @@ export default function AdminEventsPage() {
                         </button>
                       )}
 
+                      {canDelete && (
+                      <>
                       <div className="h-[1px] bg-white/5 my-1"></div>
                       <button 
                         onClick={() => handleDelete(evt.id)}
@@ -317,6 +328,8 @@ export default function AdminEventsPage() {
                         <Trash2 className="w-3.5 h-3.5" />
                         Delete Event
                       </button>
+                      </>
+                      )}
                     </div>
                   )}
                 </div>
@@ -353,12 +366,14 @@ export default function AdminEventsPage() {
                 >
                   <Eye className="w-3.5 h-3.5 text-white/40" /> View page
                 </Link>
+                {canWrite && (
                 <Link 
                   href={`/admin/events/edit/${evt.id}`}
                   className="flex-grow py-2 px-3 rounded-lg bg-white/5 hover:bg-white/10 text-center font-bold text-[12px] text-white flex items-center justify-center gap-1.5 transition-colors"
                 >
                   <Edit3 className="w-3.5 h-3.5 text-white/40" /> Edit
                 </Link>
+                )}
               </div>
             </div>
           ))}

@@ -61,6 +61,8 @@ export default function LoginPage() {
           router.push(callbackUrl?.startsWith("/superadmin") ? callbackUrl : "/superadmin");
         } else if (preCheck.role === "ORGANIZER") {
           router.push(callbackUrl?.startsWith("/admin") ? callbackUrl : "/admin");
+        } else if (preCheck.teamAccess) {
+          router.push(callbackUrl ?? "/admin"); // an accepted team member works in the organizer console
         } else {
           router.push(callbackUrl ?? "/dashboard");
         }

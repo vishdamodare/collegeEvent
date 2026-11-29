@@ -32,8 +32,17 @@ export async function loginAction(formData: unknown) {
       // Bypassed PENDING/REJECTED/BLOCKED checks
     }
 
+    // Accepted team members (invited by an organizer) are students by role but work in the organizer console
+    let teamAccess = false;
+    if (user.role === "STUDENT") {
+      teamAccess = !!(await prisma.organizerTeamMember.findFirst({
+        where: { email: { equals: user.email, mode: "insensitive" }, status: "ACTIVE", organizer: { organizerProfile: { is: { verificationStatus: "APPROVED" } } } },
+        select: { id: true },
+      }));
+    }
+
     // Return success to proceed with Better Auth client signIn
-    return { success: true, role: user.role };
+    return { success: true, role: user.role, teamAccess };
   } catch (error) {
     console.error("Login action validation error:", error);
     return {

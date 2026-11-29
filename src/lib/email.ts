@@ -172,6 +172,23 @@ export async function sendVerificationEmail(to: string, url: string) {
   });
 }
 
+/** Invite for a team member: who invited them, to which college, with which access, and the accept link. */
+export async function sendTeamInviteEmail({ to, inviterName, college, roleLabel, roleSummary, url }: { to: string; inviterName: string; college: string; roleLabel: string; roleSummary: string; url: string }) {
+  const content = `
+    <p><strong>${esc(inviterName)}</strong> invited you to help run events for <strong>${esc(college)}</strong> on CollegeEvent.</p>
+    <p style="margin-bottom:12px;">Your access: <strong>${esc(roleLabel)}</strong></p>
+    <p style="font-size:14px;margin-top:0;">${esc(roleSummary)}</p>
+    <a href="${esc(url)}" class="btn" style="color: #FFFFFF;">Accept invitation</a>
+    <p style="margin-top: 30px; font-size: 14px; color: #555555;">This link works for 7 days. If you weren't expecting this invitation, you can ignore this email and nothing will happen.</p>
+  `;
+  return sendEmail({
+    to,
+    subject: `${inviterName} invited you to ${college} on CollegeEvent`,
+    html: emailWrapper("You're invited", content, college),
+    text: `${inviterName} invited you to help run events for ${college} on CollegeEvent (access: ${roleLabel}). Accept here: ${url} . The link works for 7 days.`,
+  });
+}
+
 /** The 4-digit code people enter to prove they own the email they are signing up with. */
 export async function sendSignupCodeEmail(to: string, code: string) {
   const content = `

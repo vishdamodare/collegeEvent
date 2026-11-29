@@ -1,12 +1,14 @@
 import { getOrganizerProfile } from "@/actions/admin";
 import { OrganizerProfileForm } from "./OrganizerProfileForm";
 import { redirect } from "next/navigation";
+import { requireAccess } from "@/lib/admin-auth";
 
 export const metadata = {
   title: "Profile — CollegeEvent Admin",
 };
 
 export default async function ProfilePage() {
+  await requireAccess("college");
   // Only the fetch can fail; JSX stays outside try/catch so render errors reach the error boundary
   let profile: Awaited<ReturnType<typeof getOrganizerProfile>>;
   try {

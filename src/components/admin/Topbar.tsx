@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Menu, Plus, ScanLine } from "lucide-react";
 import { ThemeToggle } from "@/components/shared/ThemeToggle";
+import { can, type TeamLevel } from "@/lib/teamAccess";
 
 // Page name for the bar; deeper routes fall back to their section
 const TITLES: [string, string][] = [
@@ -20,7 +21,7 @@ const TITLES: [string, string][] = [
   ["/admin/profile", "Your profile"],
 ];
 
-export function Topbar({ onToggleSidebar }: { onToggleSidebar: () => void }) {
+export function Topbar({ onToggleSidebar, level }: { onToggleSidebar: () => void; level: TeamLevel }) {
   const pathname = usePathname();
   const title = pathname === "/admin" ? "Home" : (TITLES.find(([p]) => pathname.startsWith(p))?.[1] ?? "Organizer");
   const onCheckIn = pathname.startsWith("/admin/check-in");
@@ -35,7 +36,7 @@ export function Topbar({ onToggleSidebar }: { onToggleSidebar: () => void }) {
 
       <div className="ml-auto flex items-center gap-2">
         <ThemeToggle />
-        {!onCheckIn && (
+        {!onCheckIn && can(level, "attendance") && (
           <Link
             href="/admin/check-in"
             className="inline-flex items-center gap-2 h-9 px-3 sm:px-3.5 rounded-lg border border-[var(--desk-line-strong)] text-[13.5px] font-semibold text-[var(--ink)] hover:bg-[var(--desk-raised)] transition-colors active:scale-[0.97]"
@@ -44,7 +45,7 @@ export function Topbar({ onToggleSidebar }: { onToggleSidebar: () => void }) {
             <span className="hidden sm:inline">Check-in</span>
           </Link>
         )}
-        {!onCreate && (
+        {!onCreate && can(level, "events:write") && (
           <Link
             href="/admin/events/create"
             aria-label="New event"

@@ -1,8 +1,7 @@
 import { QuickEventForm, type EventFormInitial } from "@/components/admin/QuickEventForm";
 import { prisma } from "@/lib/prisma";
 import { getAdminCategories } from "@/actions/admin";
-import { auth } from "@/lib/auth";
-import { headers } from "next/headers";
+import { requireAccess } from "@/lib/admin-auth";
 import { notFound, redirect } from "next/navigation";
 import type { FormField } from "@/types/admin/registration";
 
@@ -14,6 +13,7 @@ interface PageProps {
 
 export default async function EditEventPage({ params }: PageProps) {
   const { id } = await params;
+  const { user, access } = await requireAccess("events:write");
 
   const [event, categories] = await Promise.all([
     prisma.event.findUnique({
@@ -24,8 +24,7 @@ export default async function EditEventPage({ params }: PageProps) {
     getAdminCategories().catch(() => redirect("/login")),
   ]);
 
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!event || (session?.user.role !== "SUPER_ADMIN" && event.organizerId !== session?.user.id)) {
+  if (!event || (user.role !== "SUPER_ADMIN" && event.organizerId !== access.ownerId)) {
     notFound();
   }
 

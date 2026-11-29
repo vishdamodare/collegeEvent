@@ -30,6 +30,11 @@ function AuthCallbackContent() {
         return;
       }
 
+      if (status.teamAccess && !next) {
+        router.push("/admin");
+        return;
+      }
+
       if (status.hasProfile) {
         if (status.role === "STUDENT") {
           router.push(next ?? "/");

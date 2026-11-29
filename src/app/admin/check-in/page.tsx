@@ -1,31 +1,19 @@
 import { prisma } from "@/lib/prisma";
-import { auth } from "@/lib/auth";
-import { headers } from "next/headers";
-import { redirect } from "next/navigation";
+import { requireAccess } from "@/lib/admin-auth";
 import { CheckInClient } from "./CheckInClient";
 
 export const dynamic = "force-dynamic";
 
 export default async function CheckInPage() {
-  const session = await auth.api.getSession({
-    headers: await headers(),
-  });
-
-  if (!session) {
-    redirect("/login?callbackUrl=/admin/check-in");
-  }
-
-  if (session.user.role !== "ORGANIZER" && session.user.role !== "SUPER_ADMIN") {
-    redirect("/unauthorized");
-  }
+  // Check-in needs the "attendance" permission (owner / admin); everyone else is sent back to the console home
+  const { user, access } = await requireAccess("attendance");
 
   // Load a list of active tickets for testing scans in the dashboard
   const activeTickets = await prisma.ticket.findMany({
     where: {
       status: "ACTIVE",
-      event: session.user.role === "ORGANIZER" 
-        ? { organizerId: session.user.id }
-        : undefined, // Super admins can view all
+      // Only a super admin sees every event; everyone else, team members included, sees just their organization's
+      event: user.role === "SUPER_ADMIN" ? undefined : { organizerId: access.ownerId },
     },
     include: {
       event: { select: { title: true } },

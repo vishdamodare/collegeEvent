@@ -2,6 +2,8 @@ import Link from "next/link";
 import { differenceInCalendarDays, format, formatDistanceToNowStrict } from "date-fns";
 import { CalendarPlus, MapPin, Pencil, ScanLine, Users } from "lucide-react";
 import { ChartsSection } from "@/components/admin/ChartsSection";
+import { requireAccess } from "@/lib/admin-auth";
+import { can } from "@/lib/teamAccess";
 import { getOrganizerProfile, getAdminDashboardStats, getAdminAnalytics } from "@/actions/admin";
 
 export const dynamic = "force-dynamic";
@@ -19,6 +21,7 @@ function whenLabel(iso: string) {
 }
 
 export default async function AdminHome() {
+  const { access } = await requireAccess(); // what this person may do: only offer buttons they can use
   // All three in parallel (they share one cached auth lookup) instead of back-to-back round trips
   const [profile, stats, analyticsData] = await Promise.all([
     getOrganizerProfile().catch(() => ({ name: "Organizer", college: "" })),
@@ -38,7 +41,7 @@ export default async function AdminHome() {
         </p>
       </header>
 
-      {"pageLogo" in profile && (!profile.pageLogo || !profile.pageHero) && (
+      {can(access.level, "college") && "pageLogo" in profile && (!profile.pageLogo || !profile.pageHero) && (
         <Link href="/admin/college" className="block rounded-2xl border border-[var(--color-lime)]/30 bg-[var(--color-lime)]/5 px-5 py-4 text-[14px] hover:bg-[var(--color-lime)]/10">
           <span className="font-bold">Set up your college page.</span> Add your logo and a campus photo so your college gets its card and page. <span className="font-semibold text-[var(--color-lime)]">Open College page →</span>
         </Link>
@@ -84,15 +87,19 @@ export default async function AdminHome() {
             </div>
 
             <div className="flex flex-wrap gap-2">
-              <Link href="/admin/check-in" className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-[var(--color-lime)] text-white text-[14px] font-semibold hover:opacity-90 active:scale-[0.97] transition">
-                <ScanLine className="w-4 h-4" /> Open check-in
-              </Link>
+              {can(access.level, "attendance") && (
+                <Link href="/admin/check-in" className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-[var(--color-lime)] text-white text-[14px] font-semibold hover:opacity-90 active:scale-[0.97] transition">
+                  <ScanLine className="w-4 h-4" /> Open check-in
+                </Link>
+              )}
               <Link href={`/admin/events/${next.id}`} className="inline-flex items-center gap-2 h-10 px-4 rounded-lg border border-[var(--desk-line-strong)] text-[14px] font-semibold hover:bg-[var(--desk-overlay)] transition-colors">
                 <Users className="w-4 h-4" /> See who&apos;s coming
               </Link>
-              <Link href={`/admin/events/${next.id}/edit`} className="inline-flex items-center gap-2 h-10 px-4 rounded-lg text-[14px] font-semibold text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-[var(--desk-overlay)] transition-colors">
-                <Pencil className="w-4 h-4" /> Edit
-              </Link>
+              {can(access.level, "events:write") && (
+                <Link href={`/admin/events/${next.id}/edit`} className="inline-flex items-center gap-2 h-10 px-4 rounded-lg text-[14px] font-semibold text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-[var(--desk-overlay)] transition-colors">
+                  <Pencil className="w-4 h-4" /> Edit
+                </Link>
+              )}
             </div>
           </div>
         </section>
@@ -101,9 +108,11 @@ export default async function AdminHome() {
           <CalendarPlus className="w-8 h-8 mx-auto text-[var(--ink-3)]" />
           <h2 className="font-anton text-[22px] font-bold tracking-tight mt-3">Plan your next event</h2>
           <p className="text-[14px] text-[var(--ink-3)] mt-1 max-w-sm mx-auto">It takes about 2 minutes. Students can register as soon as you publish.</p>
-          <Link href="/admin/events/create" className="inline-flex items-center gap-2 h-10 px-5 mt-5 rounded-lg bg-[var(--color-lime)] text-white text-[14px] font-semibold hover:opacity-90">
-            Create an event
-          </Link>
+          {can(access.level, "events:write") && (
+            <Link href="/admin/events/create" className="inline-flex items-center gap-2 h-10 px-5 mt-5 rounded-lg bg-[var(--color-lime)] text-white text-[14px] font-semibold hover:opacity-90">
+              Create an event
+            </Link>
+          )}
         </section>
       )}
 
