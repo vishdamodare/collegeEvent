@@ -152,6 +152,7 @@ function toPublicDetails(raw: unknown, isRegistered: boolean): PublicEventDetail
   // Stored by the admin EventWizard in AdminEvent shape; any field may be missing on older events
   const d = raw as Partial<AdminEvent>;
   return {
+    externalRegistrationUrl: /^https:\/\//.test((d.registration as { externalUrl?: string } | undefined)?.externalUrl ?? "") ? (d.registration as { externalUrl?: string }).externalUrl : "",
     end: d.schedule?.end || null,
     registrationCloses: d.schedule?.registrationCloses || null,
     venueType: d.venue?.venueType || "OFFLINE",

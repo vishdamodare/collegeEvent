@@ -9,6 +9,7 @@ import { brandFromAccent, campusBySlug, campusFor, normalizeWebsite } from "@/li
 import { allCampuses } from "@/lib/colleges";
 import type { Metadata } from "next";
 import { JsonLd } from "@/components/seo/JsonLd";
+import { Project50Celebration } from "@/components/colleges/Project50Celebration";
 import { absoluteUrl, breadcrumbLd } from "@/lib/seo";
 
 const Instagram = ({ className }: { className?: string }) => (
@@ -178,14 +179,15 @@ export default async function CollegeDetailPage({ params }: CollegePageProps) {
       className="college-theme min-h-screen bg-[color:var(--c-bg)] text-[color:var(--c-fg)] font-archivo [&_a:focus-visible]:outline-[var(--dt)]"
     >
       <JsonLd data={ld} />
+      {campus.slug === "atharva-university" && <Project50Celebration />}
 
       {/* Header */}
       <header className="sticky top-0 z-30 border-b border-[color:var(--c-line)] bg-[color-mix(in_srgb,var(--c-bg)_92%,transparent)] backdrop-blur">
         <div className="max-w-7xl mx-auto px-4 md:px-8 py-3 flex flex-wrap items-center gap-x-6 gap-y-2">
           <a href="#top" className="flex items-center gap-3 min-w-0 flex-1 md:flex-none">
-            <span className="relative w-10 h-10 sm:w-12 sm:h-12 shrink-0 rounded-lg bg-white overflow-hidden">
+            <span className="relative w-12 h-12 sm:w-14 sm:h-14 shrink-0 rounded-lg bg-white overflow-hidden">
               {logo ? (
-                <Image src={logo} alt={`${collegeName} logo`} fill className="object-contain p-0.5" sizes="48px" priority />
+                <Image src={logo} alt={`${collegeName} logo`} fill className="object-contain p-0.5" sizes="56px" priority />
               ) : (
                 <span className="w-12 h-12 rounded-lg bg-[var(--a)] text-white flex items-center justify-center text-xl font-anton">{campus.short.charAt(0)}</span>
               )}

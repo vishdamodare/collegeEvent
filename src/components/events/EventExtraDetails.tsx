@@ -1,6 +1,8 @@
 import { format } from "date-fns";
 
 export interface PublicEventDetails {
+  /** When set, "Register" sends people to this https link (e.g. a Google Form) instead of the on-site flow. */
+  externalRegistrationUrl?: string;
   end: string | null;
   registrationCloses: string | null;
   venueType: "OFFLINE" | "ONLINE" | "HYBRID";

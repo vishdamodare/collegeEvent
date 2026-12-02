@@ -186,7 +186,12 @@ export function EventDetailClient({
     }
   };
 
+  const externalUrl = details?.externalRegistrationUrl;
   const handleRegister = () => {
+    if (externalUrl) {
+      window.open(externalUrl, "_blank", "noopener,noreferrer");
+      return;
+    }
     if (!session) {
       // Straight to Google; /auth-callback brings them back here with ?register=true so the wizard opens
       signInWithGoogle(`/events/${event.slug}?register=true`).then(({ error }) => {
@@ -634,7 +639,7 @@ export function EventDetailClient({
 
                 {/* Registration button block */}
                 <div className="pt-2">
-                  {!session ? (
+                  {!session || externalUrl ? (
                     <button
                       onClick={handleRegister}
                       className="w-full btn btn-primary text-center block py-2.5 rounded-xl font-semibold text-sm cursor-pointer"
@@ -812,7 +817,7 @@ export function EventDetailClient({
         let action: React.ReactNode;
         if (registered) {
           action = <a href="#register-card" className={`btn btn-primary ${base}`}>My ticket</a>;
-        } else if (ended || isSoldOut || !free || (session && role !== "STUDENT")) {
+        } else if (ended || isSoldOut || (!externalUrl && (!free || (session && role !== "STUDENT")))) {
           const label = ended ? "Closed" : isSoldOut ? "Sold out" : !free ? "Payment soon" : "Students only";
           action = <span className={`${base} bg-card-hover border border-border text-text-faint`}>{label}</span>;
         } else {

@@ -20,6 +20,8 @@ export interface Campus {
   rating?: number;
   /** Official logo under /public/campuses, shown in the college page header. */
   logo?: string;
+  /** Short celebratory tag shown on the campus card (e.g. a current big event). */
+  tag?: string;
   /** Official college website. */
   site?: string;
   /** Brand colours + verifiable credentials for the campus's dedicated page. Omit for the neutral default look. */
@@ -45,6 +47,21 @@ export const CAMPUSES: Campus[] = [
     match: /\b(iit\s*bombay|iitb)\b/i,
   },
   {
+    slug: "atharva-university",
+    name: "Atharva University",
+    short: "Atharva Univ.",
+    area: "Malad West, Mumbai",
+    city: "Mumbai",
+    state: "Maharashtra",
+    img: "/campuses/atharva.jpg", // shared sister-campus photo (Atharva College of Engineering)
+    logo: "/campuses/atharva-university-emblem.png",
+    tag: "50th Project Friday · 4 Dec",
+    site: "https://atharvauniversity.org",
+    // Colour sampled from the official logo
+    brand: { accent: "#9F343E", deep: "#7C282F", light: "#C98086", credentials: [["Private university", "Mumbai, Maharashtra"]] },
+    match: /atharva\s*univ|\baum\b/i,
+  },
+  {
     slug: "atharva-college-of-engineering",
     name: "Atharva College of Engineering",
     short: "Atharva",
@@ -67,7 +84,7 @@ export const CAMPUSES: Campus[] = [
         ["NAAC re-accredited", "'A+' Grade"],
       ],
     },
-    match: /atharva/i,
+    match: /atharva(?!\s*univ)/i,
   },
   // Hidden for now (uncomment to list VESIT again):
   // {
