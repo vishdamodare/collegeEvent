@@ -43,11 +43,13 @@ interface RegistrationWizardProps {
   onClose: () => void;
   event: WizardEvent;
   initialProfile: WizardProfile | null;
+  /** One-screen flow: confirm details, tap Register. Ignored for team events and events with required questions. */
+  quick?: boolean;
 }
 
 const subscribeNoop = () => () => {};
 
-export function RegistrationWizard({ isOpen, onClose, event, initialProfile }: RegistrationWizardProps) {
+export function RegistrationWizard({ isOpen, onClose, event, initialProfile, quick = false }: RegistrationWizardProps) {
   const mounted = useSyncExternalStore(subscribeNoop, () => true, () => false);
   
   // Step indicator matching implementation plan: 
@@ -118,6 +120,8 @@ export function RegistrationWizard({ isOpen, onClose, event, initialProfile }: R
     dynamicQuestions = [];
   }
 
+  const quickMode = quick && eventType !== "TEAM" && !dynamicQuestions.some((q) => q.required);
+
   // --- Step Handlers ---
 
   // Step 1 Save -> Step 2
@@ -150,6 +154,18 @@ export function RegistrationWizard({ isOpen, onClose, event, initialProfile }: R
         if (res?.error) {
           toast.error(res.error);
         } else {
+          if (quickMode) {
+            // Quick flow: register right after the profile is saved, straight to the ticket
+            const reg = await registerForFreeEvent(event.id, { answers: {} });
+            if (reg.error) {
+              toast.error(reg.message || reg.error);
+            } else {
+              toast.success("You're registered!");
+              setGeneratedTicket(reg.ticket ?? null);
+              setStep(7);
+            }
+            return;
+          }
           toast.success("Profile verified!");
           setStep(2);
         }
@@ -336,7 +352,7 @@ export function RegistrationWizard({ isOpen, onClose, event, initialProfile }: R
         )}
 
         {/* Progress through the six steps */}
-        {step < 7 && (
+        {step < 7 && !quickMode && (
           <div className="mb-7 mr-14 flex gap-1.5" role="progressbar" aria-valuemin={1} aria-valuemax={6} aria-valuenow={step} aria-label={`Step ${step} of 6`}>
             {[1, 2, 3, 4, 5, 6].map((n) => (
               <span key={n} className={cn("h-1 flex-1 rounded-full transition-colors", n <= step ? "bg-lime" : "bg-white/15")} />
@@ -348,9 +364,9 @@ export function RegistrationWizard({ isOpen, onClose, event, initialProfile }: R
         {step === 1 && (
           <div>
             <div className="mb-6">
-              <p className="text-[14px] font-semibold text-[#FF6B70]">Step 1 of 6</p>
-              <h2 className="text-[28px] sm:text-[32px] leading-tight text-white mt-1.5">Your details</h2>
-              <p className="text-[15px] text-white/65 mt-2">We save these to your profile, so you won&apos;t retype them for the next fest.</p>
+              <p className="text-[14px] font-semibold text-[#FF6B70]">{quickMode ? "Takes under a minute" : "Step 1 of 6"}</p>
+              <h2 className="text-[28px] sm:text-[32px] leading-tight text-white mt-1.5">{quickMode ? `Register for ${event.title}` : "Your details"}</h2>
+              <p className="text-[15px] text-white/65 mt-2">{quickMode ? "Check your details and tap Register. Your ticket is ready instantly." : "We save these to your profile, so you won't retype them for the next fest."}</p>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
@@ -454,7 +470,7 @@ export function RegistrationWizard({ isOpen, onClose, event, initialProfile }: R
               disabled={isPending}
               className="btn btn-primary w-full py-4 text-[15px] font-bold flex items-center justify-center gap-2 cursor-pointer"
             >
-              {isPending ? <Loader2 className="w-5 h-5 animate-spin" /> : "Save and continue"}
+              {isPending ? <Loader2 className="w-5 h-5 animate-spin" /> : quickMode ? "Register now" : "Save and continue"}
             </button>
           </div>
         )}

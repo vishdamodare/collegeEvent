@@ -153,6 +153,8 @@ function toPublicDetails(raw: unknown, isRegistered: boolean): PublicEventDetail
   const d = raw as Partial<AdminEvent>;
   return {
     externalRegistrationUrl: /^https:\/\//.test((d.registration as { externalUrl?: string } | undefined)?.externalUrl ?? "") ? (d.registration as { externalUrl?: string }).externalUrl : "",
+    quickRegister: !!(d.registration as { quickRegister?: boolean } | undefined)?.quickRegister,
+    hideSeats: !!(d.registration as { hideSeats?: boolean } | undefined)?.hideSeats,
     end: d.schedule?.end || null,
     registrationCloses: d.schedule?.registrationCloses || null,
     venueType: d.venue?.venueType || "OFFLINE",

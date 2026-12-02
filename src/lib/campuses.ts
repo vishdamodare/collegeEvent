@@ -56,6 +56,7 @@ export const CAMPUSES: Campus[] = [
     img: "/campuses/atharva.jpg", // shared sister-campus photo (Atharva College of Engineering)
     logo: "/campuses/atharva-university-emblem.png",
     tag: "50th Project Friday · 4 Dec",
+    rating: 5,
     site: "https://atharvauniversity.org",
     // Colour sampled from the official logo
     brand: { accent: "#9F343E", deep: "#7C282F", light: "#C98086", credentials: [["Private university", "Mumbai, Maharashtra"]] },

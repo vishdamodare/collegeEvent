@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { toast } from "sonner";
-import { Building2, CalendarDays, ClipboardList, Inbox, LayoutDashboard, Moon, ShieldCheck, Sun, Users } from "lucide-react";
+import { Building2, CalendarDays, ClipboardList, ExternalLink, Inbox, LayoutDashboard, Moon, ShieldCheck, Sun, Users } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 import { registerCollege, deleteCollege, deleteOrganizer, renameCollege, deleteEventAsSuperAdmin, deleteInquiryAsSuperAdmin, replyToInquiry, setEventStatus, setInquiryStatus, setOrganizerStatus } from "@/actions/superadmin";
 
@@ -64,6 +64,7 @@ const TABS = [
   { href: "/superadmin/organizers", label: "Organizers", Icon: ShieldCheck },
   { href: "/superadmin/events", label: "Events", Icon: CalendarDays },
   { href: "/superadmin/participants", label: "Participants", Icon: ClipboardList },
+  { href: "/superadmin/outside-registrations", label: "Outside signups", Icon: ExternalLink },
   { href: "/superadmin/users", label: "Users", Icon: Users },
   { href: "/superadmin/inquiries", label: "Inquiries", Icon: Inbox },
 ];

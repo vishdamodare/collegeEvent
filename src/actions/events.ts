@@ -288,7 +288,12 @@ export async function getRecommendedEvents() {
   });
 
   scored.sort((a, b) => b.score - a.score);
-  return scored.slice(0, 8).map(s => s.evt);
+  // The homepage schedule is "what's on in the next few days": the 3 soonest upcoming events always make the cut,
+  // then personal score fills the rest (otherwise a student's own-college events push a sooner event off the list).
+  const now = Date.now();
+  const soonest = allEvents.filter((e) => e.date.getTime() >= now).sort((x, y) => x.date.getTime() - y.date.getTime()).slice(0, 3);
+  const pinned = new Set(soonest.map((e) => e.id));
+  return [...soonest, ...scored.map((s) => s.evt).filter((e) => !pinned.has(e.id))].slice(0, 8);
 }
 
 export async function getCategoryRecommendations() {
@@ -375,6 +380,9 @@ export async function getCategoryRecommendations() {
  * Trending Campuses: the listed campuses (src/lib/campuses.ts) with real counts from published events and
  * non-cancelled registrations. Every listed campus always appears, even before its first event.
  */
+const FEATURED_CAMPUSES = ["atharva-university", "atharva-college-of-engineering", "iit-bombay"];
+const featuredRank = (slug: string) => { const i = FEATURED_CAMPUSES.indexOf(slug); return i < 0 ? FEATURED_CAMPUSES.length : i; };
+
 export async function getDynamicColleges() {
   const organizers = await prisma.organizerProfile.findMany({
     select: {
@@ -429,7 +437,7 @@ export async function getDynamicColleges() {
       categories: Array.from(a.categories).slice(0, 3).join(", ") || undefined,
     };
   }).sort(
-    // Rated campuses lead (Atharva, 5.0), then by activity
-    (x, y) => Number(y.rating ?? 0) - Number(x.rating ?? 0) || Number(y.events) - Number(x.events) || Number(y.registrations) - Number(x.registrations)
+    // Featured order first (Atharva University, Atharva College, IIT Bombay), then rated campuses, then by activity
+    (x, y) => featuredRank(x.slug) - featuredRank(y.slug) || Number(y.rating ?? 0) - Number(x.rating ?? 0) || Number(y.events) - Number(x.events) || Number(y.registrations) - Number(x.registrations)
   );
 }

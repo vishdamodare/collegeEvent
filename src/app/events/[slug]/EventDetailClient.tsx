@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { EventExtraDetails, priceLabel, type PublicEventDetails } from "@/components/events/EventExtraDetails";
 import Image from "next/image";
 import Link from "next/link";
@@ -68,7 +68,7 @@ import { SaveButton } from "@/components/shared/SaveButton";
 import { EventGridCard } from "@/components/events/EventGridCard";
 import { authClient, signInWithGoogle } from "@/lib/auth-client";
 import { useRouter, useSearchParams } from "next/navigation";
-import { cancelRegistration } from "@/actions/registrations";
+import { cancelRegistration, trackExternalRegistration } from "@/actions/registrations";
 import { RegistrationWizard, type WizardProfile } from "@/components/shared/RegistrationWizard";
 import { toast } from "sonner";
 import { CheckInWatcher } from "@/components/dashboard/CheckInWatcher";
@@ -140,6 +140,19 @@ interface EventDetailClientProps {
   details?: PublicEventDetails | null;
 }
 
+/** Makes https:// links in organizer-written text clickable (only http(s), never anything else). */
+function linkify(text: string) {
+  return text.split(/(https?:\/\/[^\s]+)/g).map((part, i) =>
+    i % 2 ? (
+      <a key={i} href={part} target="_blank" rel="noopener noreferrer" className="text-lime underline underline-offset-2 break-all hover:opacity-80">
+        {part}
+      </a>
+    ) : (
+      part
+    ),
+  );
+}
+
 export function EventDetailClient({
   event,
   relatedEvents,
@@ -156,8 +169,10 @@ export function EventDetailClient({
   const [regDetails, setRegDetails] = useState(initialRegDetails);
   const [isPending, startTransition] = useTransition();
   const [wizardOpened, setIsWizardOpen] = useState(false);
+  const externalUrl = details?.externalRegistrationUrl;
   // ?register=true (back from login) opens the wizard once the student session is known
   const autoOpen =
+    !externalUrl &&
     searchParams.get("register") === "true" &&
     (session?.user as { role?: string } | undefined)?.role === "STUDENT" &&
     !registered;
@@ -166,7 +181,8 @@ export function EventDetailClient({
   const heroImage = event.images.find((i) => i.isHero)?.url || event.images[0]?.url;
   const gallery = event.images.filter((i) => !i.isHero);
   const seatsLeft = event.capacity - event._count.registrations;
-  const isSoldOut = seatsLeft <= 0;
+  const hideSeats = !!details?.hideSeats;
+  const isSoldOut = !hideSeats && seatsLeft <= 0;
 
   const handleLogout = async () => {
     await authClient.signOut();
@@ -186,9 +202,19 @@ export function EventDetailClient({
     }
   };
 
-  const externalUrl = details?.externalRegistrationUrl;
+  // Outside-registration events (Google Form, fest portal): login to CollegeEvent first, count the click, then go there.
+  // Back from login (?register=true) there is no click to open a tab from, so continue in this tab.
+  const continued = useRef(false);
+  useEffect(() => {
+    if (!externalUrl || !session || continued.current || searchParams.get("register") !== "true") return;
+    continued.current = true;
+    window.history.replaceState(null, "", `/events/${event.slug}`); // Back must not re-trigger this
+    trackExternalRegistration(event.id).finally(() => window.location.assign(externalUrl));
+  }, [externalUrl, session, searchParams, event.id, event.slug]);
+
   const handleRegister = () => {
-    if (externalUrl) {
+    if (externalUrl && session) {
+      void trackExternalRegistration(event.id); // not awaited: the tab must open inside the click
       window.open(externalUrl, "_blank", "noopener,noreferrer");
       return;
     }
@@ -313,7 +339,7 @@ export function EventDetailClient({
               {
                 icon: Users,
                 title: `${priceLabel(details)} entry`,
-                sub: (
+                sub: hideSeats ? <span>Registration on the official site</span> : (
                   <>
                     <span>{isSoldOut ? "Sold out" : `${seatsLeft.toLocaleString()} of ${event.capacity.toLocaleString()} seats left`}</span>
                     <span className="mt-2 block h-1.5 rounded-full bg-card-hover overflow-hidden" aria-hidden="true">
@@ -393,7 +419,7 @@ export function EventDetailClient({
             {
               icon: Users,
               label: "Entry",
-              value: `${priceLabel(details)} · ${isSoldOut ? "sold out" : `${seatsLeft.toLocaleString()} seats left`}`,
+              value: hideSeats ? priceLabel(details) : `${priceLabel(details)} · ${isSoldOut ? "sold out" : `${seatsLeft.toLocaleString()} seats left`}`,
               cls: "col-span-2 border-t lg:col-span-1 lg:border-t-0 lg:border-l",
             },
           ].map(({ icon: Icon, label, value, cls }) => (
@@ -422,7 +448,7 @@ export function EventDetailClient({
                 About this Event
               </h2>
               <p className="text-text-muted leading-relaxed whitespace-pre-line text-[15px]">
-                {event.description}
+                {linkify(event.description)}
               </p>
             </motion.div>
 
@@ -614,6 +640,7 @@ export function EventDetailClient({
                 </div>
 
                 {/* Seats info */}
+                {!hideSeats && <>
                 <div className="hidden lg:flex items-center justify-between">
                   <span className="text-sm text-text-faint">Seats remaining</span>
                   <span className={`text-lg font-bold ${isSoldOut ? "text-red-400" : "text-lime"}`}>
@@ -636,6 +663,7 @@ export function EventDetailClient({
                 <div className="text-xs text-text-faint text-center">
                   {event._count.registrations.toLocaleString()} / {event.capacity.toLocaleString()} registered
                 </div>
+                </>}
 
                 {/* Registration button block */}
                 <div className="pt-2">
@@ -804,6 +832,7 @@ export function EventDetailClient({
         }}
         event={event}
         initialProfile={initialProfile}
+        quick={!!details?.quickRegister}
       />
 
       <Footer />
@@ -827,9 +856,9 @@ export function EventDetailClient({
           <div className="lg:hidden fixed bottom-0 inset-x-0 z-40 px-5 pt-3 pb-[max(14px,env(safe-area-inset-bottom))] bg-[color-mix(in_srgb,var(--color-background)_92%,transparent)] backdrop-blur-md border-t border-border flex items-center gap-4">
             <div className="min-w-0">
               <div className="text-lg font-bold leading-tight">{priceLabel(details)}</div>
-              <div className="text-xs text-text-faint">
+              {!hideSeats && <div className="text-xs text-text-faint">
                 {isSoldOut ? "Sold out" : `${seatsLeft.toLocaleString()} seats left`}
-              </div>
+              </div>}
             </div>
             {action}
           </div>

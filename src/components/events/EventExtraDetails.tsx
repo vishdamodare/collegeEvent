@@ -3,6 +3,10 @@ import { format } from "date-fns";
 export interface PublicEventDetails {
   /** When set, "Register" sends people to this https link (e.g. a Google Form) instead of the on-site flow. */
   externalRegistrationUrl?: string;
+  /** Registration happens elsewhere, so seat counts would be meaningless: hide them. */
+  hideSeats?: boolean;
+  /** One-screen registration: confirm details, tap Register, get the ticket. */
+  quickRegister?: boolean;
   end: string | null;
   registrationCloses: string | null;
   venueType: "OFFLINE" | "ONLINE" | "HYBRID";

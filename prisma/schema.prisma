@@ -61,6 +61,7 @@ model User {
   events Event[]
   savedEvents SavedEvent[]
   teamMembers OrganizerTeamMember[]
+  externalClicks ExternalRegistrationClick[]
 
   @@index([email])
   @@index([role])
@@ -220,6 +221,7 @@ model Event {
 
   images        EventImage[]
   registrations Registration[]
+  externalClicks ExternalRegistrationClick[]
   tickets       Ticket[]
   savedBy       SavedEvent[]
 
@@ -379,4 +381,18 @@ model Inquiry {
 
   @@index([status])
   @@index([createdAt])
+}
+
+/// A signed-in user pressed "Register" on an event whose registration happens on an outside site (e.g. a Google Form).
+/// We can't see whether they finished there, so this is the "intent to register" the super admin tracks.
+model ExternalRegistrationClick {
+  id        String   @id @default(uuid())
+  eventId   String
+  event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@index([eventId, createdAt])
+  @@index([userId])
 }

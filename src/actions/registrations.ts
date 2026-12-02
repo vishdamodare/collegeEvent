@@ -1228,3 +1228,24 @@ export async function getCheckInStatus(ticketId: string) {
     checkedInAt: ticket?.registration.checkedInAt?.toISOString() ?? null,
   };
 }
+
+/**
+ * A signed-in user pressed "Register" on an event whose registration happens on an outside site (Google Form, fest portal).
+ * We can't see whether they finish there, so the click is the "intent to register" shown to the super admin.
+ * Login is required; a repeat tap within 10 seconds (double click) isn't counted twice.
+ */
+export async function trackExternalRegistration(eventId: string) {
+  const session = await auth.api.getSession({ headers: await headers() }).catch(() => null);
+  if (!session?.user) return { error: "Please log in to register." };
+
+  const ev = await prisma.event.findFirst({ where: { id: eventId, status: "PUBLISHED" }, select: { id: true, details: true } });
+  const externalUrl = (ev?.details as { registration?: { externalUrl?: string } } | null)?.registration?.externalUrl;
+  if (!ev || !externalUrl) return { error: "Event not found" };
+
+  const recent = await prisma.externalRegistrationClick.findFirst({
+    where: { eventId: ev.id, userId: session.user.id, createdAt: { gte: new Date(Date.now() - 10_000) } },
+    select: { id: true },
+  });
+  if (!recent) await prisma.externalRegistrationClick.create({ data: { eventId: ev.id, userId: session.user.id } });
+  return { ok: true as const };
+}
