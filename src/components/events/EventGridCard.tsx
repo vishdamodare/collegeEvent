@@ -21,6 +21,8 @@ interface EventGridCardProps {
   imageUrl?: string;
   organizerName: string;
   registrationCount: number;
+  /** Registration happens on an outside site, so a seat count would be meaningless. */
+  hideSeats?: boolean;
   savedCount: number;
   isSaved?: boolean;
   index?: number;
@@ -39,6 +41,7 @@ export function EventGridCard({
   imageUrl,
   organizerName,
   registrationCount,
+  hideSeats = false,
   isSaved = false,
   index = 0,
 }: EventGridCardProps) {
@@ -102,7 +105,7 @@ export function EventGridCard({
           <p className="mt-1 text-[14px] text-text-muted truncate">{location}</p>
           <p className="mt-3 text-[13px] text-text-faint">
             {organizerName}
-            {!isSoldOut && status === "PUBLISHED" && <> &middot; {seatsLeft} seats left</>}
+            {!hideSeats && !isSoldOut && status === "PUBLISHED" && <> &middot; {seatsLeft} seats left</>}
           </p>
         </div>
       </div>

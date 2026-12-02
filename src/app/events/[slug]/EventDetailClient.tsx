@@ -122,6 +122,7 @@ interface EventDetailClientProps {
     category: { id: string; name: string; slug: string; color?: string | null };
     images: Array<{ url: string }>;
     _count: { registrations: number };
+    hideSeats?: boolean;
   }>;
   isRegistered?: boolean;
   registrationDetails?: {
@@ -813,6 +814,7 @@ export function EventDetailClient({
                   imageUrl={re.images[0]?.url}
                   organizerName={event.organizer.name}
                   registrationCount={re._count.registrations}
+                  hideSeats={re.hideSeats}
                   savedCount={0}
                   index={i}
                 />

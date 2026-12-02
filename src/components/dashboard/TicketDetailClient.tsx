@@ -465,6 +465,7 @@ export function TicketDetailClient({ ticket, moreEvents = [] }: TicketDetailClie
                   imageUrl={heroImg}
                   organizerName={eventOrganizerName}
                   registrationCount={re._count?.registrations || 0}
+                  hideSeats={"hideSeats" in re ? !!re.hideSeats : false}
                   savedCount={0}
                   index={i}
                 />

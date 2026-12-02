@@ -149,7 +149,8 @@ export async function getEventBySlug(slug: string) {
  * Fetch events by the same organizer (for "More by this organizer" section).
  */
 export async function getEventsByOrganizer(organizerId: string, excludeEventId?: string) {
-  return prisma.event.findMany({
+  const events = await prisma.event.findMany({
+    omit: { details: false }, // only to read the hideSeats flag below; details itself is not passed on
     where: {
       organizerId,
       status: EventStatus.PUBLISHED,
@@ -163,6 +164,11 @@ export async function getEventsByOrganizer(organizerId: string, excludeEventId?:
     orderBy: { date: "asc" },
     take: 4,
   });
+  // Events that register on an outside site have no meaningful seat count: flag them so cards can hide it
+  return events.map(({ details, ...e }) => ({
+    ...e,
+    hideSeats: !!(details as { registration?: { hideSeats?: boolean } } | null)?.registration?.hideSeats,
+  }));
 }
 
 /**
