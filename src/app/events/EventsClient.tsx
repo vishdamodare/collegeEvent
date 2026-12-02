@@ -29,6 +29,7 @@ interface EventsClientProps {
     location: string;
     capacity: number;
     status: string;
+    hideSeats?: boolean;
     category: { id: string; name: string; slug: string; color: string | null };
     images: Array<{ url: string }>;
     organizer: { id: string; name: string; image: string | null };
@@ -174,6 +175,7 @@ export function EventsClient({
                   imageUrl={event.images[0]?.url}
                   organizerName={event.organizer.name}
                   registrationCount={event._count.registrations}
+                  hideSeats={event.hideSeats}
                   savedCount={event._count.savedBy}
                   index={i}
                 />

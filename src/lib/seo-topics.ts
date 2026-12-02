@@ -1,3 +1,4 @@
+import { seatsHidden } from "@/lib/event-flags";
 import { EventStatus, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { campusFor } from "@/lib/campuses";
@@ -116,7 +117,7 @@ export const getTopicEvents = cache(async function getTopicEvents(topic: Topic) 
   const rows = await prisma.event.findMany({
     where: { AND: [{ status: { in: PUBLIC } }, topic.where] },
     orderBy: { date: "asc" },
-    omit: { details: !topic.filter },
+    omit: { details: false }, // also read for the hideSeats flag
     include: {
       category: { select: { name: true, color: true } },
       images: { where: { isHero: true }, take: 1, select: { url: true } },
@@ -124,7 +125,7 @@ export const getTopicEvents = cache(async function getTopicEvents(topic: Topic) 
       _count: { select: { registrations: { where: { status: { not: "CANCELLED" } } } } },
     },
   });
-  const events = topic.filter ? rows.filter((e) => topic.filter!((e as { details?: unknown }).details)) : rows;
+  const events = (topic.filter ? rows.filter((e) => topic.filter!((e as { details?: unknown }).details)) : rows).map((e) => ({ ...e, hideSeats: seatsHidden((e as { details?: unknown }).details) }));
   const now = Date.now();
   const upcoming = events.filter((e) => e.status === EventStatus.PUBLISHED && e.date.getTime() >= now);
   const past = events.filter((e) => !upcoming.includes(e)).reverse().slice(0, 6);

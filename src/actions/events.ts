@@ -1,5 +1,6 @@
 "use server";
 
+import { seatsHidden } from "@/lib/event-flags";
 import { prisma } from "@/lib/prisma";
 import { EventStatus, type Prisma } from "@prisma/client";
 import { fuzzyRank } from "@/lib/fuzzy";
@@ -36,6 +37,9 @@ export async function getFeaturedEvents() {
 /**
  * Fetch all published events for the homepage grid sections.
  */
+/** Adds hideSeats and drops the (large) details JSON that was loaded only to read it. */
+const flagSeats = <T extends { details?: unknown }>({ details, ...e }: T) => ({ ...e, hideSeats: seatsHidden(details) });
+
 export async function getPublishedEvents(options?: {
   take?: number;
   skip?: number;
@@ -76,7 +80,7 @@ export async function getPublishedEvents(options?: {
   if (search?.trim()) {
     // Typo-tolerant search: rank the published events in memory (lower case, misspellings, partial words, "tech fest" = "techfest"),
     // best match first, then page the result. The list is small (published events only), so this stays fast.
-    const all = await prisma.event.findMany({ where, include, orderBy, take: 1000 });
+    const all = await prisma.event.findMany({ where, include, orderBy, take: 1000, omit: { details: false } });
     const ranked = fuzzyRank(all, search, (e) => [
       { text: e.title, weight: 2 },
       { text: e.category.name, weight: 1.2 },
@@ -85,15 +89,15 @@ export async function getPublishedEvents(options?: {
       e.organizer.name,
       { text: e.description, weight: 0.5 },
     ]);
-    return { events: ranked.slice(skip, skip + take), total: ranked.length, hasMore: skip + take < ranked.length };
+    return { events: ranked.slice(skip, skip + take).map(flagSeats), total: ranked.length, hasMore: skip + take < ranked.length };
   }
 
   const [events, total] = await Promise.all([
-    prisma.event.findMany({ where, include, orderBy, take, skip }),
+    prisma.event.findMany({ where, include, orderBy, take, skip, omit: { details: false } }),
     prisma.event.count({ where }),
   ]);
 
-  return { events, total, hasMore: skip + take < total };
+  return { events: events.map(flagSeats), total, hasMore: skip + take < total };
 }
 
 /**

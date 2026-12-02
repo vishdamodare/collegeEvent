@@ -51,6 +51,7 @@ const Card = ({ e, i }: { e: Ev; i: number }) => (
     imageUrl={e.images[0]?.url}
     organizerName={e.organizer.name}
     registrationCount={e._count.registrations}
+    hideSeats={e.hideSeats}
     savedCount={0}
     index={i}
   />
