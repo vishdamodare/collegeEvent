@@ -71,6 +71,12 @@ export async function generateMetadata({ params }: CollegePageProps): Promise<Me
   };
 }
 
+/** The https link an event's registration happens on (Google Form, fest portal), if it isn't registered on CollegeEvent itself. */
+function externalRegistrationUrl(details: unknown) {
+  const u = (details as { registration?: { externalUrl?: string } } | null)?.registration?.externalUrl;
+  return u && /^https:\/\//.test(u) ? u : undefined;
+}
+
 export default async function CollegeDetailPage({ params }: CollegePageProps) {
   const { slug } = await params;
 
@@ -85,6 +91,7 @@ export default async function CollegeDetailPage({ params }: CollegePageProps) {
         include: {
           events: {
             where: { status: "PUBLISHED" },
+            omit: { details: false }, // needed for each event's outside-registration link (details is omitted by default)
             include: { category: true, images: true, registrations: { where: { status: { not: "CANCELLED" } }, select: { id: true } } }
           }
         }
@@ -330,6 +337,7 @@ export default async function CollegeDetailPage({ params }: CollegePageProps) {
                   category: e.category.name,
                   location: e.location,
                   imageUrl: e.images[0]?.url,
+                  externalUrl: externalRegistrationUrl(e.details),
                 }))}
               />
             )}

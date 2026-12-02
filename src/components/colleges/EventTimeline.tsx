@@ -5,6 +5,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { motion, useReducedMotion, useScroll, useSpring } from "framer-motion";
 import { ArrowUpRight } from "lucide-react";
+import { toast } from "sonner";
+import { authClient, signInWithGoogle } from "@/lib/auth-client";
+import { trackExternalRegistration } from "@/actions/registrations";
 
 export interface TimelineEvent {
   id: string;
@@ -14,6 +17,8 @@ export interface TimelineEvent {
   category: string;
   location: string;
   imageUrl?: string;
+  /** Registration happens on this outside link: login to CollegeEvent first, count the click, then send them there. */
+  externalUrl?: string;
 }
 
 // Fixed zone so server and browser always agree on the day an event falls on
@@ -24,7 +29,20 @@ const dayKey = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { time
 /** Events grouped by day along a vertical rail that fills as you scroll. Uses the page's --a / --c-* tokens. */
 export function EventTimeline({ events }: { events: TimelineEvent[] }) {
   const reduce = useReducedMotion();
+  const { data: session } = authClient.useSession();
   const ref = useRef<HTMLDivElement>(null);
+
+  // Same rule as the event page's Register button
+  const registerOutside = (e: TimelineEvent) => {
+    if (!session) {
+      signInWithGoogle(`/events/${e.slug}?register=true`).then(({ error }) => {
+        if (error) toast.error(error.message || "Couldn't reach Google sign-in. Please try again.");
+      });
+      return;
+    }
+    void trackExternalRegistration(e.id); // not awaited: the tab must open inside the click
+    window.open(e.externalUrl, "_blank", "noopener,noreferrer");
+  };
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start 60%", "end 60%"] });
   const fill = useSpring(scrollYProgress, { stiffness: 220, damping: 32, mass: 0.3 });
 
@@ -84,28 +102,56 @@ export function EventTimeline({ events }: { events: TimelineEvent[] }) {
                   viewport={{ once: true, margin: "0px 0px -8% 0px" }}
                   transition={{ duration: 0.45, delay: ei * 0.07, ease: [0.22, 1, 0.36, 1] }}
                 >
-                  <Link
-                    href={`/events/${e.slug}`}
-                    className="group flex items-center gap-3 sm:gap-4 rounded-xl border border-[color:var(--c-line)] bg-[color:var(--c-card)] p-2.5 sm:p-3 transition-[transform,border-color] duration-200 hover:-translate-y-0.5 hover:border-[var(--a)] focus-visible:outline-2 focus-visible:outline-offset-2"
-                  >
+                  {e.externalUrl ? (
+                    <div className="group flex items-center gap-3 sm:gap-4 rounded-xl border border-[color:var(--c-line)] bg-[color:var(--c-card)] p-2.5 sm:p-3 transition-[transform,border-color] duration-200 hover:-translate-y-0.5 hover:border-[var(--a)]">
+                      <Link href={`/events/${e.slug}`} className="flex min-w-0 flex-1 items-center gap-3 sm:gap-4 focus-visible:outline-2 focus-visible:outline-offset-2">
                     <span className="relative shrink-0 w-[72px] h-[72px] sm:w-28 sm:h-[72px] rounded-lg overflow-hidden bg-[color:var(--c-thumb)]">
-                      {e.imageUrl && <Image src={e.imageUrl} alt="" fill className="object-cover transition-transform duration-500 group-hover:scale-105" sizes="112px" />}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-xs text-[var(--dt)] font-medium">
-                        {fmt(e.dateISO, { hour: "numeric", minute: "2-digit" })}
+                          {e.imageUrl && <Image src={e.imageUrl} alt="" fill className="object-cover transition-transform duration-500 group-hover:scale-105" sizes="112px" />}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-xs text-[var(--dt)] font-medium">
+                            {fmt(e.dateISO, { hour: "numeric", minute: "2-digit" })}
+                          </span>
+                          <span className="block text-[15px] sm:text-base font-bold leading-snug line-clamp-2 group-hover:text-[var(--dt)]">{e.title}</span>
+                          <span className="block text-sm text-[color:var(--c-faint)] truncate">
+                            {e.category}
+                            <span className="hidden sm:inline"> · {e.location}</span>
+                          </span>
+                        </span>
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => registerOutside(e)}
+                        className="inline-flex items-center gap-1 rounded-lg px-3 py-2 text-sm font-semibold text-[var(--dt)] shrink-0 cursor-pointer hover:bg-[var(--a)]/10 focus-visible:outline-2 focus-visible:outline-offset-2"
+                      >
+                        Register
+                        <ArrowUpRight className="w-5 h-5 sm:w-4 sm:h-4" aria-hidden="true" />
+                      </button>
+                    </div>
+                  ) : (
+                    <Link
+                      href={`/events/${e.slug}`}
+                      className="group flex items-center gap-3 sm:gap-4 rounded-xl border border-[color:var(--c-line)] bg-[color:var(--c-card)] p-2.5 sm:p-3 transition-[transform,border-color] duration-200 hover:-translate-y-0.5 hover:border-[var(--a)] focus-visible:outline-2 focus-visible:outline-offset-2"
+                    >
+                      <span className="relative shrink-0 w-[72px] h-[72px] sm:w-28 sm:h-[72px] rounded-lg overflow-hidden bg-[color:var(--c-thumb)]">
+                        {e.imageUrl && <Image src={e.imageUrl} alt="" fill className="object-cover transition-transform duration-500 group-hover:scale-105" sizes="112px" />}
                       </span>
-                      <span className="block text-[15px] sm:text-base font-bold leading-snug line-clamp-2 group-hover:text-[var(--dt)]">{e.title}</span>
-                      <span className="block text-sm text-[color:var(--c-faint)] truncate">
-                        {e.category}
-                        <span className="hidden sm:inline"> · {e.location}</span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-xs text-[var(--dt)] font-medium">
+                          {fmt(e.dateISO, { hour: "numeric", minute: "2-digit" })}
+                        </span>
+                        <span className="block text-[15px] sm:text-base font-bold leading-snug line-clamp-2 group-hover:text-[var(--dt)]">{e.title}</span>
+                        <span className="block text-sm text-[color:var(--c-faint)] truncate">
+                          {e.category}
+                          <span className="hidden sm:inline"> · {e.location}</span>
+                        </span>
                       </span>
-                    </span>
-                    <span className="inline-flex items-center gap-1 text-sm font-semibold text-[var(--dt)] shrink-0">
-                      <span className="hidden sm:inline">Register</span>
-                      <ArrowUpRight className="w-5 h-5 sm:w-4 sm:h-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" aria-hidden="true" />
-                    </span>
-                  </Link>
+                      <span className="inline-flex items-center gap-1 text-sm font-semibold text-[var(--dt)] shrink-0">
+                        <span className="hidden sm:inline">Register</span>
+                        <ArrowUpRight className="w-5 h-5 sm:w-4 sm:h-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" aria-hidden="true" />
+                      </span>
+                    </Link>
+                  )}
                 </motion.li>
               ))}
             </ul>
