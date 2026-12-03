@@ -440,6 +440,16 @@ export function EventDetailClient({
               transition={{ delay: 0.1 }}
               className="space-y-3.5 max-lg:rounded-2xl max-lg:border max-lg:border-border max-lg:bg-card max-lg:p-5"
             >
+              {/* TECHITHON'27 has its own microsite */}
+              {event.slug === "techithon-27" && (
+                <Link
+                  href="/techithon-27"
+                  className="block rounded-2xl bg-[#2B3CFF] px-6 py-5 text-white shadow-[6px_6px_0_#FF5A2D] transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2B3CFF]"
+                >
+                  <span className="block text-lg font-bold">Visit the TECHITHON&apos;27 website</span>
+                  <span className="block text-sm text-white/85">Games, events, the scratch-to-reveal prize and your ticket.</span>
+                </Link>
+              )}
               <h2 className="text-lg sm:text-xl font-bold font-[family-name:var(--font-archivo)] normal-case text-text-main">
                 About this Event
               </h2>
