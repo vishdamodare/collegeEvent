@@ -11,6 +11,7 @@ import { ElasticTitle } from "@/components/techithon/Elastic";
 import { Games } from "@/components/techithon/Games";
 import { ScratchPrize } from "@/components/techithon/Scratch";
 import { TiltCard } from "@/components/techithon/Ticket";
+import { ClickBurst, Playground, ScrollSkew } from "@/components/techithon/Playground";
 
 /* ──────────────── Palettes (the Remix button cycles them) ──────────────── */
 /* a: hero and games · b: loud accent · c: sun · d: dark · pop/sun: accents · hl: highlight on the hero */
@@ -303,6 +304,8 @@ export function TechithonSite({ event, signedIn, isStudent, profile, registered,
         details > summary::-webkit-details-marker{display:none}
       `}</style>
 
+      <ClickBurst />
+
       {/* Nav */}
       <header className="fixed inset-x-0 top-3 z-50 px-3">
         <nav className="mx-auto flex max-w-6xl items-center justify-between gap-3 rounded-full bg-[var(--paper)]/92 py-2 pl-6 pr-2 text-[var(--ink)] shadow-[0_8px_30px_-12px_rgba(0,0,0,.5)] backdrop-blur" aria-label="TECHITHON'27">
@@ -357,7 +360,8 @@ export function TechithonSite({ event, signedIn, isStudent, profile, registered,
         </div>
       </section>
 
-      {/* Marquee */}
+      {/* Marquee: tilts with your scroll speed */}
+      <ScrollSkew>
       <div className="overflow-hidden whitespace-nowrap bg-[var(--ink)] py-4 text-[var(--paper)]" aria-hidden>
         <div className="tt-marquee inline-block">
           {[0, 1].map((k) => (
@@ -372,6 +376,18 @@ export function TechithonSite({ event, signedIn, isStudent, profile, registered,
           ))}
         </div>
       </div>
+      </ScrollSkew>
+
+      {/* Physics pit */}
+      <section aria-labelledby="pit-title" className="px-5 pt-20 sm:pt-28">
+        <div className="mx-auto max-w-6xl">
+          <h2 id="pit-title" className="tt-display tt-wide max-w-4xl text-[clamp(2rem,5.4vw,4.2rem)] leading-[1]">Throw it around</h2>
+          <p className="mt-4 max-w-xl text-xl leading-relaxed opacity-80">Grab a ball and fling it. Tap one to kick it up.</p>
+        </div>
+        <div className={`mx-auto mt-8 max-w-6xl overflow-hidden rounded-[2rem] border-4 border-[var(--ink)] bg-[var(--d)] ${section}`}>
+          <Playground />
+        </div>
+      </section>
 
       {/* The brief */}
       <section id="brief" className="scroll-mt-4 px-5 py-24 sm:py-32">
