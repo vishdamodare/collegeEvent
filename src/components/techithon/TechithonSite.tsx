@@ -295,8 +295,8 @@ export function TechithonSite({ event, signedIn, isStudent, profile, registered,
         .tt-kb{animation:tt-kb 14s ease-in-out infinite alternate;will-change:transform}
         @keyframes tt-fade{0%,40%{opacity:0}50%,90%{opacity:1}100%{opacity:0}}
         .tt-fade{animation:tt-kb 14s ease-in-out infinite alternate,tt-fade 12s ease-in-out infinite}
-        .tt-letter{color:var(--a-ink);transition:translate .35s cubic-bezier(.2,.9,.3,1.4),color .2s}
-        .tt-letter:hover{translate:0 -12%;color:var(--hl)}
+        .tt-letter{color:#fff;transition:translate .35s cubic-bezier(.2,.9,.3,1.4),color .2s}
+        .tt-letter:hover{translate:0 -12%;color:var(--sun)}
         @keyframes tt-rise{from{transform:translateY(70%) rotate(8deg);opacity:0}}
         .tt-rise{animation:tt-rise .8s cubic-bezier(.2,.8,.2,1) backwards;animation-delay:calc(var(--i) * 45ms + .15s)}
         @keyframes tt-fa{0%,100%{transform:translate(0,0) rotate(0)}50%{transform:translate(-16px,24px) rotate(8deg)}}
@@ -333,57 +333,69 @@ export function TechithonSite({ event, signedIn, isStudent, profile, registered,
         </nav>
       </header>
 
-      {/* Hero: words on the left, the 3D stage on the right. Nothing overlaps. */}
-      <section id="top" className={`relative overflow-hidden bg-[var(--a)] px-5 pb-16 pt-28 text-[var(--a-ink)] lg:flex lg:min-h-[100svh] lg:items-center lg:pb-20 ${section}`}>
-        <div className="relative z-10 mx-auto grid w-full max-w-6xl items-center gap-10 lg:grid-cols-[1.05fr_1fr] lg:gap-14">
-          <div>
-            <p className="text-lg font-semibold opacity-90">Atharva University&apos;s 50th Project Friday presents</p>
-            <h1 className="mt-3">
-              <ElasticTitle text="TECHITHON'27" className="block text-[clamp(2.4rem,14.5vw,3.8rem)] leading-[1] sm:text-[clamp(3.6rem,9vw,5.6rem)] lg:text-[clamp(3.4rem,5.6vw,5.8rem)]" />
-            </h1>
-            <p className="mt-6 max-w-xl text-[clamp(1.25rem,2.2vw,1.65rem)] font-bold leading-[1.2]">
-              Build the website for the fest. Show off your creativity and coding skills.
-            </p>
-            <p className="mt-3 max-w-xl text-lg opacity-85">Friday 4 December, Atharva University, Mumbai. Free for all students.</p>
-            <div className="mt-8 flex flex-wrap items-center gap-x-7 gap-y-4">
-              <button type="button" onClick={register} className={`${solid} bg-[var(--hl)] px-10 py-4 text-lg text-[var(--a)] focus-visible:outline-[var(--a-ink)]`}>
-                {registered ? "View my ticket" : "Register free"}
-              </button>
-              <a href="#games" className="text-lg font-bold underline decoration-[var(--hl)] decoration-4 underline-offset-8">Play a game first</a>
-              <button type="button" onClick={() => setPal((i) => (i + 1) % PALETTES.length)} className="cursor-pointer text-sm font-semibold opacity-80 underline underline-offset-4 hover:opacity-100">
-                Remix the colours ({PALETTES[pal].name})
-              </button>
-            </div>
-            <div className="mt-10 border-t-2 border-[var(--a-ink)]/25 pt-6">
-              <p className="mb-3 text-sm opacity-80">Starts in</p>
-              <Countdown />
-            </div>
-          </div>
+      {/* Hero: a full-screen poster over real Atharva University photos, lit by a spotlight that follows the pointer */}
+      <section
+        id="top"
+        onPointerMove={(e) => {
+          const r = e.currentTarget.getBoundingClientRect();
+          e.currentTarget.style.setProperty("--mx", `${e.clientX - r.left}px`);
+          e.currentTarget.style.setProperty("--my", `${e.clientY - r.top}px`);
+        }}
+        className="relative flex min-h-[100svh] flex-col overflow-hidden bg-[var(--ink)] text-white"
+      >
+        <Image src="/campuses/atharva-techithon-2026.jpg" alt="" fill priority sizes="100vw" className="tt-kb object-cover" />
+        <Image src="/campuses/atharva.jpg" alt="" fill sizes="100vw" className="tt-kb tt-fade object-cover" />
+        {/* tint: solid brand colour behind the words, photo showing through on the right */}
+        <span aria-hidden className="absolute inset-0 transition-colors duration-500" style={{ background: "linear-gradient(100deg, color-mix(in srgb, var(--a) 94%, transparent) 0%, color-mix(in srgb, var(--a) 78%, transparent) 38%, color-mix(in srgb, var(--a) 25%, transparent) 72%, transparent 100%)" }} />
+        <span aria-hidden className="absolute inset-0 lg:hidden" style={{ background: "color-mix(in srgb, var(--a) 55%, transparent)" }} />
+        {/* spotlight: darker away from the pointer, so the photo glows where you point */}
+        <span aria-hidden className="pointer-events-none absolute inset-0" style={{ background: "radial-gradient(520px circle at var(--mx, 75%) var(--my, 40%), transparent 0%, rgba(0,0,0,.42) 75%)" }} />
+        <span aria-hidden className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/80 to-transparent" />
 
-          {/* Atharva University: campus and last year's TECHITHON, crossfading */}
-          <figure className="relative h-[380px] overflow-hidden rounded-[2rem] border-4 border-[var(--ink)] bg-[var(--ink)] shadow-[6px_6px_0_var(--ink)] sm:h-[460px] sm:shadow-[12px_12px_0_var(--ink)] lg:h-[min(620px,72svh)]">
-            <Image src="/campuses/atharva.jpg" alt="Atharva University campus in Malad, Mumbai" fill priority sizes="(min-width:1024px) 46vw, 100vw" className="tt-kb object-cover" />
-            <Image src="/campuses/atharva-techithon-2026.jpg" alt="IEEE TECHITHON 2026 at Atharva University, with robots on show" fill sizes="(min-width:1024px) 46vw, 100vw" className="tt-kb tt-fade object-cover" />
-            <span aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent" />
-            <figcaption className="absolute inset-x-0 bottom-0 p-5 text-white sm:p-7">
-              <div className="flex items-center gap-3">
-                <span className="relative size-14 shrink-0 rounded-full bg-white p-1.5"><Image src="/campuses/atharva-university-emblem.png" alt="" fill sizes="56px" className="object-contain p-1" /></span>
-                <div>
-                  <p className="tt-display tt-wide text-[clamp(1.3rem,2.4vw,1.9rem)] leading-none">Atharva University</p>
-                  <p className="mt-1 text-sm opacity-85">Malad (W), Mumbai. Home of TECHITHON.</p>
-                </div>
-              </div>
-              <dl className="mt-5 grid grid-cols-3 items-start gap-3 border-t border-white/30 pt-4">
-                {LAST_EDITION.filter((x) => x.label !== "days of innovation").map((x) => (
-                  <div key={x.label} className="flex flex-col-reverse">
-                    <dt className="mt-1 text-xs leading-snug opacity-80 sm:text-sm">{x.label}</dt>
-                    <dd className="tt-display tt-tight text-[clamp(1.7rem,3vw,2.6rem)] leading-none">{x.n}</dd>
+        <div className="relative z-10 mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center px-5 pb-10 pt-32">
+          <p className="inline-flex w-fit items-center gap-3 rounded-full bg-white py-1.5 pl-1.5 pr-5 text-sm font-bold text-[#111] shadow-lg sm:text-base">
+            <span className="relative size-9 shrink-0"><Image src="/campuses/atharva-university-emblem.png" alt="" fill sizes="36px" className="object-contain" /></span>
+            Atharva University, Mumbai presents
+          </p>
+          <h1 className="mt-6 [text-shadow:0_6px_30px_rgba(0,0,0,.35)]">
+            <ElasticTitle text="TECHITHON'27" className="block text-[clamp(2.6rem,12.4vw,10.5rem)] leading-[0.88]" />
+          </h1>
+          <p className="mt-6 max-w-2xl text-[clamp(1.2rem,2.3vw,1.75rem)] font-bold leading-[1.2] [text-shadow:0_2px_14px_rgba(0,0,0,.35)]">
+            The website building competition of the 50th Project Friday. Show off your creativity and coding skills.
+          </p>
+          <p className="mt-3 text-lg opacity-90">Friday 4 December, Atharva University, Malad (W). Free for all students.</p>
+          <div className="mt-8 flex flex-wrap items-center gap-x-7 gap-y-4">
+            <button type="button" onClick={register} className={`${solid} bg-[var(--sun)] px-10 py-4 text-lg text-[#111] shadow-[0_10px_30px_-8px_var(--sun)] focus-visible:outline-white`}>
+              {registered ? "View my ticket" : "Register free"}
+            </button>
+            <a href="#games" className="text-lg font-bold underline decoration-[var(--sun)] decoration-4 underline-offset-8">Play a game first</a>
+          </div>
+        </div>
+
+        {/* bottom band: countdown, then last edition in numbers */}
+        <div className="relative z-10 border-t border-white/20 bg-black/55">
+          <div className="mx-auto grid max-w-6xl gap-6 px-5 py-6 lg:grid-cols-[auto_1fr] lg:items-center lg:gap-14">
+            <div>
+              <p className="mb-2 text-sm opacity-80">Starts in</p>
+              <div className="origin-left scale-[.8] sm:scale-90"><Countdown /></div>
+            </div>
+            <div>
+              <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
+                {LAST_EDITION.map((x) => (
+                  <div key={x.label} className="flex flex-col-reverse justify-end">
+                    <dt className="mt-1 text-sm leading-snug opacity-75">{x.label}</dt>
+                    <dd className="tt-display tt-tight text-[clamp(1.8rem,3.2vw,2.8rem)] leading-none text-[var(--sun)]">{x.n}</dd>
                   </div>
                 ))}
               </dl>
-              <p className="mt-3 text-xs opacity-70">At IEEE TECHITHON 2026, 28 to 30 January</p>
-            </figcaption>
-          </figure>
+              <p className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs opacity-70">
+                <span>IEEE TECHITHON 2026 at Atharva University, 28 to 30 January</span>
+                <button type="button" onClick={() => setPal((i) => (i + 1) % PALETTES.length)} className="cursor-pointer underline underline-offset-4 hover:opacity-100">
+                  Remix the colours ({PALETTES[pal].name})
+                </button>
+              </p>
+            </div>
+          </div>
         </div>
       </section>
 
