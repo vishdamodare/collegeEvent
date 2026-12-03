@@ -6,6 +6,7 @@ import { ArrowLeft, Share2 } from "lucide-react";
 import { toast } from "sonner";
 import { Event, CollegeInfo } from "@/types";
 import { cn } from "@/utils/cn";
+import { EventDescription } from "@/components/events/EventDescription";
 
 interface EventDetailModalProps {
   isOpen: boolean;
@@ -112,9 +113,10 @@ export function EventDetailModal({ isOpen, onClose, event, collegeInfo, onRegist
                 <span className="meta-chip !text-[12.5px] !py-1.5 !px-3">👥 <b>{event.participants}</b></span>
               </div>
 
-              <p className="text-[16px] sm:text-[17px] text-[var(--color-text-muted)] leading-[1.7] max-w-[700px]">
-                {event.sub}
-              </p>
+              <EventDescription
+                text={event.sub}
+                className="text-[15.5px] sm:text-[17px] text-[var(--color-text-muted)] leading-[1.7] max-w-[700px] max-lg:rounded-2xl max-lg:border max-lg:border-[var(--color-border)] max-lg:bg-[var(--color-card)] max-lg:p-5"
+              />
             </div>
 
             {/* About the Host College */}

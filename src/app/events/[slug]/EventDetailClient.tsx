@@ -2,6 +2,7 @@
 import { isUnlimited } from "@/lib/event-flags";
 
 import { useEffect, useRef, useState, useTransition } from "react";
+import { EventDescription } from "@/components/events/EventDescription";
 import { EventExtraDetails, priceLabel, type PublicEventDetails } from "@/components/events/EventExtraDetails";
 import Image from "next/image";
 import Link from "next/link";
@@ -140,19 +141,6 @@ interface EventDetailClientProps {
   } | null;
   initialProfile?: WizardProfile | null;
   details?: PublicEventDetails | null;
-}
-
-/** Makes https:// links in organizer-written text clickable (only http(s), never anything else). */
-function linkify(text: string) {
-  return text.split(/(https?:\/\/[^\s]+)/g).map((part, i) =>
-    i % 2 ? (
-      <a key={i} href={part} target="_blank" rel="noopener noreferrer" className="text-lime underline underline-offset-2 break-all hover:opacity-80">
-        {part}
-      </a>
-    ) : (
-      part
-    ),
-  );
 }
 
 export function EventDetailClient({
@@ -318,7 +306,7 @@ export function EventDetailClient({
             );
           })()}
 
-          <ul className="mt-6 space-y-5">
+          <ul className="mt-6 rounded-2xl border border-border bg-card divide-y divide-border/60">
             {[
               {
                 icon: Calendar,
@@ -356,13 +344,13 @@ export function EventDetailClient({
                 ),
               },
             ].map(({ icon: Icon, title, sub }, i) => (
-              <li key={i} className="flex items-start gap-3.5">
-                <span className="w-11 h-11 rounded-xl shrink-0 flex items-center justify-center text-lime bg-[color-mix(in_srgb,var(--color-lime)_14%,transparent)]">
-                  <Icon className="w-5 h-5" aria-hidden="true" />
+              <li key={i} className="flex items-start gap-3.5 p-4">
+                <span className="w-10 h-10 rounded-xl shrink-0 flex items-center justify-center text-lime bg-[color-mix(in_srgb,var(--color-lime)_14%,transparent)]">
+                  <Icon className="w-[18px] h-[18px]" aria-hidden="true" />
                 </span>
                 <span className="min-w-0 flex-1 pt-0.5">
-                  <span className="block font-semibold text-text-main leading-snug">{title}</span>
-                  <span className="block text-sm text-text-muted mt-0.5">{sub}</span>
+                  <span className="block font-semibold text-text-main leading-snug break-words">{title}</span>
+                  <span className="block text-sm text-text-muted mt-0.5 break-words">{sub}</span>
                 </span>
               </li>
             ))}
@@ -437,24 +425,22 @@ export function EventDetailClient({
         </dl>
       </div>
 
-      <div className="max-w-6xl mx-auto px-5 pt-8 lg:pt-10 relative z-10 pb-20">
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-10">
+      <div className="max-w-6xl mx-auto px-5 pt-6 lg:pt-10 relative z-10 pb-20">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 lg:gap-10">
           {/* Main content */}
-          <div className="lg:col-span-2 space-y-8 order-2 lg:order-1">
+          <div className="lg:col-span-2 min-w-0 space-y-6 sm:space-y-8 order-2 lg:order-1">
             {/* Description */}
-            <motion.div
+            <motion.section
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.1 }}
-              className="space-y-4"
+              className="space-y-3.5 max-lg:rounded-2xl max-lg:border max-lg:border-border max-lg:bg-card max-lg:p-5"
             >
-              <h2 className="text-xl font-bold font-[family-name:var(--font-archivo)] normal-case text-text-main">
+              <h2 className="text-lg sm:text-xl font-bold font-[family-name:var(--font-archivo)] normal-case text-text-main">
                 About this Event
               </h2>
-              <p className="text-text-muted leading-relaxed whitespace-pre-line text-[15px]">
-                {linkify(event.description)}
-              </p>
-            </motion.div>
+              <EventDescription text={event.description} />
+            </motion.section>
 
             {/* Gallery */}
             {gallery.length > 0 && (
@@ -501,8 +487,8 @@ export function EventDetailClient({
                 )}
               </div>
               
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="flex items-center gap-4">
+              <div className="flex items-center justify-between gap-3 sm:gap-4">
+                <div className="flex items-center gap-3.5 sm:gap-4 min-w-0 flex-1">
                   {/* College logo when we have it, otherwise initials */}
                   {(() => {
                     const logo = campusFor(event.organizer.organizerProfile?.college)?.logo;
@@ -526,7 +512,7 @@ export function EventDetailClient({
                     );
                   })()}
 
-                  <div>
+                  <div className="min-w-0">
                     <span className="text-[10px] text-text-faint block uppercase font-bold tracking-wider leading-none mb-1">Hosted by</span>
                     {(() => {
                       // Link only to real campus pages (same mapping /colleges uses); free-typed names stay plain text
@@ -534,17 +520,17 @@ export function EventDetailClient({
                       return campus ? (
                         <Link
                           href={`/colleges/${campus.slug}`}
-                          className="text-base font-bold text-text-main hover:text-[var(--color-lime)] hover:underline leading-tight transition-colors"
+                          className="text-base font-bold text-text-main hover:text-[var(--color-lime)] hover:underline leading-tight transition-colors block break-words"
                         >
                           {campus.name}
                         </Link>
                       ) : (
-                        <span className="text-base font-bold text-text-main leading-tight">
+                        <span className="text-base font-bold text-text-main leading-tight block break-words">
                           {event.organizer.organizerProfile?.college || "College Campus"}
                         </span>
                       );
                     })()}
-                    <span className="text-xs text-text-muted mt-1.5 block">
+                    <span className="text-xs text-text-muted mt-1.5 block break-words">
                       Organized by <span className="text-text-main font-semibold">{event.organizer.name}</span> • {event.organizer.organizerProfile?.position || "Coordinator"}
                     </span>
                   </div>
@@ -582,18 +568,18 @@ export function EventDetailClient({
 
               {/* Host contact details & links */}
               <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 text-xs font-archivo pt-1">
-                <div className="space-y-1.5 text-text-muted">
-                  <p className="flex items-center gap-1.5 truncate max-w-[280px]">
+                <div className="space-y-1.5 text-text-muted min-w-0 w-full sm:w-auto">
+                  <p className="flex items-center gap-1.5 min-w-0">
                     <Mail className="w-3.5 h-3.5 text-text-faint shrink-0" />
-                    <span>{event.organizer.email}</span>
+                    <span className="truncate">{event.organizer.email}</span>
                   </p>
-                  <p className="flex items-center gap-1.5">
+                  <p className="flex items-center gap-1.5 min-w-0">
                     <BookOpen className="w-3.5 h-3.5 text-text-faint shrink-0" />
-                    <span>Dept: {event.organizer.organizerProfile?.department || "General"}</span>
+                    <span className="break-words">Dept: {event.organizer.organizerProfile?.department || "General"}</span>
                   </p>
                 </div>
 
-                <div className="flex items-center gap-2 self-stretch sm:self-auto justify-end">
+                <div className="flex flex-wrap items-center gap-2 self-stretch sm:self-auto sm:justify-end">
                   {event.organizer.organizerProfile?.website && (
                     <a
                       href={event.organizer.organizerProfile.website.startsWith("http") ? event.organizer.organizerProfile.website : `https://${event.organizer.organizerProfile.website}`}
@@ -630,11 +616,11 @@ export function EventDetailClient({
           </div>
 
           {/* Sidebar: right under the fact bar on mobile, beside the content on desktop */}
-          <div className={cn("space-y-6 lg:order-2", registered ? "order-1" : "order-3")}>
+          <div className={cn("min-w-0 space-y-6 lg:order-2", registered ? "order-1" : "order-3")}>
             {/* Registration card */}
             <motion.div
-              initial={{ opacity: 0, x: 20 }}
-              animate={{ opacity: 1, x: 0 }}
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
               id="register-card" className="rounded-2xl border border-border bg-card p-6 sticky top-28 scroll-mt-24"
             >
               <div className="space-y-4">

@@ -1,4 +1,5 @@
 import { format } from "date-fns";
+import { EventDescription } from "./EventDescription";
 
 export interface PublicEventDetails {
   /** When set, "Register" sends people to this https link (e.g. a Google Form) instead of the on-site flow. */
@@ -63,7 +64,7 @@ export function EventExtraDetails({ details: d }: { details: PublicEventDetails 
       {/* Schedule & Venue */}
       <section className="space-y-4">
         <h2 className={heading}>Schedule & Venue</h2>
-        <div className="grid grid-cols-2 gap-3 text-[14px] [&>*:last-child:nth-child(odd)]:col-span-2">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-[14px] sm:[&>*:last-child:nth-child(odd)]:col-span-2">
           {d.end && (
             <div className={card}>
               <p className="text-text-faint text-xs uppercase tracking-wider mb-1">Ends</p>
@@ -86,9 +87,9 @@ export function EventExtraDetails({ details: d }: { details: PublicEventDetails 
           </div>
           )}
           {(d.address || d.googleMapsLink) && (
-            <div className={`${card} col-span-2`}>
+            <div className={`${card} sm:col-span-2`}>
               <p className="text-text-faint text-xs uppercase tracking-wider mb-1">Address</p>
-              {d.address && <p className="text-text-main">{d.address}</p>}
+              {d.address && <p className="text-text-main break-words">{d.address}</p>}
               {safeUrl(d.googleMapsLink) && (
                 <a href={safeUrl(d.googleMapsLink)} target="_blank" rel="noopener noreferrer" className="text-lime text-sm hover:underline">
                   Open in Google Maps →
@@ -97,12 +98,12 @@ export function EventExtraDetails({ details: d }: { details: PublicEventDetails 
             </div>
           )}
           {safeUrl(d.meetingLink) && (
-            <div className={`${card} col-span-2`}>
+            <div className={`${card} sm:col-span-2`}>
               <p className="text-text-faint text-xs uppercase tracking-wider mb-1">Join online</p>
-              <a href={safeUrl(d.meetingLink)} target="_blank" rel="noopener noreferrer" className="text-lime break-all hover:underline">
+              <a href={safeUrl(d.meetingLink)} target="_blank" rel="noopener noreferrer" className="text-lime [overflow-wrap:anywhere] hover:underline">
                 {d.meetingLink}
               </a>
-              {d.meetingPassword && <p className="text-text-muted text-sm mt-1">Password: {d.meetingPassword}</p>}
+              {d.meetingPassword && <p className="text-text-muted text-sm mt-1 break-all">Password: {d.meetingPassword}</p>}
             </div>
           )}
         </div>
@@ -112,18 +113,18 @@ export function EventExtraDetails({ details: d }: { details: PublicEventDetails 
       {d.tickets.length > 0 && (
         <section className="space-y-4">
           <h2 className={heading}>Tickets</h2>
-          <div className="grid grid-cols-2 gap-3 [&>*:last-child:nth-child(odd)]:col-span-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:[&>*:last-child:nth-child(odd)]:col-span-2">
             {d.tickets.map((t, i) => (
               <div key={i} className={card}>
                 <div className="flex justify-between gap-3">
-                  <p className="font-bold text-text-main">{t.name}</p>
-                  <p className="font-bold text-lime">{t.price > 0 ? `₹${t.price.toLocaleString("en-IN")}` : "Free"}</p>
+                  <p className="font-bold text-text-main min-w-0 break-words">{t.name}</p>
+                  <p className="font-bold text-lime shrink-0">{t.price > 0 ? `₹${t.price.toLocaleString("en-IN")}` : "Free"}</p>
                 </div>
-                {t.description && <p className="text-text-muted text-sm mt-1">{t.description}</p>}
+                {t.description && <p className="text-text-muted text-sm mt-1 break-words">{t.description}</p>}
               </div>
             ))}
           </div>
-          {d.refundPolicy && <p className="text-text-faint text-sm">Refund policy: {d.refundPolicy}</p>}
+          {d.refundPolicy && <p className="text-text-faint text-sm break-words">Refund policy: {d.refundPolicy}</p>}
         </section>
       )}
 
@@ -131,13 +132,13 @@ export function EventExtraDetails({ details: d }: { details: PublicEventDetails 
       {d.prizes.length > 0 && (
         <section className="space-y-4">
           <h2 className={heading}>Prizes</h2>
-          <div className="grid grid-cols-2 gap-3 [&>*:last-child:nth-child(odd)]:col-span-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:[&>*:last-child:nth-child(odd)]:col-span-2">
             {d.prizes.map((p, i) => (
               <div key={i} className={card}>
-                <p className="font-bold text-text-main">{p.title}</p>
+                <p className="font-bold text-text-main break-words">{p.title}</p>
                 {Number(p.cashPrize) > 0 && <p className="text-lime font-bold text-lg">₹{Number(p.cashPrize).toLocaleString("en-IN")}</p>}
-                {p.goodies && <p className="text-text-muted text-sm">{p.goodies}</p>}
-                {p.description && <p className="text-text-faint text-sm mt-1">{p.description}</p>}
+                {p.goodies && <p className="text-text-muted text-sm break-words">{p.goodies}</p>}
+                {p.description && <p className="text-text-faint text-sm mt-1 break-words">{p.description}</p>}
               </div>
             ))}
           </div>
@@ -152,7 +153,7 @@ export function EventExtraDetails({ details: d }: { details: PublicEventDetails 
             {rules.map((k) => (
               <div key={k} className={card}>
                 <p className="text-text-faint text-xs uppercase tracking-wider mb-1">{RULE_LABELS[k]}</p>
-                <p className="text-text-muted whitespace-pre-line text-[14px]">{d.rules[k]}</p>
+                <EventDescription text={d.rules[k]} className="space-y-2 text-[14px]" />
               </div>
             ))}
           </div>
@@ -176,11 +177,11 @@ export function EventExtraDetails({ details: d }: { details: PublicEventDetails 
           <div className="space-y-2">
             {d.faqs.map((f, i) => (
               <details key={i} className={`${card} group`}>
-                <summary className="cursor-pointer font-semibold text-text-main list-none flex justify-between">
-                  {f.question}
-                  <span className="text-text-faint group-open:rotate-45 transition-transform">+</span>
+                <summary className="cursor-pointer font-semibold text-text-main list-none flex justify-between gap-3 text-left">
+                  <span className="min-w-0 break-words">{f.question}</span>
+                  <span className="text-text-faint shrink-0 group-open:rotate-45 transition-transform">+</span>
                 </summary>
-                <p className="text-text-muted text-sm mt-2 whitespace-pre-line">{f.answer}</p>
+                <EventDescription text={f.answer} className="mt-2 space-y-2 text-sm" />
               </details>
             ))}
           </div>
@@ -220,8 +221,8 @@ export function EventExtraDetails({ details: d }: { details: PublicEventDetails 
         <section className="space-y-4">
           <h2 className={heading}>Event Coordinator</h2>
           <div className={`${card} text-[14px] space-y-1`}>
-            {d.contact.name && <p className="font-semibold text-text-main">{d.contact.name}</p>}
-            {d.contact.email && <a href={`mailto:${d.contact.email}`} className="block text-lime hover:underline">{d.contact.email}</a>}
+            {d.contact.name && <p className="font-semibold text-text-main break-words">{d.contact.name}</p>}
+            {d.contact.email && <a href={`mailto:${d.contact.email}`} className="block text-lime break-all hover:underline">{d.contact.email}</a>}
             {d.contact.phone && <a href={`tel:${d.contact.phone}`} className="block text-text-muted">{d.contact.phone}</a>}
           </div>
         </section>
