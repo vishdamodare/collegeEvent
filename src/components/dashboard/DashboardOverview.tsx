@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Bookmark, Calendar, User, ArrowRight } from "lucide-react";
 import { format } from "date-fns";
 import Image from "next/image";
+import { WhatsAppCard } from "@/components/shared/WhatsAppCard";
 
 interface DashboardOverviewProps {
   data: {
@@ -167,6 +168,8 @@ export function DashboardOverview({ data }: DashboardOverviewProps) {
           </div>
         )}
       </motion.div>
+
+      <WhatsAppCard />
 
       {/* Notifications placeholder */}
       <motion.div
