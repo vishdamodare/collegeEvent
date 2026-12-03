@@ -269,8 +269,6 @@ export function TechithonSite({ event, signedIn, isStudent, profile, registered,
   const router = useRouter();
   const [wizardOpen, setWizardOpen] = useState(autoOpen && isStudent && !registered);
   const [pal, setPal] = useState(0);
-  // null: the opening "styles loading" sequence runs by itself (pure CSS). true/false: the visitor flipped the switch.
-  const [rawView, setRawView] = useState<boolean | null>(null);
 
   const register = () => {
     if (!event) { toast.error("Registration isn't open yet."); return; }
@@ -283,7 +281,6 @@ export function TechithonSite({ event, signedIn, isStudent, profile, registered,
     setWizardOpen(true);
   };
 
-  const rawClass = rawView === null ? "tt-intro" : rawView ? "tt-raw-show" : "tt-raw-hide";
   const solid = "cursor-pointer rounded-full font-bold transition hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2";
   const section = "transition-colors duration-500";
 
@@ -298,8 +295,6 @@ export function TechithonSite({ event, signedIn, isStudent, profile, registered,
         .tt-raw h2{font-size:1.5em;margin:.83em 0;line-height:1.2}
         .tt-raw p{margin:1em 0}
         .tt-raw ul{list-style:disc;padding-left:40px;margin:1em 0}
-        .tt-raw-hide{visibility:hidden;opacity:0}
-        .tt-raw-show{visibility:visible;opacity:1}
         .tt-intro{animation:tt-unstyle 3.4s cubic-bezier(.7,0,.2,1) both}
         @keyframes tt-unstyle{0%,58%{clip-path:inset(0 0 0 0);visibility:visible}99%{clip-path:inset(100% 0 0 0);visibility:visible}100%{clip-path:inset(100% 0 0 0);visibility:hidden}}
         @keyframes tt-blink{0%,49%{opacity:1}50%,100%{opacity:0}}
@@ -344,7 +339,7 @@ export function TechithonSite({ event, signedIn, isStudent, profile, registered,
         <span aria-hidden className="pointer-events-none absolute inset-0 opacity-[.14] mix-blend-multiply" style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E\")" }} />
 
         {/* The raw page. Hidden from assistive tech; the styled content is the real one. */}
-        <div aria-hidden className={`tt-raw ${rawClass}`}>
+        <div aria-hidden className="tt-raw tt-intro">
           <h1>TECHITHON&apos;27</h1>
           <h2>Website Building Competition</h2>
           <p>Atharva University, Mumbai. Friday, 4 December.</p>
@@ -364,14 +359,6 @@ export function TechithonSite({ event, signedIn, isStudent, profile, registered,
             className="cursor-pointer rounded-full border-2 border-[#111] bg-[#F4F3EE] px-5 py-2.5 text-sm font-bold text-[#111] shadow-[3px_3px_0_#111] transition hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111]"
           >
             Remix the colours <span className="font-medium opacity-60">({PALETTES[pal].name})</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setRawView((v) => !(v ?? false))}
-            aria-pressed={rawView === true}
-            className="cursor-pointer rounded-full border-2 border-[#111] bg-[#F4F3EE] px-5 py-2.5 text-sm font-bold text-[#111] shadow-[3px_3px_0_#111] transition hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111]"
-          >
-            {rawView ? "Turn CSS back on" : "View without CSS"}
           </button>
         </div>
 
