@@ -10,9 +10,7 @@ import { RegistrationWizard, type WizardProfile } from "@/components/shared/Regi
 import { ElasticTitle } from "@/components/techithon/Elastic";
 import { Games } from "@/components/techithon/Games";
 import { TiltCard } from "@/components/techithon/Ticket";
-import { Liquid } from "@/components/techithon/Liquid";
 import { Boot, Cinema, Desktop } from "@/components/techithon/Showpieces";
-import dynamic from "next/dynamic";
 import { ClickBurst, Playground, ScrollSkew } from "@/components/techithon/Playground";
 
 /* ──────────────── Palettes (the Remix button cycles them) ──────────────── */
@@ -27,9 +25,6 @@ const PALETTES: Palette[] = [
 ];
 
 /* ──────────────── Content (edit here) ──────────────── */
-
-// three.js only loads in the browser, after the page is up
-const Scene3D = dynamic(() => import("@/components/techithon/Scene3D"), { ssr: false });
 
 const FEST_START = new Date("2026-12-04T10:00:00+05:30").getTime();
 const PATH = "/techithon-27";
@@ -296,7 +291,14 @@ export function TechithonSite({ event, signedIn, isStudent, profile, registered,
   return (
     <div className="tt relative min-h-screen overflow-x-clip bg-[var(--paper)] text-[var(--ink)]" style={PALETTES[pal].v as React.CSSProperties}>
       <style>{`
-        .tt-letter{color:color-mix(in srgb, var(--hl) calc(var(--k,0) * 100%), var(--a-ink))}
+        @keyframes tt-kb{from{transform:scale(1.02)}to{transform:scale(1.14) translate(-1.5%,-1%)}}
+        .tt-kb{animation:tt-kb 14s ease-in-out infinite alternate;will-change:transform}
+        @keyframes tt-fade{0%,40%{opacity:0}50%,90%{opacity:1}100%{opacity:0}}
+        .tt-fade{animation:tt-kb 14s ease-in-out infinite alternate,tt-fade 12s ease-in-out infinite}
+        .tt-letter{color:var(--a-ink);transition:translate .35s cubic-bezier(.2,.9,.3,1.4),color .2s}
+        .tt-letter:hover{translate:0 -12%;color:var(--hl)}
+        @keyframes tt-rise{from{transform:translateY(70%) rotate(8deg);opacity:0}}
+        .tt-rise{animation:tt-rise .8s cubic-bezier(.2,.8,.2,1) backwards;animation-delay:calc(var(--i) * 45ms + .15s)}
         @keyframes tt-fa{0%,100%{transform:translate(0,0) rotate(0)}50%{transform:translate(-16px,24px) rotate(8deg)}}
         @keyframes tt-fb{0%,100%{transform:translate(0,0) rotate(-6deg)}50%{transform:translate(20px,-18px) rotate(7deg)}}
         @keyframes tt-spin{to{transform:rotate(360deg)}}
@@ -307,7 +309,7 @@ export function TechithonSite({ event, signedIn, isStudent, profile, registered,
         .tt-marquee{animation:tt-marquee 36s linear infinite}
         @keyframes tt-sheen{0%{transform:translateX(0)}60%,100%{transform:translateX(520%)}}
         .tt-sheen{animation:tt-sheen 2.8s ease-in-out infinite}
-        @media (prefers-reduced-motion:reduce){.tt-fa,.tt-fb,.tt-spin,.tt-marquee,.tt-sheen{animation:none}}
+        @media (prefers-reduced-motion:reduce){.tt-kb,.tt-fade,.tt-rise,.tt-letter,.tt-fa,.tt-fb,.tt-spin,.tt-marquee,.tt-sheen{animation:none}}
         details > summary{list-style:none}
         details > summary::-webkit-details-marker{display:none}
       `}</style>
@@ -348,6 +350,9 @@ export function TechithonSite({ event, signedIn, isStudent, profile, registered,
                 {registered ? "View my ticket" : "Register free"}
               </button>
               <a href="#games" className="text-lg font-bold underline decoration-[var(--hl)] decoration-4 underline-offset-8">Play a game first</a>
+              <button type="button" onClick={() => setPal((i) => (i + 1) % PALETTES.length)} className="cursor-pointer text-sm font-semibold opacity-80 underline underline-offset-4 hover:opacity-100">
+                Remix the colours ({PALETTES[pal].name})
+              </button>
             </div>
             <div className="mt-10 border-t-2 border-[var(--a-ink)]/25 pt-6">
               <p className="mb-3 text-sm opacity-80">Starts in</p>
@@ -355,18 +360,30 @@ export function TechithonSite({ event, signedIn, isStudent, profile, registered,
             </div>
           </div>
 
-          {/* 3D stage */}
-          <div className="relative h-[340px] overflow-hidden rounded-[2rem] border-4 border-[var(--ink)] bg-[var(--ink)] shadow-[6px_6px_0_var(--ink)] sm:h-[440px] sm:shadow-[12px_12px_0_var(--ink)] lg:h-[min(620px,72svh)]">
-            <Liquid base={PALETTES[pal].v["--ink"]} hot={PALETTES[pal].v["--pop"]} sun={PALETTES[pal].v["--a"]} />
-            <Scene3D palette={{ pop: PALETTES[pal].v["--pop"], sun: PALETTES[pal].v["--sun"], paper: PALETTES[pal].v["--paper"], ink: PALETTES[pal].v["--ink"], a: PALETTES[pal].v["--a"] }} />
-            <button
-              type="button"
-              onClick={() => setPal((i) => (i + 1) % PALETTES.length)}
-              className="absolute bottom-4 left-4 z-10 cursor-pointer rounded-full border-2 border-[#111] bg-[#F4F3EE] px-5 py-2.5 text-sm font-bold text-[#111] shadow-[3px_3px_0_#111] transition hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F4F3EE]"
-            >
-              Remix the colours <span className="font-medium opacity-60">({PALETTES[pal].name})</span>
-            </button>
-          </div>
+          {/* Atharva University: campus and last year's TECHITHON, crossfading */}
+          <figure className="relative h-[380px] overflow-hidden rounded-[2rem] border-4 border-[var(--ink)] bg-[var(--ink)] shadow-[6px_6px_0_var(--ink)] sm:h-[460px] sm:shadow-[12px_12px_0_var(--ink)] lg:h-[min(620px,72svh)]">
+            <Image src="/campuses/atharva.jpg" alt="Atharva University campus in Malad, Mumbai" fill priority sizes="(min-width:1024px) 46vw, 100vw" className="tt-kb object-cover" />
+            <Image src="/campuses/atharva-techithon-2026.jpg" alt="IEEE TECHITHON 2026 at Atharva University, with robots on show" fill sizes="(min-width:1024px) 46vw, 100vw" className="tt-kb tt-fade object-cover" />
+            <span aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent" />
+            <figcaption className="absolute inset-x-0 bottom-0 p-5 text-white sm:p-7">
+              <div className="flex items-center gap-3">
+                <span className="relative size-14 shrink-0 rounded-full bg-white p-1.5"><Image src="/campuses/atharva-university-emblem.png" alt="" fill sizes="56px" className="object-contain p-1" /></span>
+                <div>
+                  <p className="tt-display tt-wide text-[clamp(1.3rem,2.4vw,1.9rem)] leading-none">Atharva University</p>
+                  <p className="mt-1 text-sm opacity-85">Malad (W), Mumbai. Home of TECHITHON.</p>
+                </div>
+              </div>
+              <dl className="mt-5 grid grid-cols-3 items-start gap-3 border-t border-white/30 pt-4">
+                {LAST_EDITION.filter((x) => x.label !== "days of innovation").map((x) => (
+                  <div key={x.label} className="flex flex-col-reverse">
+                    <dt className="mt-1 text-xs leading-snug opacity-80 sm:text-sm">{x.label}</dt>
+                    <dd className="tt-display tt-tight text-[clamp(1.7rem,3vw,2.6rem)] leading-none">{x.n}</dd>
+                  </div>
+                ))}
+              </dl>
+              <p className="mt-3 text-xs opacity-70">At IEEE TECHITHON 2026, 28 to 30 January</p>
+            </figcaption>
+          </figure>
         </div>
       </section>
 
