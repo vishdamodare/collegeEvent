@@ -33,6 +33,11 @@ export function WhatsAppWelcome() {
     try { if (key) localStorage.setItem(key, "1"); } catch {}
   };
 
+  return <WhatsAppWelcomeView open={open} onClose={close} />;
+}
+
+/** The card itself, separate from the "when to show" rules so it can be previewed on its own. */
+export function WhatsAppWelcomeView({ open, onClose: close }: { open: boolean; onClose: () => void }) {
   return (
     <AnimatePresence>
       {open && (
