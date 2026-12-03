@@ -5,43 +5,70 @@ import { Runner } from "@/components/techithon/Runner";
 
 const reduced = () => typeof window !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-const BOOT = [
-  "TECHITHON OS v27.0",
-  "Mounting /atharva-university ... ok",
-  "Loading html.css.js ... ok",
-  "Loading technical events ... ok",
-  "Starting fest for all students ...",
-];
+const TITLE = "TECHITHON'27";
 
-/** A short boot screen, once per browser session. Any key, click or tap skips it. */
-export function Boot() {
-  const [lines, setLines] = useState(0);
-  const [gone, setGone] = useState(true);
+/**
+ * Opening shot, once per browser session: the title is cut out of a TECHITHON photo, then the camera dives through
+ * the letter I and the photo fills the screen. Calls onDone as the curtain lifts. Any key, click or tap skips it.
+ */
+export function Intro({ onDone }: { onDone: () => void }) {
+  const [show, setShow] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const mask = useRef<HTMLDivElement>(null);
+  const done = useRef(onDone);
+  useEffect(() => { done.current = onDone; }, [onDone]);
 
   useEffect(() => {
     let seen = false;
-    try { seen = sessionStorage.getItem("tt27-booted") === "1"; sessionStorage.setItem("tt27-booted", "1"); } catch {}
-    if (seen || reduced()) return;
-    const timers: ReturnType<typeof setTimeout>[] = [setTimeout(() => setGone(false), 0)];
-    BOOT.forEach((_, i) => timers.push(setTimeout(() => setLines(i + 1), 180 + i * 260)));
-    timers.push(setTimeout(() => setGone(true), 180 + BOOT.length * 260 + 650));
-    const skip = () => setGone(true);
-    addEventListener("keydown", skip); addEventListener("pointerdown", skip);
-    return () => { timers.forEach(clearTimeout); removeEventListener("keydown", skip); removeEventListener("pointerdown", skip); };
+    try { seen = sessionStorage.getItem("tt27-intro") === "1"; } catch {}
+    if (seen || reduced()) { done.current(); return; }
+    const t = setTimeout(() => setShow(true), 0);
+    return () => clearTimeout(t);
   }, []);
 
-  if (gone) return null;
+  useEffect(() => {
+    if (!show) return;
+    const el = box.current, m = mask.current;
+    if (!el || !m) return;
+    let finished = false;
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      try { sessionStorage.setItem("tt27-intro", "1"); } catch {}
+      done.current();
+      el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 700, easing: "ease-out", fill: "forwards" }).finished.then(() => setShow(false));
+    };
+    timers.push(setTimeout(() => {
+      // dive through the middle of the I
+      const i = m.querySelector<HTMLElement>("[data-dive]")!.getBoundingClientRect();
+      m.style.transformOrigin = `${i.left + i.width / 2}px ${i.top + i.height / 2}px`;
+      m.animate([{ transform: "scale(1)" }, { transform: "scale(90)" }], { duration: 1400, easing: "cubic-bezier(.75,0,.2,1)", fill: "forwards" });
+      el.querySelectorAll("[data-fade]").forEach((n) => n.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: "forwards" }));
+    }, 1500));
+    timers.push(setTimeout(finish, 2550));
+    const skip = () => finish();
+    addEventListener("keydown", skip); addEventListener("pointerdown", skip);
+    return () => { timers.forEach(clearTimeout); removeEventListener("keydown", skip); removeEventListener("pointerdown", skip); };
+  }, [show]);
+
+  if (!show) return null;
   return (
-    <div className="fixed inset-0 z-[200] grid place-items-center bg-[#0a0a0c] p-6 font-mono text-[15px] text-[#e8e6df]" aria-hidden>
-      <div className="w-full max-w-lg">
-        {BOOT.slice(0, lines).map((l, i) => (
-          <p key={l} className={i === 0 ? "mb-4 text-2xl font-bold text-[#FFC21F]" : "leading-7"}>{i > 0 && <span className="text-[#FF5A2D]">&gt; </span>}{l}</p>
-        ))}
-        <div className="mt-6 h-2 overflow-hidden rounded-full bg-white/10">
-          <div className="h-full rounded-full bg-[#FFC21F] transition-[width] duration-300" style={{ width: `${(lines / BOOT.length) * 100}%` }} />
-        </div>
-        <p className="mt-4 text-xs opacity-50">Press any key to skip</p>
+    <div ref={box} className="fixed inset-0 z-[200] overflow-hidden bg-black" aria-hidden>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/campuses/atharva-techithon-2026.jpg" alt="" className="tt-kb absolute inset-0 size-full object-cover" />
+      {/* black sheet with white letters, multiplied over the photo: the letters become windows */}
+      <div ref={mask} className="absolute inset-0 grid place-items-center bg-black will-change-transform" style={{ mixBlendMode: "multiply" }}>
+        <p className="tt-display tt-tight whitespace-nowrap px-4 text-[clamp(2.4rem,13.5vw,17rem)] leading-none text-white">
+          {TITLE.split("").map((c, i) => (
+            <span key={i} data-dive={i === 4 ? "" : undefined} className="tt-rise inline-block" style={{ "--i": i } as React.CSSProperties}>{c}</span>
+          ))}
+        </p>
       </div>
+      <p data-fade className="tt-up absolute inset-x-0 top-[calc(50%-clamp(2.4rem,13.5vw,17rem)*0.5-3.5rem)] text-center text-sm font-semibold tracking-wide text-white/85 sm:text-lg" style={{ "--d": ".5s" } as React.CSSProperties}>
+        Atharva University, Mumbai presents
+      </p>
+      <p data-fade className="absolute inset-x-0 bottom-6 text-center text-xs text-white/50">Tap to skip</p>
     </div>
   );
 }

@@ -10,7 +10,7 @@ import { RegistrationWizard, type WizardProfile } from "@/components/shared/Regi
 import { ElasticTitle } from "@/components/techithon/Elastic";
 import { Games } from "@/components/techithon/Games";
 import { TiltCard } from "@/components/techithon/Ticket";
-import { Boot, Cinema, Desktop } from "@/components/techithon/Showpieces";
+import { Intro, Cinema, Desktop } from "@/components/techithon/Showpieces";
 import { ClickBurst, Playground, ScrollSkew } from "@/components/techithon/Playground";
 
 /* ──────────────── Palettes (the Remix button cycles them) ──────────────── */
@@ -273,6 +273,8 @@ export function TechithonSite({ event, signedIn, isStudent, profile, registered,
   const router = useRouter();
   const [wizardOpen, setWizardOpen] = useState(autoOpen && isStudent && !registered);
   const [pal, setPal] = useState(0);
+  // the hero entrance waits (paused) until the opening shot lifts
+  const [ready, setReady] = useState(false);
 
   const register = () => {
     if (!event) { toast.error("Registration isn't open yet."); return; }
@@ -289,12 +291,17 @@ export function TechithonSite({ event, signedIn, isStudent, profile, registered,
   const section = "transition-colors duration-500";
 
   return (
-    <div className="tt relative min-h-screen overflow-x-clip bg-[var(--paper)] text-[var(--ink)]" style={PALETTES[pal].v as React.CSSProperties}>
+    <div className={`tt relative min-h-screen overflow-x-clip bg-[var(--paper)] text-[var(--ink)] ${ready ? "" : "tt-wait"}`} style={PALETTES[pal].v as React.CSSProperties}>
       <style>{`
         @keyframes tt-kb{from{transform:scale(1.02)}to{transform:scale(1.14) translate(-1.5%,-1%)}}
         .tt-kb{animation:tt-kb 14s ease-in-out infinite alternate;will-change:transform}
         @keyframes tt-fade{0%,40%{opacity:0}50%,90%{opacity:1}100%{opacity:0}}
         .tt-fade{animation:tt-kb 14s ease-in-out infinite alternate,tt-fade 12s ease-in-out infinite}
+        @keyframes tt-up{from{opacity:0;transform:translateY(28px)}}
+        .tt-up{animation:tt-up .9s cubic-bezier(.2,.8,.2,1) backwards;animation-delay:var(--d,0s)}
+        .tt-wait #top .tt-rise,.tt-wait #top .tt-up{animation-play-state:paused}
+        @keyframes tt-glint{0%,55%{transform:translateX(-120%) skewX(-18deg)}85%,100%{transform:translateX(320%) skewX(-18deg)}}
+        .tt-glint{animation:tt-glint 6s cubic-bezier(.6,0,.3,1) 2.4s infinite}
         .tt-letter{color:#fff;transition:translate .35s cubic-bezier(.2,.9,.3,1.4),color .2s}
         .tt-letter:hover{translate:0 -12%;color:var(--sun)}
         @keyframes tt-rise{from{transform:translateY(70%) rotate(8deg);opacity:0}}
@@ -309,12 +316,13 @@ export function TechithonSite({ event, signedIn, isStudent, profile, registered,
         .tt-marquee{animation:tt-marquee 36s linear infinite}
         @keyframes tt-sheen{0%{transform:translateX(0)}60%,100%{transform:translateX(520%)}}
         .tt-sheen{animation:tt-sheen 2.8s ease-in-out infinite}
-        @media (prefers-reduced-motion:reduce){.tt-kb,.tt-fade,.tt-rise,.tt-letter,.tt-fa,.tt-fb,.tt-spin,.tt-marquee,.tt-sheen{animation:none}}
+        @media (prefers-reduced-motion:reduce){.tt-up,.tt-glint,.tt-kb,.tt-fade,.tt-rise,.tt-letter,.tt-fa,.tt-fb,.tt-spin,.tt-marquee,.tt-sheen{animation:none}}
         details > summary{list-style:none}
         details > summary::-webkit-details-marker{display:none}
       `}</style>
 
-      <Boot />
+      <noscript><style>{`.tt-wait #top .tt-rise,.tt-wait #top .tt-up{animation:none}`}</style></noscript>
+      <Intro onDone={() => setReady(true)} />
       <ClickBurst />
 
       {/* Nav */}
@@ -353,18 +361,20 @@ export function TechithonSite({ event, signedIn, isStudent, profile, registered,
         <span aria-hidden className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/80 to-transparent" />
 
         <div className="relative z-10 mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center px-5 pb-10 pt-32">
-          <p className="inline-flex w-fit items-center gap-3 rounded-full bg-white py-1.5 pl-1.5 pr-5 text-sm font-bold text-[#111] shadow-lg sm:text-base">
+          <p style={{ "--d": "0s" } as React.CSSProperties} className="tt-up inline-flex w-fit items-center gap-3 rounded-full bg-white py-1.5 pl-1.5 pr-5 text-sm font-bold text-[#111] shadow-lg sm:text-base">
             <span className="relative size-9 shrink-0"><Image src="/campuses/atharva-university-emblem.png" alt="" fill sizes="36px" className="object-contain" /></span>
             Atharva University, Mumbai presents
           </p>
-          <h1 className="mt-6 [text-shadow:0_6px_30px_rgba(0,0,0,.35)]">
+          <h1 className="relative mt-6 w-fit overflow-hidden [text-shadow:0_6px_30px_rgba(0,0,0,.35)]">
             <ElasticTitle text="TECHITHON'27" className="block text-[clamp(2.6rem,12.4vw,10.5rem)] leading-[0.88]" />
+            {/* a slow glint of light across the title */}
+            <span aria-hidden className="tt-glint pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/45 to-transparent mix-blend-overlay" />
           </h1>
-          <p className="mt-6 max-w-2xl text-[clamp(1.2rem,2.3vw,1.75rem)] font-bold leading-[1.2] [text-shadow:0_2px_14px_rgba(0,0,0,.35)]">
+          <p style={{ "--d": ".75s" } as React.CSSProperties} className="tt-up mt-6 max-w-2xl text-[clamp(1.2rem,2.3vw,1.75rem)] font-bold leading-[1.2] [text-shadow:0_2px_14px_rgba(0,0,0,.35)]">
             The website building competition of the 50th Project Friday. Show off your creativity and coding skills.
           </p>
-          <p className="mt-3 text-lg opacity-90">Friday 4 December, Atharva University, Malad (W). Free for all students.</p>
-          <div className="mt-8 flex flex-wrap items-center gap-x-7 gap-y-4">
+          <p style={{ "--d": ".85s" } as React.CSSProperties} className="tt-up mt-3 text-lg opacity-90">Friday 4 December, Atharva University, Malad (W). Free for all students.</p>
+          <div style={{ "--d": "1s" } as React.CSSProperties} className="tt-up mt-8 flex flex-wrap items-center gap-x-7 gap-y-4">
             <button type="button" onClick={register} className={`${solid} bg-[var(--sun)] px-10 py-4 text-lg text-[#111] shadow-[0_10px_30px_-8px_var(--sun)] focus-visible:outline-white`}>
               {registered ? "View my ticket" : "Register free"}
             </button>
@@ -373,7 +383,7 @@ export function TechithonSite({ event, signedIn, isStudent, profile, registered,
         </div>
 
         {/* bottom band: countdown, then last edition in numbers */}
-        <div className="relative z-10 border-t border-white/20 bg-black/55">
+        <div style={{ "--d": "1.15s" } as React.CSSProperties} className="tt-up relative z-10 border-t border-white/20 bg-black/55">
           <div className="mx-auto grid max-w-6xl gap-6 px-5 py-6 lg:grid-cols-[auto_1fr] lg:items-center lg:gap-14">
             <div>
               <p className="mb-2 text-sm opacity-80">Starts in</p>
