@@ -12,6 +12,8 @@ import { Games } from "@/components/techithon/Games";
 import { ScratchPrize } from "@/components/techithon/Scratch";
 import { TiltCard } from "@/components/techithon/Ticket";
 import { Liquid } from "@/components/techithon/Liquid";
+import { Boot, Cinema, Desktop } from "@/components/techithon/Showpieces";
+import dynamic from "next/dynamic";
 import { ClickBurst, Playground, ScrollSkew } from "@/components/techithon/Playground";
 
 /* ──────────────── Palettes (the Remix button cycles them) ──────────────── */
@@ -26,6 +28,9 @@ const PALETTES: Palette[] = [
 ];
 
 /* ──────────────── Content (edit here) ──────────────── */
+
+// three.js only loads in the browser, after the page is up
+const Scene3D = dynamic(() => import("@/components/techithon/Scene3D"), { ssr: false });
 
 const FEST_START = new Date("2026-12-04T10:00:00+05:30").getTime();
 const PATH = "/techithon-27";
@@ -314,6 +319,7 @@ export function TechithonSite({ event, signedIn, isStudent, profile, registered,
         details > summary::-webkit-details-marker{display:none}
       `}</style>
 
+      <Boot />
       <ClickBurst />
 
       {/* Nav */}
@@ -336,6 +342,7 @@ export function TechithonSite({ event, signedIn, isStudent, profile, registered,
       {/* Hero */}
       <section id="top" className={`relative flex min-h-[100svh] items-center overflow-hidden bg-[var(--a)] pb-24 pt-28 text-[var(--a-ink)] ${section}`}>
         <Liquid base={PALETTES[pal].v["--a"]} hot={PALETTES[pal].v["--pop"]} sun={PALETTES[pal].v["--c"]} />
+        <Scene3D palette={{ pop: PALETTES[pal].v["--pop"], sun: PALETTES[pal].v["--sun"], paper: PALETTES[pal].v["--paper"], ink: PALETTES[pal].v["--ink"], a: PALETTES[pal].v["--a"] }} />
         <span aria-hidden className="pointer-events-none absolute inset-0 opacity-[.14] mix-blend-multiply" style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E\")" }} />
 
 
@@ -385,6 +392,9 @@ export function TechithonSite({ event, signedIn, isStudent, profile, registered,
         </div>
       </div>
       </ScrollSkew>
+
+      {/* Cinematic chapter: the words zoom past as you scroll */}
+      <Cinema words={["Build it.", "Ship it.", "Win ₹5,000."]} />
 
       {/* Physics pit */}
       <section aria-labelledby="pit-title" className="px-5 pt-20 sm:pt-28">
@@ -440,8 +450,16 @@ export function TechithonSite({ event, signedIn, isStudent, profile, registered,
       {/* Games */}
       <section id="games" className={`scroll-mt-4 bg-[var(--a)] px-5 py-24 text-[var(--a-ink)] sm:py-32 ${section}`}>
         <div className="mx-auto max-w-6xl">
-          <h2 className="tt-display tt-wide max-w-4xl text-[clamp(2rem,5.4vw,4.2rem)] leading-[1]">Play while you wait</h2>
-          <p className="mb-12 mt-5 max-w-xl text-xl leading-relaxed opacity-90">Two quick games, right here. Set a score, then beat it.</p>
+          <h2 className="tt-display tt-wide max-w-4xl text-[clamp(2rem,5.4vw,4.2rem)] leading-[1]">Welcome to TECHITHON OS</h2>
+          <p className="mb-12 mt-5 max-w-xl text-xl leading-relaxed opacity-90">Drag the windows around. Beat the runner to unlock your ticket, or just register.</p>
+          <Desktop
+            onRegister={register}
+            registered={registered}
+            countdown={<Countdown />}
+            prize={<div><p className="tt-display tt-tight text-6xl leading-none">₹5,000</p><p className="mt-3 text-lg">for the best website developer. Open to all students.</p></div>}
+            about={<p className="text-lg leading-relaxed">Atharva University, Malad (W), Mumbai, hosts TECHITHON. The last edition brought together 108+ projects, 2000+ participants and 150+ mentors over three days.</p>}
+          />
+          <h3 className="tt-display tt-wide mb-8 mt-24 text-[clamp(1.6rem,3.6vw,2.8rem)] leading-[1]">Two more quick games</h3>
           <Games />
         </div>
       </section>
