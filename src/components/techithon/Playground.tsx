@@ -7,7 +7,7 @@ const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 type Ball = { x: number; y: number; vx: number; vy: number; r: number; label: string; tone: string; rot: number };
 
 const ITEMS: [string, number, string][] = [
-  ["₹5,000", 1.45, "c"], ["HTML", 1.1, "b"], ["CSS", 1, "a"], ["JS", 0.9, "c"], ["WIN", 1.15, "paper"], ["BUILD", 1.2, "b"],
+  ["BUILD IT", 1.45, "c"], ["HTML", 1.1, "b"], ["CSS", 1, "a"], ["JS", 0.9, "c"], ["WIN", 1.15, "paper"], ["BUILD", 1.2, "b"],
   ["</>", 0.85, "a"], ["{ }", 0.75, "paper"], ["UI", 0.7, "c"], ["404", 0.8, "b"], ["PLAY", 0.95, "a"], ["'27", 1.05, "c"],
 ];
 
@@ -133,7 +133,7 @@ export function Playground() {
 
   return (
     <div className="relative">
-      <canvas ref={canvas} role="img" aria-label="Bouncing balls labelled HTML, CSS, JS, WIN and ₹5,000 that you can throw around" className="block h-[72svh] max-h-[640px] min-h-[420px] w-full cursor-grab touch-pan-y active:cursor-grabbing" />
+      <canvas ref={canvas} role="img" aria-label="Bouncing balls labelled HTML, CSS, JS, WIN and BUILD IT that you can throw around" className="block h-[72svh] max-h-[640px] min-h-[420px] w-full cursor-grab touch-pan-y active:cursor-grabbing" />
       <button type="button" onClick={() => shake.current()} className="absolute right-4 top-4 cursor-pointer rounded-full bg-[var(--sun)] px-6 py-3 font-bold text-[var(--ink)] shadow-lg transition hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--paper)]">
         Shake it
       </button>

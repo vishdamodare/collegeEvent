@@ -9,11 +9,11 @@ const SLUG = "techithon-27";
 export const metadata: Metadata = {
   title: "TECHITHON'27 — Website Building Competition | Atharva University",
   description:
-    "TECHITHON'27 by Atharva University, Mumbai: build the digital face of the fest and win ₹5,000. Technical events, games and free registration. Open to all students. Friday 4 December.",
+    "TECHITHON'27 by Atharva University, Mumbai: build the digital face of the fest. Technical events, games and free registration. Open to all students. Friday 4 December.",
   alternates: { canonical: "/techithon-27" },
   openGraph: {
     title: "TECHITHON'27 — Website Building Competition",
-    description: "Think. Create. Innovate. The best website developer wins ₹5,000. Open to all students.",
+    description: "Think. Create. Innovate. Open to all students.",
     url: "/techithon-27",
     images: [{ url: "/campuses/techithon-27-hero.png", alt: "TECHITHON'27 — Website Building Competition" }],
   },

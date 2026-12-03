@@ -9,7 +9,7 @@ const BOOT = [
   "TECHITHON OS v27.0",
   "Mounting /atharva-university ... ok",
   "Loading html.css.js ... ok",
-  "Prize module: ₹5,000 ... armed",
+  "Loading technical events ... ok",
   "Starting fest for all students ...",
 ];
 
@@ -92,16 +92,15 @@ export function Cinema({ words }: { words: string[] }) {
 type Win = { id: string; title: string; x: number; y: number; w: number; open: boolean };
 
 /** TECHITHON OS: a desktop with draggable windows and a dock. On phones the windows stack. */
-export function Desktop({ onRegister, registered, countdown, prize, about }: {
-  onRegister: () => void; registered: boolean; countdown: React.ReactNode; prize: React.ReactNode; about: React.ReactNode;
+export function Desktop({ onRegister, registered, countdown, about }: {
+  onRegister: () => void; registered: boolean; countdown: React.ReactNode; about: React.ReactNode;
 }) {
   const [wins, setWins] = useState<Win[]>([
     { id: "run", title: "techithon-run.exe", x: 3, y: 5, w: 55, open: true },
     { id: "reg", title: "register.exe", x: 61, y: 4, w: 36, open: true },
-    { id: "prize", title: "prize.txt", x: 63, y: 50, w: 33, open: true },
-    { id: "about", title: "atharva-university.txt", x: 8, y: 60, w: 40, open: false },
+    { id: "about", title: "atharva-university.txt", x: 63, y: 50, w: 33, open: true },
   ]);
-  const [order, setOrder] = useState(["about", "prize", "reg", "run"]);
+  const [order, setOrder] = useState(["about", "reg", "run"]);
   const desk = useRef<HTMLDivElement>(null);
   const drag = useRef<{ id: string; dx: number; dy: number } | null>(null);
   const [wide, setWide] = useState(false);
@@ -148,13 +147,12 @@ export function Desktop({ onRegister, registered, countdown, prize, about }: {
         </button>
       </div>
     ),
-    prize,
     about,
   };
 
   const dock = [
     { id: "run", label: "TECHITHON Run", glyph: "▶" }, { id: "reg", label: "Register", glyph: "✓" },
-    { id: "prize", label: "Prize", glyph: "₹" }, { id: "about", label: "Atharva University", glyph: "A" },
+{ id: "about", label: "Atharva University", glyph: "A" },
   ];
 
   return (

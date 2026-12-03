@@ -9,7 +9,6 @@ import { signInWithGoogle } from "@/lib/auth-client";
 import { RegistrationWizard, type WizardProfile } from "@/components/shared/RegistrationWizard";
 import { ElasticTitle } from "@/components/techithon/Elastic";
 import { Games } from "@/components/techithon/Games";
-import { ScratchPrize } from "@/components/techithon/Scratch";
 import { TiltCard } from "@/components/techithon/Ticket";
 import { Liquid } from "@/components/techithon/Liquid";
 import { Boot, Cinema, Desktop } from "@/components/techithon/Showpieces";
@@ -46,7 +45,7 @@ const BRIEF = [
 
 // The flagship (from the competition brief) plus TECHITHON's own categories, from atharvauniversity.org/ieee-techithon-2026
 const EVENTS = [
-  { title: "Website Building Competition", text: "Build the digital face of TECHITHON'27. The best website developer wins ₹5,000.", format: "Open to all students", tone: "c", hot: true },
+  { title: "Website Building Competition", text: "Build the digital face of TECHITHON'27. Show off your creativity and coding skills.", format: "Open to all students", tone: "c", hot: true },
   { title: "Project Exhibition", text: "Innovative projects, prototypes and engineering solutions, shown by the people who built them.", format: "Part of TECHITHON", tone: "a", hot: false },
   { title: "Expert Sessions", text: "Interactive sessions, workshops and technical discussions with mentors and experts.", format: "Part of TECHITHON", tone: "b", hot: false },
   { title: "Technology Showcase", text: "AI, robotics, IoT, cyber security and more, up close.", format: "Part of TECHITHON", tone: "paper", hot: false },
@@ -68,7 +67,7 @@ const PLAN = [
   { time: "After kick-off", title: "Build sprint", text: "Teams and solo developers build their TECHITHON'27 websites." },
   { time: "During the build", title: "Games and events", text: "Quizzes, mini-games and the technical events run alongside." },
   { time: "Later in the day", title: "Demos and judging", text: "Every site is shown live and judged on design and function." },
-  { time: "To close", title: "Winner announced", text: "The best website developer takes home ₹5,000." },
+  { time: "To close", title: "Winner announced", text: "The best website developer is announced." },
 ];
 
 const FAQ = [
@@ -76,10 +75,9 @@ const FAQ = [
   { q: "What does it cost?", a: "Nothing. Registration is free and there is no limit on seats." },
   { q: "How do I register?", a: "Tap Register, sign in with Google and confirm your details. Your ticket, with a QR code, is ready in under a minute." },
   { q: "What do I need to build?", a: "A website for TECHITHON'27 with a classy homepage, a working registration system, games and interactive activities, event details, and promotion of Atharva University and TECHITHON'27." },
-  { q: "What is the prize?", a: "The best website developer wins a prize worth ₹5,000." },
 ];
 
-const MARQUEE = ["Website Building Competition", "₹5,000 prize", ...DOMAINS];
+const MARQUEE = ["Website Building Competition", ...DOMAINS];
 
 /* ──────────────── Pieces ──────────────── */
 
@@ -210,11 +208,6 @@ function EventsStrip({ onJoin }: { onJoin: () => void }) {
             className={`relative flex min-h-[27rem] shrink-0 snap-start flex-col justify-between gap-8 rounded-[2rem] p-7 transition duration-300 hover:-translate-y-2 hover:-rotate-1 ${e.hot ? "w-[86vw] sm:w-[34rem]" : "w-[82vw] sm:w-[25rem]"}`}
             style={{ background: `var(--${e.tone})`, color: `var(--${e.tone === "paper" ? "ink" : `${e.tone}-ink`})` }}
           >
-            {e.hot && (
-              <span aria-hidden className="absolute -right-3 -top-4 grid size-24 rotate-12 place-items-center rounded-full bg-[var(--pop)] text-center text-[var(--b-ink)] shadow-lg">
-                <span className="tt-display tt-tight text-2xl leading-none">₹5,000<br /><span className="text-xs font-bold">prize</span></span>
-              </span>
-            )}
             <div>
               <p className="inline-block rounded-full border-2 border-current px-3 py-1 text-sm font-semibold">{e.format}</p>
               <h3 className="tt-display tt-wide mt-5 text-[clamp(1.8rem,4vw,2.7rem)] leading-[1.02]">{e.title}</h3>
@@ -329,7 +322,6 @@ export function TechithonSite({ event, signedIn, isStudent, profile, registered,
           <div className="hidden items-center gap-7 text-sm font-semibold md:flex">
             <a href="#brief" className="hover:underline hover:decoration-2 hover:underline-offset-8">The brief</a>
             <a href="#events" className="hover:underline hover:decoration-2 hover:underline-offset-8">Events</a>
-            <a href="#prize" className="hover:underline hover:decoration-2 hover:underline-offset-8">Prize</a>
             <a href="#games" className="hover:underline hover:decoration-2 hover:underline-offset-8">Games</a>
             <a href="#faq" className="hover:underline hover:decoration-2 hover:underline-offset-8">Questions</a>
           </div>
@@ -348,7 +340,7 @@ export function TechithonSite({ event, signedIn, isStudent, profile, registered,
               <ElasticTitle text="TECHITHON'27" className="block text-[clamp(2.4rem,14.5vw,3.8rem)] leading-[1] sm:text-[clamp(3.6rem,9vw,5.6rem)] lg:text-[clamp(3.4rem,5.6vw,5.8rem)]" />
             </h1>
             <p className="mt-6 max-w-xl text-[clamp(1.25rem,2.2vw,1.65rem)] font-bold leading-[1.2]">
-              Build the website for the fest. The best website developer wins ₹5,000.
+              Build the website for the fest. Show off your creativity and coding skills.
             </p>
             <p className="mt-3 max-w-xl text-lg opacity-85">Friday 4 December, Atharva University, Mumbai. Free for all students.</p>
             <div className="mt-8 flex flex-wrap items-center gap-x-7 gap-y-4">
@@ -397,7 +389,7 @@ export function TechithonSite({ event, signedIn, isStudent, profile, registered,
       </ScrollSkew>
 
       {/* Cinematic chapter: the words zoom past as you scroll */}
-      <Cinema words={["Build it.", "Ship it.", "Win ₹5,000."]} />
+      <Cinema words={["Build it.", "Ship it.", "Show it."]} />
 
       {/* Physics pit */}
       <section aria-labelledby="pit-title" className="px-5 pt-20 sm:pt-28">
@@ -430,25 +422,6 @@ export function TechithonSite({ event, signedIn, isStudent, profile, registered,
         </div>
       </section>
 
-      {/* Prize: scratch to reveal */}
-      <section id="prize" className={`scroll-mt-4 overflow-hidden bg-[var(--b)] px-5 py-24 text-[var(--b-ink)] sm:py-32 ${section}`}>
-        <div className="mx-auto max-w-4xl">
-          <h2 className="tt-display tt-wide text-center text-[clamp(2rem,5.4vw,4.2rem)] leading-[1]">Scratch to see the prize</h2>
-          <p className="mx-auto mt-4 max-w-xl text-center text-xl leading-relaxed">Rub the foil with your finger or mouse. One person takes it home.</p>
-          <div className="mt-12 shadow-[12px_12px_0_var(--ink)]">
-            <ScratchPrize confetti={["#111218", "#F4F3EE", "#FFC21F", "#2B3CFF", "#FF5A2D"]}>
-              <div className="bg-[var(--paper)] p-8 text-center text-[var(--ink)] sm:p-14">
-                <p className="text-xl font-bold">The best website developer wins</p>
-                <p className="tt-display tt-tight my-3 text-[clamp(5.5rem,27vw,15rem)] leading-[0.85]">₹5,000</p>
-                <p className="mx-auto max-w-md text-lg leading-relaxed">Open to all students. Build something that works and looks good, and it is yours.</p>
-                <button type="button" onClick={register} className={`${solid} mt-7 bg-[var(--ink)] px-9 py-4 text-lg text-[var(--paper)] focus-visible:outline-[var(--ink)]`}>
-                  {registered ? "View my ticket" : "I want it. Register free"}
-                </button>
-              </div>
-            </ScratchPrize>
-          </div>
-        </div>
-      </section>
 
       {/* Games */}
       <section id="games" className={`scroll-mt-4 bg-[var(--a)] px-5 py-24 text-[var(--a-ink)] sm:py-32 ${section}`}>
@@ -459,7 +432,6 @@ export function TechithonSite({ event, signedIn, isStudent, profile, registered,
             onRegister={register}
             registered={registered}
             countdown={<Countdown />}
-            prize={<div><p className="tt-display tt-tight text-6xl leading-none">₹5,000</p><p className="mt-3 text-lg">for the best website developer. Open to all students.</p></div>}
             about={<p className="text-lg leading-relaxed">Atharva University, Malad (W), Mumbai, hosts TECHITHON. The last edition brought together 108+ projects, 2000+ participants and 150+ mentors over three days.</p>}
           />
           <h3 className="tt-display tt-wide mb-8 mt-24 text-[clamp(1.6rem,3.6vw,2.8rem)] leading-[1]">Two more quick games</h3>
