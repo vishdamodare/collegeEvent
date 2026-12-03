@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { capText } from "@/lib/event-flags";
 import { prisma } from "@/lib/prisma";
 import { requireSuperAdmin } from "@/lib/superadmin";
 import { InquiryActions, OrganizerActions, StatusBadge } from "@/components/superadmin/Controls";
@@ -220,7 +221,7 @@ export default async function SuperAdminOverview() {
           <BarList
             color={BLUE}
             empty="No registrations yet."
-            items={topEvents.filter((e) => e._count.registrations > 0).map((e) => ({ label: e.title, value: e._count.registrations, hint: `of ${e.capacity}` }))}
+            items={topEvents.filter((e) => e._count.registrations > 0).map((e) => ({ label: e.title, value: e._count.registrations, hint: `of ${capText(e.capacity)}` }))}
           />
         </Card>
       </section>

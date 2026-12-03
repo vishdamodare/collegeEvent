@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { capText } from "@/lib/event-flags";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { requireSuperAdmin } from "@/lib/superadmin";
@@ -117,7 +118,7 @@ export default async function CollegeDetailPage({ params }: { params: Promise<{ 
                     <p className="text-[13px] text-sa-fg/55">{e.category.name}, by {e.by}</p>
                   </div>
                   <div className="w-full sm:w-36 shrink-0 sm:text-right">
-                    <p className="text-[13px] text-sa-fg/70">{e._count.registrations} of {e.capacity}</p>
+                    <p className="text-[13px] text-sa-fg/70">{e._count.registrations} of {capText(e.capacity)}</p>
                     <div aria-hidden className="mt-1.5 h-1.5 rounded-full bg-sa-fg/10 overflow-hidden">
                       <div className="h-full rounded-full bg-[var(--color-lime)]" style={{ width: `${pct}%` }} />
                     </div>

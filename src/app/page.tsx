@@ -1,3 +1,4 @@
+import { isUnlimited } from "@/lib/event-flags";
 import { getRecommendedEvents, getCategoryRecommendations, getDynamicColleges } from "@/actions/events";
 import { HomeClient } from "./HomeClient";
 import type { Metadata } from "next";
@@ -80,7 +81,7 @@ export default async function Home() {
       college,
       venue,
       date: format(new Date(ev.date), "MMM d"),
-      participants: `${ev.capacity.toLocaleString()}+`,
+      participants: isUnlimited(ev.capacity) ? "Open to all" : `${ev.capacity.toLocaleString()}+`,
       prize: "",
       img: heroImg,
       sub: ev.description,

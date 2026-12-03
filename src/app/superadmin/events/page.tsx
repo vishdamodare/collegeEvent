@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { capText } from "@/lib/event-flags";
 import { EventStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireSuperAdmin } from "@/lib/superadmin";
@@ -103,7 +104,7 @@ export default async function EventsModerationPage({ searchParams }: { searchPar
                   </div>
                 </div>
                 <div className="lg:w-40 shrink-0">
-                  <p className="text-[13px] text-sa-fg/70 tabular-nums">{e._count.registrations} of {e.capacity} registered</p>
+                  <p className="text-[13px] text-sa-fg/70 tabular-nums">{e._count.registrations} of {capText(e.capacity)} registered</p>
                   <div aria-hidden className="mt-1.5 h-1.5 rounded-full bg-sa-fg/10 overflow-hidden">
                     <div className="h-full rounded-full bg-[var(--color-lime)]" style={{ width: `${pct}%` }} />
                   </div>

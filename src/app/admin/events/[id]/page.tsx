@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { capText } from "@/lib/event-flags";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { format } from "date-fns";
@@ -135,7 +136,7 @@ export default async function AdminEventDetailPage({ params }: PageProps) {
               <div className="flex items-center justify-between text-xs font-semibold">
                 <span className="text-text-muted">Sign-ups Progress</span>
                 <span className="text-text-main">
-                  {event._count.registrations} / {event.capacity}
+                  {event._count.registrations} / {capText(event.capacity)}
                 </span>
               </div>
               <div className="h-2 w-full rounded-full bg-border overflow-hidden">

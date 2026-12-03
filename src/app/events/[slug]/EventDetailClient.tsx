@@ -1,4 +1,5 @@
 "use client";
+import { isUnlimited } from "@/lib/event-flags";
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { EventExtraDetails, priceLabel, type PublicEventDetails } from "@/components/events/EventExtraDetails";
@@ -181,6 +182,7 @@ export function EventDetailClient({
 
   const heroImage = event.images.find((i) => i.isHero)?.url || event.images[0]?.url;
   const gallery = event.images.filter((i) => !i.isHero);
+  const unlimited = isUnlimited(event.capacity);
   const seatsLeft = event.capacity - event._count.registrations;
   const hideSeats = !!details?.hideSeats;
   const isSoldOut = !hideSeats && seatsLeft <= 0;
@@ -342,13 +344,13 @@ export function EventDetailClient({
                 title: `${priceLabel(details)} entry`,
                 sub: hideSeats ? <span>Registration on the official site</span> : (
                   <>
-                    <span>{isSoldOut ? "Sold out" : `${seatsLeft.toLocaleString()} of ${event.capacity.toLocaleString()} seats left`}</span>
-                    <span className="mt-2 block h-1.5 rounded-full bg-card-hover overflow-hidden" aria-hidden="true">
+                    <span>{unlimited ? "Open to everyone · no seat limit" : isSoldOut ? "Sold out" : `${seatsLeft.toLocaleString()} of ${event.capacity.toLocaleString()} seats left`}</span>
+                    {!unlimited && <span className="mt-2 block h-1.5 rounded-full bg-card-hover overflow-hidden" aria-hidden="true">
                       <span
                         className="block h-full rounded-full bg-lime"
                         style={{ width: `${Math.min(100, (event._count.registrations / event.capacity) * 100)}%` }}
                       />
-                    </span>
+                    </span>}
                   </>
                 ),
               },
@@ -420,7 +422,7 @@ export function EventDetailClient({
             {
               icon: Users,
               label: "Entry",
-              value: hideSeats ? priceLabel(details) : `${priceLabel(details)} · ${isSoldOut ? "sold out" : `${seatsLeft.toLocaleString()} seats left`}`,
+              value: hideSeats ? priceLabel(details) : `${priceLabel(details)} · ${unlimited ? "no seat limit" : isSoldOut ? "sold out" : `${seatsLeft.toLocaleString()} seats left`}`,
               cls: "col-span-2 border-t lg:col-span-1 lg:border-t-0 lg:border-l",
             },
           ].map(({ icon: Icon, label, value, cls }) => (
@@ -643,14 +645,14 @@ export function EventDetailClient({
                 {/* Seats info */}
                 {!hideSeats && <>
                 <div className="hidden lg:flex items-center justify-between">
-                  <span className="text-sm text-text-faint">Seats remaining</span>
+                  <span className="text-sm text-text-faint">{unlimited ? "Seats" : "Seats remaining"}</span>
                   <span className={`text-lg font-bold ${isSoldOut ? "text-red-400" : "text-lime"}`}>
-                    {isSoldOut ? "Sold Out" : seatsLeft.toLocaleString()}
+                    {unlimited ? "No limit" : isSoldOut ? "Sold Out" : seatsLeft.toLocaleString()}
                   </span>
                 </div>
 
                 {/* Capacity bar */}
-                <div className="w-full h-2 rounded-full bg-card-hover overflow-hidden">
+                {!unlimited && <div className="w-full h-2 rounded-full bg-card-hover overflow-hidden">
                   <div
                     className={`h-full rounded-full transition-all ${
                       isSoldOut ? "bg-red-500" : "bg-lime"
@@ -659,10 +661,10 @@ export function EventDetailClient({
                       width: `${Math.min(100, (event._count.registrations / event.capacity) * 100)}%`,
                     }}
                   />
-                </div>
+                </div>}
 
                 <div className="text-xs text-text-faint text-center">
-                  {event._count.registrations.toLocaleString()} / {event.capacity.toLocaleString()} registered
+                  {unlimited ? `${event._count.registrations.toLocaleString()} registered` : `${event._count.registrations.toLocaleString()} / ${event.capacity.toLocaleString()} registered`}
                 </div>
                 </>}
 
@@ -859,7 +861,7 @@ export function EventDetailClient({
             <div className="min-w-0">
               <div className="text-lg font-bold leading-tight">{priceLabel(details)}</div>
               {!hideSeats && <div className="text-xs text-text-faint">
-                {isSoldOut ? "Sold out" : `${seatsLeft.toLocaleString()} seats left`}
+                {unlimited ? "No seat limit" : isSoldOut ? "Sold out" : `${seatsLeft.toLocaleString()} seats left`}
               </div>}
             </div>
             {action}

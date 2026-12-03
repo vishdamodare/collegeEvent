@@ -1,4 +1,5 @@
 "use client";
+import { isUnlimited } from "@/lib/event-flags";
 
 import { useState, useSyncExternalStore, useTransition } from "react";
 import Image from "next/image";
@@ -517,7 +518,7 @@ export function RegistrationWizard({ isOpen, onClose, event, initialProfile, qui
                 )}
                 <div>
                   <span className="text-white/55 block font-semibold">Seats</span>
-                  <span className="text-white font-medium">{event.capacity.toLocaleString()} Seats</span>
+                  <span className="text-white font-medium">{isUnlimited(event.capacity) ? "No seat limit" : `${event.capacity.toLocaleString()} Seats`}</span>
                 </div>
               </div>
             </div>

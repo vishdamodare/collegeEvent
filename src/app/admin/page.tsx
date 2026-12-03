@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { capText } from "@/lib/event-flags";
 import { differenceInCalendarDays, format, formatDistanceToNowStrict } from "date-fns";
 import { CalendarPlus, MapPin, Pencil, ScanLine, Users } from "lucide-react";
 import { ChartsSection } from "@/components/admin/ChartsSection";
@@ -77,7 +78,7 @@ export default async function AdminHome() {
               <div className="flex items-baseline justify-between gap-3 text-[14px]">
                 <span>
                   <span className="text-[20px] font-bold tabular-nums">{next.registered}</span>
-                  <span className="text-[var(--ink-3)]"> / {next.capacity} registered</span>
+                  <span className="text-[var(--ink-3)]"> / {capText(next.capacity)} registered</span>
                 </span>
                 <span className="text-[var(--stamp)] font-semibold tabular-nums">{next.checkedIn} checked in</span>
               </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { capText } from "@/lib/event-flags";
 import { useState, useTransition } from "react";
 import {
   Users,
@@ -268,7 +269,7 @@ export function RegistrationsClient({ initialData }: RegistrationsClientProps) {
               <option value="">All Managed Events</option>
               {data.events.map((ev) => (
                 <option key={ev.id} value={ev.id}>
-                  {ev.title} ({ev.registeredCount}/{ev.capacity})
+                  {ev.title} ({ev.registeredCount}/{capText(ev.capacity)})
                   {ev.isClosed ? " [CLOSED]" : ""}
                 </option>
               ))}

@@ -1,4 +1,5 @@
 "use client";
+import { isUnlimited } from "@/lib/event-flags";
 
 import Image from "next/image";
 import Link from "next/link";
@@ -45,6 +46,7 @@ export function EventGridCard({
   isSaved = false,
   index = 0,
 }: EventGridCardProps) {
+  const unlimited = isUnlimited(capacity);
   const seatsLeft = capacity - registrationCount;
   const isSoldOut = seatsLeft <= 0;
   const d = new Date(date);
@@ -105,7 +107,7 @@ export function EventGridCard({
           <p className="mt-1 text-[14px] text-text-muted truncate">{location}</p>
           <p className="mt-3 text-[13px] text-text-faint">
             {organizerName}
-            {!hideSeats && !isSoldOut && status === "PUBLISHED" && <> &middot; {seatsLeft} seats left</>}
+            {!hideSeats && !isSoldOut && status === "PUBLISHED" && <> &middot; {unlimited ? "No seat limit" : `${seatsLeft} seats left`}</>}
           </p>
         </div>
       </div>
