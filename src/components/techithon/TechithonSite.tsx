@@ -27,13 +27,13 @@ const PALETTES: Palette[] = [
 const FEST_START = new Date("2026-12-04T10:00:00+05:30").getTime();
 const PATH = "/techithon-27";
 
-// The brief. Each item is a card in the stack.
-const BRIEF = [
-  { title: "A classy, attractive homepage", text: "Put the most effort into the front page. It is the first thing everyone sees.", tone: "a", glyph: "circle" },
-  { title: "A working fest registration system", text: "People can sign up for TECHITHON'27 and get confirmation. It has to actually work.", tone: "c", glyph: "square" },
-  { title: "Games and interactive activities", text: "Give visitors something to play with, not only something to read.", tone: "b", glyph: "triangle" },
-  { title: "Technical events, competitions and details", text: "List what is happening, who can join and what to expect.", tone: "d", glyph: "plus" },
-  { title: "Promotion of Atharva University and TECHITHON'27", text: "Show off the university and the fest.", tone: "a", glyph: "arc" },
+// The TECHITHON innovation journey, as published on atharvauniversity.org/ieee-techithon-2026. Each stage is a card in the stack.
+const JOURNEY = [
+  { title: "Concept Creation", text: "Every project starts as an idea: a problem worth solving, sketched out and talked through.", tone: "a", glyph: "circle" },
+  { title: "Prototype", text: "The idea becomes something you can hold, test and break, then fix.", tone: "c", glyph: "square" },
+  { title: "Development", text: "Prototypes grow into working builds in AI, robotics, IoT, cyber security and more.", tone: "b", glyph: "triangle" },
+  { title: "Presentation", text: "Teams show their work to visitors, mentors and experts at the exhibition.", tone: "d", glyph: "plus" },
+  { title: "Recognition", text: "Outstanding innovations are celebrated and recognised.", tone: "a", glyph: "arc" },
 ] as const;
 
 // The flagship (from the competition brief) plus TECHITHON's own categories, from atharvauniversity.org/ieee-techithon-2026
@@ -119,23 +119,12 @@ function Glyph({ kind }: { kind: string }) {
   );
 }
 
-/** The brief as a stack of cards that pile up as you scroll. Each can be marked as planned. */
-function BriefStack({ onRegister }: { onRegister: () => void }) {
-  const [done, setDone] = useState<boolean[]>(() => BRIEF.map(() => false));
-  const count = done.filter(Boolean).length;
+/** The innovation journey as a stack of cards that pile up as you scroll. */
+function JourneyStack() {
   return (
-    <div className="relative">
-      <div className="sticky top-20 z-30 mb-4 flex justify-end">
-        {count === BRIEF.length ? (
-          <button type="button" onClick={onRegister} className="cursor-pointer rounded-full bg-[var(--pop)] px-5 py-2.5 text-sm font-bold text-[var(--b-ink)] shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink)]">
-            All five planned. Register to enter
-          </button>
-        ) : (
-          <p className="rounded-full bg-[var(--ink)] px-5 py-2.5 text-sm font-bold text-[var(--paper)] shadow-lg">{count} of {BRIEF.length} planned</p>
-        )}
-      </div>
-      {BRIEF.map((b, i) => (
-        <div key={b.title} className="sticky mb-[7vh] last:mb-0" style={{ top: `${92 + i * 16}px` }}>
+    <ol className="relative">
+      {JOURNEY.map((b, i) => (
+        <li key={b.title} className="sticky mb-[7vh] last:mb-0" style={{ top: `${92 + i * 16}px` }}>
           <article
             className="flex min-h-[54vh] flex-col justify-between gap-8 rounded-[2rem] p-7 shadow-[0_18px_40px_-18px_rgba(0,0,0,.45)] transition-colors duration-500 sm:p-12"
             style={{ background: `var(--${b.tone})`, color: `var(--${b.tone}-ink)` }}
@@ -146,23 +135,12 @@ function BriefStack({ onRegister }: { onRegister: () => void }) {
             </div>
             <div className="flex flex-wrap items-end justify-between gap-5">
               <p className="max-w-md text-[17px] leading-relaxed opacity-90">{b.text}</p>
-              <button
-                type="button"
-                role="checkbox"
-                aria-checked={done[i]}
-                onClick={() => setDone((d) => d.map((v, k) => (k === i ? !v : v)))}
-                className={`flex cursor-pointer items-center gap-3 rounded-full border-2 px-5 py-2.5 font-bold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current ${done[i] ? "border-transparent bg-[var(--ink)] text-[var(--paper)]" : "border-current hover:bg-black/10"}`}
-              >
-                <span className={`grid size-5 place-items-center rounded-full border-2 border-current ${done[i] ? "bg-[var(--paper)]" : ""}`}>
-                  {done[i] && <svg viewBox="0 0 20 20" className="size-3" aria-hidden="true"><path d="M4 10.5l4 4 8-9" fill="none" stroke="var(--ink)" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" /></svg>}
-                </span>
-                {done[i] ? "Planned" : "Mark as planned"}
-              </button>
+              <p className="tt-display tt-tight text-5xl leading-none opacity-80">Step {i + 1}</p>
             </div>
           </article>
-        </div>
+        </li>
       ))}
-    </div>
+    </ol>
   );
 }
 
@@ -316,7 +294,7 @@ export function TechithonSite({ event, registered, ticketId }: Props) {
         <nav className="mx-auto flex max-w-6xl items-center justify-between gap-3 rounded-full bg-[var(--paper)]/92 py-2 pl-6 pr-2 text-[var(--ink)] shadow-[0_8px_30px_-12px_rgba(0,0,0,.5)] backdrop-blur" aria-label="TECHITHON'27">
           <a href="#top" className="tt-display tt-tight text-2xl leading-none sm:text-3xl">TECHITHON&apos;27</a>
           <div className="hidden items-center gap-7 text-sm font-semibold md:flex">
-            <a href="#brief" className="hover:underline hover:decoration-2 hover:underline-offset-8">The brief</a>
+            <a href="#journey" className="hover:underline hover:decoration-2 hover:underline-offset-8">The journey</a>
             <a href="#events" className="hover:underline hover:decoration-2 hover:underline-offset-8">Events</a>
             <a href="#games" className="hover:underline hover:decoration-2 hover:underline-offset-8">Games</a>
             <a href="#faq" className="hover:underline hover:decoration-2 hover:underline-offset-8">Questions</a>
@@ -406,14 +384,14 @@ export function TechithonSite({ event, registered, ticketId }: Props) {
         </div>
       </section>
 
-      {/* The brief */}
-      <section id="brief" className="scroll-mt-4 px-5 py-24 sm:py-32">
+      {/* The innovation journey */}
+      <section id="journey" className="scroll-mt-4 px-5 py-24 sm:py-32">
         <div className="mx-auto max-w-5xl">
-          <h2 className="tt-display tt-wide max-w-4xl text-[clamp(2rem,5.4vw,4.2rem)] leading-[1]">What your website must do</h2>
+          <h2 className="tt-display tt-wide max-w-4xl text-[clamp(2rem,5.4vw,4.2rem)] leading-[1]">From idea to recognition</h2>
           <p className="mt-5 max-w-2xl text-xl leading-relaxed opacity-80">
-            This is the brief for the website building competition. Build the digital face of TECHITHON&apos;27 and show off your creativity and coding skills.
+            TECHITHON follows every project through five stages, from the first idea to the moment it is recognised on stage.
           </p>
-          <div className="mt-14"><BriefStack onRegister={register} /></div>
+          <div className="mt-14"><JourneyStack /></div>
         </div>
       </section>
 
