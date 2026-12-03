@@ -98,7 +98,7 @@ function Countdown() {
       {units.map(([label, v], i) => (
         <div key={label} className="flex items-end gap-4 sm:gap-7">
           <div>
-            <div className="tt-display tt-tight text-[clamp(2.6rem,6.6vw,4.4rem)] leading-[0.85] tabular-nums">{v === null ? "--" : String(v).padStart(2, "0")}</div>
+            <div className="overflow-hidden"><div key={v ?? "x"} className="tt-tick tt-display tt-tight text-[clamp(2.6rem,6.6vw,4.4rem)] leading-[0.85] tabular-nums">{v === null ? "--" : String(v).padStart(2, "0")}</div></div>
             <div className="mt-1 text-xs opacity-75">{label}</div>
           </div>
           {i < units.length - 1 && <span aria-hidden className="tt-display tt-tight pb-5 text-[clamp(1.6rem,4vw,2.6rem)] leading-none opacity-50">:</span>}
@@ -296,7 +296,15 @@ export function TechithonSite({ event, signedIn, isStudent, profile, registered,
         .tt-letter{color:var(--a-ink);transition:translate .35s cubic-bezier(.2,.9,.3,1.4),color .2s}
         .tt-letter:hover{translate:0 -12%;color:var(--hl)}
         @keyframes tt-rise{from{transform:translateY(70%) rotate(8deg);opacity:0}}
-        .tt-rise{animation:tt-rise .8s cubic-bezier(.2,.8,.2,1) backwards;animation-delay:calc(var(--i) * 45ms + .15s)}
+        .tt-rise{animation:tt-rise .8s cubic-bezier(.2,.8,.2,1) backwards,tt-wave 7s ease-in-out infinite;animation-delay:calc(var(--i) * 45ms + .15s),calc(var(--i) * 55ms + 2.4s)}
+        @keyframes tt-wave{0%,14%,100%{transform:none}6%{transform:translateY(-12%) rotate(-3deg)}}
+        @keyframes tt-pop{from{scale:0}}
+        .tt-pop{animation-name:var(--float),tt-pop;animation-duration:var(--float-dur),1s;animation-timing-function:ease-in-out,cubic-bezier(.34,1.56,.64,1);animation-iteration-count:infinite,1;animation-fill-mode:none,backwards;animation-delay:0s,var(--d,0s)}
+        /* parallax */.tt-par{translate:calc(var(--mx,0) * var(--depth) * -1px) calc(var(--my,0) * var(--depth) * -1px);transition:translate .8s cubic-bezier(.2,.8,.2,1)}
+        @keyframes tt-pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--hl) 70%,transparent)}70%,100%{box-shadow:0 0 0 22px transparent}}
+        .tt-pulse{animation:tt-pulse 2.2s ease-out 1.6s infinite}
+        @keyframes tt-tick{from{transform:translateY(-40%);opacity:0}}
+        .tt-tick{animation:tt-tick .45s cubic-bezier(.2,.8,.2,1)}
         @keyframes tt-fa{0%,100%{transform:translate(0,0) rotate(0)}50%{transform:translate(-16px,24px) rotate(8deg)}}
         @keyframes tt-fb{0%,100%{transform:translate(0,0) rotate(-6deg)}50%{transform:translate(20px,-18px) rotate(7deg)}}
         @keyframes tt-spin{to{transform:rotate(360deg)}}
@@ -307,7 +315,7 @@ export function TechithonSite({ event, signedIn, isStudent, profile, registered,
         .tt-marquee{animation:tt-marquee 36s linear infinite}
         @keyframes tt-sheen{0%{transform:translateX(0)}60%,100%{transform:translateX(520%)}}
         .tt-sheen{animation:tt-sheen 2.8s ease-in-out infinite}
-        @media (prefers-reduced-motion:reduce){.tt-up,.tt-rise,.tt-letter,.tt-fa,.tt-fb,.tt-spin,.tt-marquee,.tt-sheen{animation:none}}
+        @media (prefers-reduced-motion:reduce){.tt-par{translate:none}.tt-pop,.tt-pulse,.tt-tick,.tt-up,.tt-rise,.tt-letter,.tt-fa,.tt-fb,.tt-spin,.tt-marquee,.tt-sheen{animation:none}}
         details > summary{list-style:none}
         details > summary::-webkit-details-marker{display:none}
       `}</style>
@@ -331,10 +339,18 @@ export function TechithonSite({ event, signedIn, isStudent, profile, registered,
       </header>
 
       {/* Hero */}
-      <section id="top" className={`relative flex min-h-[100svh] items-center overflow-hidden bg-[var(--a)] pb-24 pt-28 text-[var(--a-ink)] ${section}`}>
-        <span aria-hidden className="tt-fa absolute -right-20 top-20 size-[min(52vw,28rem)] rounded-full bg-[var(--pop)]" />
-        <span aria-hidden className="tt-fb absolute -bottom-6 right-[6%] size-[min(34vw,17rem)] bg-[var(--c)] [clip-path:polygon(50%_0,100%_100%,0_100%)]" />
-        <span aria-hidden className="tt-spin absolute bottom-32 right-[30%] hidden size-36 rounded-full border-[12px] border-[var(--a-ink)] opacity-25 lg:block" />
+      <section
+        id="top"
+        onPointerMove={(e) => {
+          if (e.pointerType !== "mouse") return;
+          const r = e.currentTarget.getBoundingClientRect();
+          e.currentTarget.style.setProperty("--mx", (((e.clientX - r.left) / r.width) * 2 - 1).toFixed(3));
+          e.currentTarget.style.setProperty("--my", (((e.clientY - r.top) / r.height) * 2 - 1).toFixed(3));
+        }}
+        className={`relative flex min-h-[100svh] items-center overflow-hidden bg-[var(--a)] pb-24 pt-28 text-[var(--a-ink)] ${section}`}>
+        <span aria-hidden className="tt-pop tt-par absolute -right-20 top-20 size-[min(52vw,28rem)] rounded-full bg-[var(--pop)]" style={{ "--float": "tt-fa", "--float-dur": "9s", "--d": ".2s", "--depth": 28 } as React.CSSProperties} />
+        <span aria-hidden className="tt-pop tt-par absolute -bottom-6 right-[6%] size-[min(34vw,17rem)] bg-[var(--c)] [clip-path:polygon(50%_0,100%_100%,0_100%)]" style={{ "--float": "tt-fb", "--float-dur": "11s", "--d": ".45s", "--depth": 50 } as React.CSSProperties} />
+        <span aria-hidden className="tt-pop tt-par absolute bottom-32 right-[30%] hidden size-36 rounded-full border-[12px] border-[var(--a-ink)] opacity-25 lg:block" style={{ "--float": "tt-spin", "--float-dur": "40s", "--d": ".65s", "--depth": 70 } as React.CSSProperties} />
         <span aria-hidden className="pointer-events-none absolute inset-0 opacity-[.14] mix-blend-multiply" style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E\")" }} />
 
         <div className="absolute inset-x-4 bottom-4 z-40 flex flex-wrap items-center justify-between gap-3">
@@ -360,7 +376,7 @@ export function TechithonSite({ event, signedIn, isStudent, profile, registered,
           </p>
           <p style={{ "--d": ".8s" } as React.CSSProperties} className="tt-up mt-2 max-w-2xl text-lg opacity-90">Friday 4 December, Atharva University, Mumbai. Free for all students.</p>
           <div style={{ "--d": ".95s" } as React.CSSProperties} className="tt-up mt-6 flex flex-wrap items-center gap-x-7 gap-y-4">
-            <button type="button" onClick={register} className={`${solid} bg-[var(--hl)] px-10 py-4 text-lg text-[var(--a)] focus-visible:outline-[var(--a-ink)]`}>
+            <button type="button" onClick={register} className={`${solid} tt-pulse bg-[var(--hl)] px-10 py-4 text-lg text-[var(--a)] focus-visible:outline-[var(--a-ink)]`}>
               {registered ? "View my ticket" : "Register free"}
             </button>
             <a href="#games" className="text-lg font-bold underline decoration-[var(--hl)] decoration-4 underline-offset-8">Play a game first</a>
