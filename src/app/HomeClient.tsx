@@ -34,7 +34,12 @@ export function HomeClient({ events, categories, colleges, qr }: HomeClientProps
 
   const detailEvent = detailEventId ? events.find((e) => e.id === detailEventId) || null : null;
 
-  const openDetails = (id: string) => setDetailEventId(id);
+  // "View" opens the event's full page (banner, time, fee, prizes, rules, registration). The small popup is only a fallback for an event with no page address.
+  const openDetails = (id: string) => {
+    const slug = events.find((e) => e.id === id)?.slug;
+    if (slug) router.push(`/events/${slug}`);
+    else setDetailEventId(id);
+  };
 
   const handleRegisterClick = (id: string) => {
     const event = events.find((e) => e.id === id);
