@@ -11,6 +11,7 @@ import { ElasticTitle } from "@/components/techithon/Elastic";
 import { Games } from "@/components/techithon/Games";
 import { ScratchPrize } from "@/components/techithon/Scratch";
 import { TiltCard } from "@/components/techithon/Ticket";
+import { Liquid } from "@/components/techithon/Liquid";
 import { ClickBurst, Playground, ScrollSkew } from "@/components/techithon/Playground";
 
 /* ──────────────── Palettes (the Remix button cycles them) ──────────────── */
@@ -38,15 +39,24 @@ const BRIEF = [
   { title: "Promotion of Atharva University and TECHITHON'27", text: "Show off the university and the fest.", tone: "a", glyph: "arc" },
 ] as const;
 
-// Placeholder line-up: replace with the real events and details
+// The flagship (from the competition brief) plus TECHITHON's own categories, from atharvauniversity.org/ieee-techithon-2026
 const EVENTS = [
-  { title: "Website Building Competition", text: "Build the digital face of TECHITHON'27. The best website developer wins ₹5,000.", format: "Solo or team, open to all students", tone: "c", hot: true },
-  { title: "Bug Bounty Blitz", text: "Find and fix the bugs in a broken web app before time runs out.", format: "Solo, open to all students", tone: "a", hot: false },
-  { title: "UI Showdown", text: "Redesign one screen in 30 minutes. The best design wins.", format: "Solo, open to all students", tone: "b", hot: false },
-  { title: "Code Relay", text: "Each teammate solves one stage, then passes the baton on.", format: "Teams, open to all students", tone: "paper", hot: false },
-  { title: "Tech Quiz", text: "Fast questions on the web, AI and computer science.", format: "Solo, open to all students", tone: "a", hot: false },
-  { title: "Game Arena", text: "Play the TECHITHON games and set a score to beat.", format: "Drop in any time", tone: "c", hot: false },
+  { title: "Website Building Competition", text: "Build the digital face of TECHITHON'27. The best website developer wins ₹5,000.", format: "Open to all students", tone: "c", hot: true },
+  { title: "Project Exhibition", text: "Innovative projects, prototypes and engineering solutions, shown by the people who built them.", format: "Part of TECHITHON", tone: "a", hot: false },
+  { title: "Expert Sessions", text: "Interactive sessions, workshops and technical discussions with mentors and experts.", format: "Part of TECHITHON", tone: "b", hot: false },
+  { title: "Technology Showcase", text: "AI, robotics, IoT, cyber security and more, up close.", format: "Part of TECHITHON", tone: "paper", hot: false },
+  { title: "Industry Networking", text: "Meet people from the industry and the teams behind the projects.", format: "Part of TECHITHON", tone: "a", hot: false },
+  { title: "Awards and Recognition", text: "Outstanding innovations are celebrated and recognised.", format: "Part of TECHITHON", tone: "c", hot: false },
 ] as const;
+
+// IEEE TECHITHON 2026 (28 to 30 January 2026), as published on atharvauniversity.org/ieee-techithon-2026
+const LAST_EDITION = [
+  { n: "108+", label: "projects" },
+  { n: "2000+", label: "participants" },
+  { n: "3", label: "days of innovation" },
+  { n: "150+", label: "mentors and experts" },
+];
+const DOMAINS = ["Artificial Intelligence", "Machine Learning", "Robotics", "Internet of Things", "Cyber Security", "Cloud Computing", "Automation", "Data Science"];
 
 const PLAN = [
   { time: "10:00 AM", title: "Kick-off", text: "We open at Atharva University, Mumbai." },
@@ -64,7 +74,7 @@ const FAQ = [
   { q: "What is the prize?", a: "The best website developer wins a prize worth ₹5,000." },
 ];
 
-const MARQUEE = ["Website Building Competition", "₹5,000 prize", "Open to all students", "Friday 4 December", "Atharva University", "Free to join"];
+const MARQUEE = ["Website Building Competition", "₹5,000 prize", ...DOMAINS];
 
 /* ──────────────── Pieces ──────────────── */
 
@@ -325,9 +335,7 @@ export function TechithonSite({ event, signedIn, isStudent, profile, registered,
 
       {/* Hero */}
       <section id="top" className={`relative flex min-h-[100svh] items-center overflow-hidden bg-[var(--a)] pb-24 pt-28 text-[var(--a-ink)] ${section}`}>
-        <span aria-hidden className="tt-fa absolute -right-20 top-20 size-[min(52vw,28rem)] rounded-full bg-[var(--pop)]" />
-        <span aria-hidden className="tt-fb absolute -bottom-6 right-[6%] size-[min(34vw,17rem)] bg-[var(--c)] [clip-path:polygon(50%_0,100%_100%,0_100%)]" />
-        <span aria-hidden className="tt-spin absolute bottom-32 right-[30%] hidden size-36 rounded-full border-[12px] border-[var(--a-ink)] opacity-25 lg:block" />
+        <Liquid base={PALETTES[pal].v["--a"]} hot={PALETTES[pal].v["--pop"]} sun={PALETTES[pal].v["--c"]} />
         <span aria-hidden className="pointer-events-none absolute inset-0 opacity-[.14] mix-blend-multiply" style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E\")" }} />
 
 
@@ -341,7 +349,7 @@ export function TechithonSite({ event, signedIn, isStudent, profile, registered,
           </button>
         </div>
 
-        <div className="relative z-10 mx-auto w-full max-w-6xl px-5">
+        <div className="relative z-10 mx-auto w-full max-w-6xl px-5 [text-shadow:0_2px_14px_rgba(0,0,0,.35)]">
           <p className="max-w-md text-lg font-semibold">Atharva University&apos;s 50th Project Friday presents</p>
           <h1 className="mt-3">
             <ElasticTitle text="TECHITHON'27" className="block text-[clamp(2.4rem,15.5vw,3.8rem)] leading-[1] sm:text-[clamp(3.8rem,11.2vw,10rem)]" />
@@ -404,7 +412,7 @@ export function TechithonSite({ event, signedIn, isStudent, profile, registered,
       <section id="events" className={`scroll-mt-4 bg-[var(--d)] px-5 py-24 text-[var(--d-ink)] sm:py-32 ${section}`}>
         <div className="mx-auto max-w-6xl">
           <h2 className="tt-display tt-wide max-w-4xl text-[clamp(2rem,5.4vw,4.2rem)] leading-[1]">Events and competitions</h2>
-          <p className="mb-8 mt-5 max-w-2xl text-xl leading-relaxed opacity-80">Everything here is free and open to all students. Swipe or drag to see them all.</p>
+          <p className="mb-8 mt-5 max-w-2xl text-xl leading-relaxed opacity-80">TECHITHON calls itself India&apos;s biggest IEEE project exhibition and technology festival. Swipe or drag to see what happens there.</p>
           <EventsStrip onJoin={register} />
         </div>
       </section>
@@ -444,6 +452,26 @@ export function TechithonSite({ event, signedIn, isStudent, profile, registered,
           <h2 className="tt-display tt-wide text-[clamp(2rem,5.4vw,4.2rem)] leading-[1]">The day, Friday 4 December</h2>
           <p className="mb-14 mt-5 max-w-xl text-xl leading-relaxed opacity-80">Like the Mumbai local, it runs on a line. Scroll and the train moves.</p>
           <Line />
+        </div>
+      </section>
+
+      {/* Last edition in numbers */}
+      <section className={`bg-[var(--ink)] px-5 py-24 text-[var(--paper)] sm:py-32 ${section}`}>
+        <div className="mx-auto max-w-6xl">
+          <h2 className="tt-display tt-wide max-w-4xl text-[clamp(2rem,5.4vw,4.2rem)] leading-[1]">The last one was huge</h2>
+          <p className="mt-5 max-w-2xl text-xl leading-relaxed opacity-80">IEEE TECHITHON 2026 ran for three days at Atharva University, 28 to 30 January.</p>
+          <dl className="mt-14 grid grid-cols-2 gap-x-6 gap-y-12 lg:grid-cols-4">
+            {LAST_EDITION.map((x, i) => (
+              <div key={x.label} className="flex flex-col-reverse border-t-4 pt-5" style={{ borderColor: `var(--${["pop", "sun", "a", "paper"][i]})` }}>
+                <dt className="mt-3 text-lg opacity-80">{x.label}</dt>
+                <dd className="tt-display tt-tight text-[clamp(3.4rem,10vw,7rem)] leading-[0.85] tabular-nums">{x.n}</dd>
+              </div>
+            ))}
+          </dl>
+          <ul className="mt-16 flex flex-wrap gap-3" aria-label="Technology areas">
+            {DOMAINS.map((d) => <li key={d} className="rounded-full border-2 border-[var(--paper)]/40 px-4 py-2 font-semibold">{d}</li>)}
+          </ul>
+          <p className="mt-8 text-sm opacity-60">Figures from <a href="https://atharvauniversity.org/ieee-techithon-2026" target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">atharvauniversity.org</a>.</p>
         </div>
       </section>
 
