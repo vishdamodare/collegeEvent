@@ -4,7 +4,6 @@ import { prisma } from "@/lib/prisma";
 import { requireSuperAdmin } from "@/lib/superadmin";
 import { fuzzyRank } from "@/lib/fuzzy";
 import { Monogram, StatusBadge } from "@/components/superadmin/Controls";
-import { NeuclerButton } from "@/components/superadmin/NeuclerButton";
 
 export const dynamic = "force-dynamic";
 
@@ -35,10 +34,9 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
       <header className="flex flex-col sm:flex-row sm:items-end gap-4 justify-between">
         <div>
           <h1 className="font-anton text-[34px] uppercase tracking-wide leading-none">Users</h1>
-          <p className="text-sa-fg/50 text-[14px] mt-2">Everyone who has signed up. To remove a student or organizer, use Neucler.</p>
+          <p className="text-sa-fg/50 text-[14px] mt-2">Everyone who has signed up. To remove a student or organizer, use Neucler in the sidebar.</p>
         </div>
         <div className="flex flex-col sm:flex-row gap-3 sm:items-center">
-        <NeuclerButton />
         <form action="/superadmin/users" className="flex gap-2">
           {active !== "ALL" && <input type="hidden" name="role" value={active} />}
           <input

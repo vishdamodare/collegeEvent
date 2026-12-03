@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { Radiation } from "lucide-react";
 import { toast } from "sonner";
 import { neuclerDeleteUser, neuclerLookup } from "@/actions/superadmin";
 
@@ -40,12 +41,14 @@ export function NeuclerButton() {
 
   return (
     <>
+      {/* Sits in the super admin sidebar, styled like a nav item but red */}
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-red-600 text-white text-[14px] font-extrabold tracking-wide shadow-[0_8px_24px_-8px_rgba(220,38,38,0.8)] hover:bg-red-500 cursor-pointer"
+        className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-[14px] font-bold whitespace-nowrap text-red-500 hover:bg-red-500/10 cursor-pointer focus-visible:outline-2 focus-visible:outline-red-500"
       >
-        ☢ Neucler
+        <Radiation aria-hidden className="size-[18px]" />
+        Neucler
       </button>
 
       {open && (

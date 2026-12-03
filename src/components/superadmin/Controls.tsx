@@ -7,6 +7,7 @@ import { useEffect, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Building2, CalendarDays, ClipboardList, ExternalLink, Inbox, LayoutDashboard, Moon, ShieldCheck, Sun, Users } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
+import { NeuclerButton } from "@/components/superadmin/NeuclerButton";
 import { registerCollege, deleteCollege, deleteOrganizer, renameCollege, deleteEventAsSuperAdmin, deleteInquiryAsSuperAdmin, replyToInquiry, setEventStatus, setInquiryStatus, setOrganizerStatus } from "@/actions/superadmin";
 
 /**
@@ -106,6 +107,7 @@ export function SuperNav({ pending, newInquiries = 0, name }: { pending: number;
             </Link>
           );
         })}
+        <NeuclerButton />
         {/* Desktop keeps these in the sidebar footer; on phones they trail the tab row */}
         <Link href="/admin" className="lg:hidden flex items-center px-3 py-2.5 rounded-xl text-[14px] font-semibold whitespace-nowrap text-sa-fg/55 hover:text-sa-fg">
           Organizer console
