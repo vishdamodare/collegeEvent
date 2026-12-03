@@ -1,10 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { createRealtimeClient, type RealtimeClient, type SealedLiveQuery } from "@neon/realtime/client";
+import { RealtimeProvider, useLiveQuery } from "@neon/realtime-react";
 import { AnimatePresence, motion } from "framer-motion";
 import { format } from "date-fns";
 import { CheckCircle2, PartyPopper } from "lucide-react";
 import { getCheckInStatus } from "@/actions/registrations";
+import type { CheckInRow } from "@/lib/realtime";
 
 interface CheckInWatcherProps {
   ticketId: string;
@@ -13,8 +16,30 @@ interface CheckInWatcherProps {
   initialCheckedInAt?: Date | string | null;
 }
 
-// ponytail: 3s polling while the ticket page is open and visible; switch to SSE/realtime if traffic grows
-const POLL_MS = 3000;
+// Primary path: Neon Realtime pushes the scan over a WebSocket (well under a second).
+// ponytail: slow poll stays as a fallback in case the socket or the Realtime env vars are unavailable
+const POLL_MS = 8000;
+
+// One client for the whole app (all subscriptions share its connection); only created in the browser
+let rtClient: RealtimeClient | undefined;
+const getClient = () => (rtClient ??= createRealtimeClient({ url: process.env.NEXT_PUBLIC_NEON_REALTIME_URL! }));
+
+const fetchSealed = async (ticketId: string) => {
+  const res = await fetch(`/api/tickets/${ticketId}/live`, { method: "POST" });
+  if (!res.ok) throw new Error(`sealed query ${res.status}`);
+  return (await res.json()) as SealedLiveQuery<CheckInRow>;
+};
+
+/** Renders nothing: subscribes to this ticket's row and reports the moment it flips to checked in. */
+function LiveCheckIn({ ticketId, sealed, onCheckedIn }: { ticketId: string; sealed: SealedLiveQuery<CheckInRow>; onCheckedIn: (at: string | null) => void }) {
+  const refreshQuery = useCallback(() => fetchSealed(ticketId), [ticketId]);
+  const { data } = useLiveQuery(sealed, { refreshQuery });
+  const row = data?.[0];
+  useEffect(() => {
+    if (row?.checkedIn) onCheckedIn(row.checkedInAt ? new Date(row.checkedInAt).toISOString() : null);
+  }, [row, onCheckedIn]);
+  return null;
+}
 
 /**
  * Shows the attendee live feedback when an organizer scans their QR:
@@ -25,6 +50,25 @@ export function CheckInWatcher({ ticketId, eventTitle, initialCheckedIn, initial
     initialCheckedIn ? (initialCheckedInAt ? new Date(initialCheckedInAt).toISOString() : new Date().toISOString()) : null
   );
   const [celebrate, setCelebrate] = useState(false);
+  const [sealed, setSealed] = useState<SealedLiveQuery<CheckInRow> | null>(null);
+  const done = useRef(initialCheckedIn);
+
+  // Called by whichever of socket / poll notices the scan first; only the first call celebrates
+  const arrive = useCallback((at: string | null) => {
+    if (done.current) return;
+    done.current = true;
+    setCheckedInAt(at ?? new Date().toISOString());
+    setCelebrate(true);
+    try { navigator.vibrate?.([120, 60, 120]); } catch {}
+  }, []);
+
+  // Open the live subscription (skipped if already checked in or Realtime isn't configured)
+  useEffect(() => {
+    if (done.current || !process.env.NEXT_PUBLIC_NEON_REALTIME_URL) return;
+    let stopped = false;
+    fetchSealed(ticketId).then((q) => !stopped && setSealed(q)).catch(() => {}); // poll below covers failures
+    return () => { stopped = true; };
+  }, [ticketId]);
 
   useEffect(() => {
     if (checkedInAt) return;
@@ -37,9 +81,7 @@ export function CheckInWatcher({ ticketId, eventTitle, initialCheckedIn, initial
         try {
           const res = await getCheckInStatus(ticketId);
           if (!stopped && res.checkedIn) {
-            setCheckedInAt(res.checkedInAt ?? new Date().toISOString());
-            setCelebrate(true);
-            try { navigator.vibrate?.([120, 60, 120]); } catch {}
+            arrive(res.checkedInAt);
             return; // done: stop polling
           }
         } catch {
@@ -54,7 +96,7 @@ export function CheckInWatcher({ ticketId, eventTitle, initialCheckedIn, initial
       stopped = true;
       clearTimeout(timer);
     };
-  }, [ticketId, checkedInAt]);
+  }, [ticketId, checkedInAt, arrive]);
 
   // Auto-dismiss the celebration; the banner stays
   useEffect(() => {
@@ -65,6 +107,11 @@ export function CheckInWatcher({ ticketId, eventTitle, initialCheckedIn, initial
 
   return (
     <>
+      {sealed && !checkedInAt && (
+        <RealtimeProvider client={getClient()}>
+          <LiveCheckIn ticketId={ticketId} sealed={sealed} onCheckedIn={arrive} />
+        </RealtimeProvider>
+      )}
       {checkedInAt ? (
         <motion.div
           initial={{ opacity: 0, y: -8 }}
