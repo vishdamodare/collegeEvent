@@ -29,15 +29,29 @@ function useBest(key: string, lowerIsBetter = false) {
   return [best, record] as const;
 }
 
-const PLAY_MS = 20;
+const PLAY_S = 20;
 
 type Bug = { id: number; x: number; y: number; gold: boolean };
+
+function BugIcon({ gold }: { gold: boolean }) {
+  const c = gold ? "#E8B63D" : "#C23B4A";
+  return (
+    <svg viewBox="0 0 48 48" className="size-11" aria-hidden="true">
+      <g stroke={c} strokeWidth="3" strokeLinecap="round" fill="none">
+        <path d="M14 18l-8-5M14 25H4M14 32l-8 6M34 18l8-5M34 25h10M34 32l8 6M20 10l-3-6M28 10l3-6" />
+      </g>
+      <ellipse cx="24" cy="28" rx="11" ry="14" fill={c} />
+      <path d="M24 16v26" stroke="#3A0B15" strokeWidth="2.5" opacity=".55" />
+      <circle cx="24" cy="14" r="6" fill={c} />
+    </svg>
+  );
+}
 
 /** Bug Hunt: squash the bugs as they pop up. 20 seconds. Gold bugs are worth 3. */
 function BugHunt() {
   const [phase, setPhase] = useState<"idle" | "play" | "over">("idle");
   const [score, setScore] = useState(0);
-  const [left, setLeft] = useState(PLAY_MS);
+  const [left, setLeft] = useState(PLAY_S);
   const [bugs, setBugs] = useState<Bug[]>([]);
   const [newBest, setNewBest] = useState(false);
   const [best, record] = useBest("tt27-bughunt-best");
@@ -58,7 +72,7 @@ function BugHunt() {
   const start = () => {
     clearTimers();
     scoreRef.current = 0;
-    setScore(0); setLeft(PLAY_MS); setBugs([]); setNewBest(false); setPhase("play");
+    setScore(0); setLeft(PLAY_S); setBugs([]); setNewBest(false); setPhase("play");
     timers.current.push(
       window.setInterval(() => {
         setLeft((l) => {
@@ -68,7 +82,7 @@ function BugHunt() {
       }, 1000),
       window.setInterval(() => {
         const id = nextId.current++;
-        const bug: Bug = { id, x: 6 + Math.random() * 84, y: 8 + Math.random() * 78, gold: Math.random() < 0.14 };
+        const bug: Bug = { id, x: 7 + Math.random() * 84, y: 10 + Math.random() * 76, gold: Math.random() < 0.14 };
         setBugs((b) => [...b.slice(-5), bug]);
         timers.current.push(window.setTimeout(() => setBugs((b) => b.filter((x) => x.id !== id)), 1250));
       }, 620),
@@ -83,41 +97,41 @@ function BugHunt() {
 
   return (
     <div>
-      <div className="mb-3 flex items-center justify-between text-sm font-semibold">
-        <span className="rounded-full bg-white/10 px-3 py-1">Score <b className="text-[#22D3EE] tabular-nums">{score}</b></span>
-        <span className="rounded-full bg-white/10 px-3 py-1">Time <b className={`tabular-nums ${left <= 5 && phase === "play" ? "text-[#FF2E93]" : "text-[#F5C542]"}`}>{left}s</b></span>
-        <span className="rounded-full bg-white/10 px-3 py-1">Best <b className="text-[#A855F7] tabular-nums">{best ?? "–"}</b></span>
-      </div>
+      <p className="mb-3 flex flex-wrap items-baseline gap-x-6 gap-y-1 text-sm text-[#F2F3F7]/75">
+        <span>Score <b className="tt-display text-3xl tabular-nums text-[#E8B63D]">{score}</b></span>
+        <span>Time left <b className={`tt-display text-3xl tabular-nums ${left <= 5 && phase === "play" ? "text-[#E0606D]" : "text-[#F2F3F7]"}`}>{left}</b></span>
+        <span>Best <b className="tt-display text-3xl tabular-nums text-[#F2F3F7]">{best ?? "none"}</b></span>
+      </p>
       <div
-        className="relative h-[320px] select-none overflow-hidden rounded-2xl border border-white/15 bg-[#0D0830] touch-manipulation sm:h-[380px]"
-        style={{ backgroundImage: "linear-gradient(rgba(139,92,246,.12) 1px,transparent 1px),linear-gradient(90deg,rgba(139,92,246,.12) 1px,transparent 1px)", backgroundSize: "36px 36px" }}
+        className="relative h-[320px] select-none overflow-hidden rounded-md border border-[#F2F3F7]/20 bg-[#0E1B3A] touch-manipulation sm:h-[380px]"
+        style={{ backgroundImage: "linear-gradient(rgba(242,243,247,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(242,243,247,.06) 1px,transparent 1px)", backgroundSize: "40px 40px" }}
       >
         <AnimatePresence>
           {bugs.map((b) => (
             <motion.button
               key={b.id}
               type="button"
-              aria-label={b.gold ? "Golden bug, 3 points" : "Bug, 1 point"}
+              aria-label={b.gold ? "Gold bug, 3 points" : "Bug, 1 point"}
               onPointerDown={() => squash(b)}
-              initial={{ scale: 0, rotate: -40 }}
-              animate={{ scale: 1, rotate: 0 }}
-              exit={{ scale: 0, opacity: 0, rotate: 60 }}
-              transition={{ type: "spring", stiffness: 500, damping: 18 }}
-              className={`absolute grid size-14 -translate-x-1/2 -translate-y-1/2 cursor-pointer place-items-center rounded-full text-3xl ${b.gold ? "bg-[#F5C542]/25 shadow-[0_0_24px_#F5C542]" : "bg-[#FF2E93]/15 shadow-[0_0_18px_#FF2E93aa]"}`}
+              initial={{ scale: 0.3, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0, opacity: 0 }}
+              transition={{ type: "spring", stiffness: 500, damping: 22 }}
+              className="absolute grid size-16 -translate-x-1/2 -translate-y-1/2 cursor-pointer place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-[#E8B63D]"
               style={{ left: `${b.x}%`, top: `${b.y}%` }}
             >
-              {b.gold ? "🐞" : "🐛"}
+              <BugIcon gold={b.gold} />
             </motion.button>
           ))}
         </AnimatePresence>
         {phase !== "play" && (
-          <div className="absolute inset-0 grid place-items-center bg-[#07041A]/80 p-6 text-center backdrop-blur-sm">
+          <div className="absolute inset-0 grid place-items-center bg-[#0E1B3A]/92 p-6 text-center">
             <div>
-              <p className="font-anton text-3xl tracking-wide">{phase === "over" ? `${score} bugs squashed` : "BUG HUNT"}</p>
-              <p className="mx-auto mt-2 max-w-xs text-sm text-white/70">
-                {phase === "over" ? (newBest ? "New personal best! 🎉" : "Nice run. Beat your best?") : "Tap the bugs before they vanish. Golden ones are worth 3."}
+              <p className="tt-display text-5xl font-extrabold text-[#F2F3F7]">{phase === "over" ? `${score} bugs squashed` : "Squash the bugs"}</p>
+              <p className="mx-auto mt-2 max-w-xs text-sm text-[#F2F3F7]/75">
+                {phase === "over" ? (newBest ? "New best. Beat it again?" : "Good run. Try for a higher score.") : "Tap each bug before it disappears. Gold bugs count for 3."}
               </p>
-              <button type="button" onClick={start} className="mt-5 cursor-pointer rounded-full bg-gradient-to-r from-[#FF2E93] to-[#A855F7] px-8 py-3 font-bold shadow-[0_8px_30px_-8px_#FF2E93] transition hover:scale-105">
+              <button type="button" onClick={start} className="mt-5 cursor-pointer rounded-md bg-[#E8B63D] px-8 py-3 font-bold text-[#3A0B15] transition hover:bg-[#F6D987] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F2F3F7]">
                 {phase === "over" ? "Play again" : "Start"}
               </button>
             </div>
@@ -128,7 +142,7 @@ function BugHunt() {
   );
 }
 
-const SYMBOLS = ["⚛️", "🐍", "☕", "🚀", "🧠", "⚡", "🔥", "💻"];
+const SYMBOLS = ["</>", "{ }", "#", "( )", "=>", "&&", "404", "www"];
 type Card = { id: number; sym: string; matched: boolean };
 
 /** Memory Match: find the 8 pairs in as few moves as you can. */
@@ -175,13 +189,13 @@ function MemoryMatch() {
 
   return (
     <div>
-      <div className="mb-3 flex items-center justify-between text-sm font-semibold">
-        <span className="rounded-full bg-white/10 px-3 py-1">Moves <b className="text-[#22D3EE] tabular-nums">{moves}</b></span>
-        <span className="rounded-full bg-white/10 px-3 py-1">Pairs <b className="text-[#F5C542] tabular-nums">{cards.filter((c) => c.matched).length / 2}/8</b></span>
-        <span className="rounded-full bg-white/10 px-3 py-1">Best <b className="text-[#A855F7] tabular-nums">{best ?? "–"}</b></span>
-      </div>
+      <p className="mb-3 flex flex-wrap items-baseline gap-x-6 gap-y-1 text-sm text-[#F2F3F7]/75">
+        <span>Moves <b className="tt-display text-3xl tabular-nums text-[#E8B63D]">{moves}</b></span>
+        <span>Pairs found <b className="tt-display text-3xl tabular-nums text-[#F2F3F7]">{cards.filter((c) => c.matched).length / 2} of 8</b></span>
+        <span>Fewest moves <b className="tt-display text-3xl tabular-nums text-[#F2F3F7]">{best ?? "none"}</b></span>
+      </p>
       <div className="relative">
-        <div className="grid grid-cols-4 gap-2.5 sm:gap-3" style={{ perspective: 900 }}>
+        <div className="grid grid-cols-4 gap-2 sm:gap-3" style={{ perspective: 900 }}>
           {(cards.length ? cards : Array.from({ length: 16 }, (_, i) => ({ id: i, sym: "", matched: false }))).map((c, i) => {
             const shown = open.includes(i) || c.matched;
             return (
@@ -191,17 +205,12 @@ function MemoryMatch() {
                 disabled={!cards.length}
                 onClick={() => flip(i)}
                 aria-label={shown ? c.sym : "Hidden card"}
-                className="aspect-square cursor-pointer touch-manipulation"
+                className="aspect-square cursor-pointer touch-manipulation focus-visible:outline-2 focus-visible:outline-[#E8B63D]"
               >
-                <motion.span
-                  className="relative block size-full"
-                  style={{ transformStyle: "preserve-3d" }}
-                  animate={{ rotateY: shown ? 180 : 0 }}
-                  transition={{ duration: 0.4 }}
-                >
-                  <span className="absolute inset-0 grid place-items-center rounded-xl border border-white/15 bg-gradient-to-br from-[#2A1166] to-[#0D0830] text-xl text-[#A855F7] [backface-visibility:hidden]">{"</>"}</span>
+                <motion.span className="relative block size-full" style={{ transformStyle: "preserve-3d" }} animate={{ rotateY: shown ? 180 : 0 }} transition={{ duration: 0.35 }}>
+                  <span className="tt-display absolute inset-0 grid place-items-center rounded-md border border-[#E8B63D]/50 bg-[#7C282F] text-2xl font-bold text-[#E8B63D] [backface-visibility:hidden]">&apos;27</span>
                   <span
-                    className={`absolute inset-0 grid place-items-center rounded-xl border text-3xl [backface-visibility:hidden] sm:text-4xl ${c.matched ? "border-[#22D3EE] bg-[#22D3EE]/15 shadow-[0_0_20px_#22D3EE66]" : "border-white/25 bg-white/10"}`}
+                    className={`tt-display absolute inset-0 grid place-items-center rounded-md border text-3xl font-extrabold [backface-visibility:hidden] sm:text-4xl ${c.matched ? "border-[#E8B63D] bg-[#E8B63D] text-[#3A0B15]" : "border-[#F2F3F7]/40 bg-[#F2F3F7] text-[#14264F]"}`}
                     style={{ transform: "rotateY(180deg)" }}
                   >
                     {c.sym}
@@ -212,11 +221,11 @@ function MemoryMatch() {
           })}
         </div>
         {(!cards.length || won) && (
-          <div className="absolute inset-0 grid place-items-center rounded-2xl bg-[#07041A]/80 p-6 text-center backdrop-blur-sm">
+          <div className="absolute inset-0 grid place-items-center rounded-md bg-[#0E1B3A]/92 p-6 text-center">
             <div>
-              <p className="font-anton text-3xl tracking-wide">{won ? `Cleared in ${moves} moves` : "MEMORY MATCH"}</p>
-              <p className="mx-auto mt-2 max-w-xs text-sm text-white/70">{won ? (newBest ? "New personal best! 🎉" : "Smooth. Can you do it in fewer?") : "Flip two cards at a time and match all 8 tech pairs."}</p>
-              <button type="button" onClick={start} className="mt-5 cursor-pointer rounded-full bg-gradient-to-r from-[#22D3EE] to-[#A855F7] px-8 py-3 font-bold text-[#07041A] shadow-[0_8px_30px_-8px_#22D3EE] transition hover:scale-105">
+              <p className="tt-display text-5xl font-extrabold text-[#F2F3F7]">{won ? `Cleared in ${moves} moves` : "Match the pairs"}</p>
+              <p className="mx-auto mt-2 max-w-xs text-sm text-[#F2F3F7]/75">{won ? (newBest ? "Fewest moves so far. Try to beat it?" : "Nice. Can you do it in fewer?") : "Flip two cards at a time and find all 8 code pairs."}</p>
+              <button type="button" onClick={start} className="mt-5 cursor-pointer rounded-md bg-[#E8B63D] px-8 py-3 font-bold text-[#3A0B15] transition hover:bg-[#F6D987] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F2F3F7]">
                 {won ? "Play again" : "Start"}
               </button>
             </div>
@@ -228,15 +237,16 @@ function MemoryMatch() {
 }
 
 const TABS = [
-  { id: "bug", label: "🐛 Bug Hunt" },
-  { id: "memory", label: "🧠 Memory Match" },
+  { id: "bug", label: "bug-hunt.html" },
+  { id: "memory", label: "memory-match.html" },
 ] as const;
 
+/** The games sit in a browser-window frame: the tabs are real tabs. */
 export function Games() {
   const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("bug");
   return (
-    <div className="mx-auto max-w-2xl rounded-3xl border border-white/15 bg-white/[0.04] p-4 shadow-[0_30px_80px_-30px_#A855F7] backdrop-blur sm:p-6">
-      <div role="tablist" aria-label="Games" className="mb-5 grid grid-cols-2 gap-2 rounded-2xl bg-black/30 p-1.5">
+    <div className="mx-auto max-w-2xl overflow-hidden rounded-lg border border-[#F2F3F7]/25 bg-[#14264F] shadow-[10px_10px_0_#E8B63D]">
+      <div role="tablist" aria-label="Games" className="flex gap-1 border-b border-[#F2F3F7]/25 bg-[#0E1B3A] px-2 pt-2">
         {TABS.map((t) => (
           <button
             key={t.id}
@@ -244,13 +254,13 @@ export function Games() {
             role="tab"
             aria-selected={tab === t.id}
             onClick={() => setTab(t.id)}
-            className={`cursor-pointer rounded-xl py-2.5 text-sm font-bold transition ${tab === t.id ? "bg-gradient-to-r from-[#FF2E93] to-[#A855F7] text-white" : "text-white/60 hover:text-white"}`}
+            className={`cursor-pointer rounded-t-md px-4 py-2 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-[#E8B63D] ${tab === t.id ? "bg-[#14264F] text-[#F2F3F7]" : "text-[#F2F3F7]/55 hover:text-[#F2F3F7]"}`}
           >
             {t.label}
           </button>
         ))}
       </div>
-      {tab === "bug" ? <BugHunt /> : <MemoryMatch />}
+      <div className="p-4 sm:p-6">{tab === "bug" ? <BugHunt /> : <MemoryMatch />}</div>
     </div>
   );
 }
