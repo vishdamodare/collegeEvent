@@ -102,7 +102,7 @@ function Countdown() {
 function Glyph({ kind }: { kind: string }) {
   const c = "currentColor";
   return (
-    <svg viewBox="0 0 100 100" className="size-24 sm:size-32" aria-hidden="true">
+    <svg viewBox="0 0 100 100" className="size-14 sm:size-32" aria-hidden="true">
       {kind === "circle" && <circle cx="50" cy="50" r="42" fill={c} />}
       {kind === "square" && <rect x="10" y="10" width="80" height="80" rx="6" fill={c} />}
       {kind === "triangle" && <path d="M50 8 94 90H6Z" fill={c} />}
@@ -133,8 +133,8 @@ function BriefStack({ onRegister }: { onRegister: () => void }) {
             className="flex min-h-[54vh] flex-col justify-between gap-8 rounded-[2rem] p-7 shadow-[0_18px_40px_-18px_rgba(0,0,0,.45)] transition-colors duration-500 sm:p-12"
             style={{ background: `var(--${b.tone})`, color: `var(--${b.tone}-ink)` }}
           >
-            <div className="flex items-start justify-between gap-6">
-              <h3 className="tt-display tt-wide max-w-[16ch] text-[clamp(1.8rem,5vw,3.6rem)] leading-[1.02]">{b.title}</h3>
+            <div className="flex flex-col-reverse items-start gap-5 sm:flex-row sm:justify-between sm:gap-6">
+              <h3 className="tt-display tt-wide min-w-0 max-w-full break-words text-[clamp(1.5rem,7.4vw,2rem)] leading-[1.05] sm:max-w-[16ch] sm:text-[clamp(2rem,5vw,3.6rem)]">{b.title}</h3>
               <span className="shrink-0 opacity-90"><Glyph kind={b.glyph} /></span>
             </div>
             <div className="flex flex-wrap items-end justify-between gap-5">
