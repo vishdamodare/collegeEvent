@@ -288,17 +288,6 @@ export function TechithonSite({ event, signedIn, isStudent, profile, registered,
     <div className="tt relative min-h-screen overflow-x-clip bg-[var(--paper)] text-[var(--ink)]" style={PALETTES[pal].v as React.CSSProperties}>
       <style>{`
         .tt-letter{color:color-mix(in srgb, var(--hl) calc(var(--k,0) * 100%), var(--a-ink))}
-        .tt-raw{position:absolute;inset:0;z-index:30;overflow:hidden;background:#fff;color:#000;font-family:"Times New Roman",Times,serif;padding:104px 18px 18px;font-size:16px;line-height:1.2}
-        .tt-raw a{color:#0000ee;text-decoration:underline}
-        .tt-raw h1,.tt-raw h2{font-family:"Times New Roman",Times,serif!important;font-variation-settings:normal!important;letter-spacing:normal!important;color:#000!important;font-weight:700}
-        .tt-raw h1{font-size:2em;margin:.67em 0;line-height:1.2}
-        .tt-raw h2{font-size:1.5em;margin:.83em 0;line-height:1.2}
-        .tt-raw p{margin:1em 0}
-        .tt-raw ul{list-style:disc;padding-left:40px;margin:1em 0}
-        .tt-intro{animation:tt-unstyle 3.4s cubic-bezier(.7,0,.2,1) both}
-        @keyframes tt-unstyle{0%,58%{clip-path:inset(0 0 0 0);visibility:visible}99%{clip-path:inset(100% 0 0 0);visibility:visible}100%{clip-path:inset(100% 0 0 0);visibility:hidden}}
-        @keyframes tt-blink{0%,49%{opacity:1}50%,100%{opacity:0}}
-        .tt-blink{animation:tt-blink 1s steps(1) infinite}
         @keyframes tt-fa{0%,100%{transform:translate(0,0) rotate(0)}50%{transform:translate(-16px,24px) rotate(8deg)}}
         @keyframes tt-fb{0%,100%{transform:translate(0,0) rotate(-6deg)}50%{transform:translate(20px,-18px) rotate(7deg)}}
         @keyframes tt-spin{to{transform:rotate(360deg)}}
@@ -309,7 +298,7 @@ export function TechithonSite({ event, signedIn, isStudent, profile, registered,
         .tt-marquee{animation:tt-marquee 36s linear infinite}
         @keyframes tt-sheen{0%{transform:translateX(0)}60%,100%{transform:translateX(520%)}}
         .tt-sheen{animation:tt-sheen 2.8s ease-in-out infinite}
-        @media (prefers-reduced-motion:reduce){.tt-intro{animation:none;visibility:hidden}.tt-blink,.tt-fa,.tt-fb,.tt-spin,.tt-marquee,.tt-sheen{animation:none}}
+        @media (prefers-reduced-motion:reduce){.tt-fa,.tt-fb,.tt-spin,.tt-marquee,.tt-sheen{animation:none}}
         details > summary{list-style:none}
         details > summary::-webkit-details-marker{display:none}
       `}</style>
@@ -331,26 +320,13 @@ export function TechithonSite({ event, signedIn, isStudent, profile, registered,
         </nav>
       </header>
 
-      {/* Hero: starts as an unstyled page, then the "CSS" loads */}
+      {/* Hero */}
       <section id="top" className={`relative flex min-h-[100svh] items-center overflow-hidden bg-[var(--a)] pb-24 pt-28 text-[var(--a-ink)] ${section}`}>
         <span aria-hidden className="tt-fa absolute -right-20 top-20 size-[min(52vw,28rem)] rounded-full bg-[var(--pop)]" />
         <span aria-hidden className="tt-fb absolute -bottom-6 right-[6%] size-[min(34vw,17rem)] bg-[var(--c)] [clip-path:polygon(50%_0,100%_100%,0_100%)]" />
         <span aria-hidden className="tt-spin absolute bottom-32 right-[30%] hidden size-36 rounded-full border-[12px] border-[var(--a-ink)] opacity-25 lg:block" />
         <span aria-hidden className="pointer-events-none absolute inset-0 opacity-[.14] mix-blend-multiply" style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E\")" }} />
 
-        {/* The raw page. Hidden from assistive tech; the styled content is the real one. */}
-        <div aria-hidden className="tt-raw tt-intro">
-          <h1>TECHITHON&apos;27</h1>
-          <h2>Website Building Competition</h2>
-          <p>Atharva University, Mumbai. Friday, 4 December.</p>
-          <ul>
-            <li>Open to all students</li>
-            <li>Free registration</li>
-            <li>Prize: Rs. 5,000</li>
-          </ul>
-          <p><a href="#register">Register</a> | <a href="#games">Games</a> | <a href="#events">Events</a></p>
-          <p style={{ color: "#666" }}>Loading styles.css<span className="tt-blink">_</span></p>
-        </div>
 
         <div className="absolute inset-x-4 bottom-4 z-40 flex flex-wrap items-center justify-between gap-3">
           <button
