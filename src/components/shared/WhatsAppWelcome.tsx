@@ -55,7 +55,7 @@ export function WhatsAppWelcomeView({ open, onClose: close }: { open: boolean; o
             target="_blank"
             rel="noopener noreferrer"
             onClick={close}
-            className="group relative block overflow-hidden rounded-3xl border border-[#25D366]/40 bg-[#0B1F14] p-5 pr-12 shadow-[0_20px_60px_-10px_rgba(37,211,102,0.5)] transition hover:border-[#25D366]/80"
+            className="group relative block overflow-hidden rounded-3xl border border-[#25D366]/40 bg-[#0B1F14] p-5shadow-[0_20px_60px_-10px_rgba(37,211,102,0.5)] transition hover:border-[#25D366]/80"
           >
             <span aria-hidden className="pointer-events-none absolute -right-10 -top-10 size-40 rounded-full bg-[#25D366]/25 blur-3xl" />
             <span className="relative flex items-start gap-4">
@@ -63,7 +63,7 @@ export function WhatsAppWelcomeView({ open, onClose: close }: { open: boolean; o
                 <span aria-hidden className="absolute inset-0 animate-ping rounded-2xl bg-[#25D366]/40 motion-reduce:hidden" />
                 <WhatsAppIcon className="relative" />
               </span>
-              <span className="min-w-0">
+              <span className="min-w-0 pr-7">
                 <span className="block text-[11px] font-bold tracking-[0.18em] text-[#25D366]">WELCOME TO COLLEGEEVENT 🎉</span>
                 <span className="mt-1 block font-archivo text-lg font-bold leading-snug text-white">Join our WhatsApp community</span>
                 <span className="mt-1 block text-[13.5px] leading-snug text-white/70">Be first to hear about new events, deadlines and campus updates.</span>
