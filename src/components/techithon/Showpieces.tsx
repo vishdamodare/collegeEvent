@@ -59,13 +59,13 @@ export function Intro({ onDone }: { onDone: () => void }) {
       <img src="/campuses/atharva-techithon-2026.jpg" alt="" className="tt-kb absolute inset-0 size-full object-cover" />
       {/* black sheet with white letters, multiplied over the photo: the letters become windows */}
       <div ref={mask} className="absolute inset-0 grid place-items-center bg-black will-change-transform" style={{ mixBlendMode: "multiply" }}>
-        <p className="tt-display tt-tight whitespace-nowrap px-4 text-[clamp(2.4rem,13.5vw,17rem)] leading-none text-white">
+        <p className="tt-display tt-tight whitespace-nowrap px-4 text-[clamp(2.4rem,19vw,18rem)] leading-none text-white">
           {TITLE.split("").map((c, i) => (
             <span key={i} data-dive={i === 4 ? "" : undefined} className="tt-rise inline-block" style={{ "--i": i } as React.CSSProperties}>{c}</span>
           ))}
         </p>
       </div>
-      <p data-fade className="tt-up absolute inset-x-0 top-[calc(50%-clamp(2.4rem,13.5vw,17rem)*0.5-3.5rem)] text-center text-sm font-semibold tracking-wide text-white/85 sm:text-lg" style={{ "--d": ".5s" } as React.CSSProperties}>
+      <p data-fade className="tt-up absolute inset-x-0 top-[calc(50%-clamp(2.4rem,19vw,18rem)*0.5-3.5rem)] text-center text-sm font-semibold tracking-wide text-white/85 sm:text-lg" style={{ "--d": ".5s" } as React.CSSProperties}>
         Atharva University, Mumbai presents
       </p>
       <p data-fade className="absolute inset-x-0 bottom-6 text-center text-xs text-white/50">Tap to skip</p>
