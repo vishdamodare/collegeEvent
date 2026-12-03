@@ -34,15 +34,14 @@ const PLAY_S = 20;
 type Bug = { id: number; x: number; y: number; gold: boolean };
 
 function BugIcon({ gold }: { gold: boolean }) {
-  const c = gold ? "#E8B63D" : "#C23B4A";
   return (
-    <svg viewBox="0 0 48 48" className="size-11" aria-hidden="true">
-      <g stroke={c} strokeWidth="3" strokeLinecap="round" fill="none">
+    <svg viewBox="0 0 48 48" className="size-11" aria-hidden="true" style={{ color: gold ? "var(--sun)" : "var(--pop)" }}>
+      <g stroke="currentColor" strokeWidth="3" strokeLinecap="round" fill="none">
         <path d="M14 18l-8-5M14 25H4M14 32l-8 6M34 18l8-5M34 25h10M34 32l8 6M20 10l-3-6M28 10l3-6" />
       </g>
-      <ellipse cx="24" cy="28" rx="11" ry="14" fill={c} />
-      <path d="M24 16v26" stroke="#3A0B15" strokeWidth="2.5" opacity=".55" />
-      <circle cx="24" cy="14" r="6" fill={c} />
+      <ellipse cx="24" cy="28" rx="11" ry="14" fill="currentColor" />
+      <path d="M24 16v26" stroke="#111" strokeWidth="2.5" opacity=".45" />
+      <circle cx="24" cy="14" r="6" fill="currentColor" />
     </svg>
   );
 }
@@ -97,13 +96,13 @@ function BugHunt() {
 
   return (
     <div>
-      <p className="mb-3 flex flex-wrap items-baseline gap-x-6 gap-y-1 text-sm text-[#F2F3F7]/75">
-        <span>Score <b className="tt-display text-3xl tabular-nums text-[#E8B63D]">{score}</b></span>
-        <span>Time left <b className={`tt-display text-3xl tabular-nums ${left <= 5 && phase === "play" ? "text-[#E0606D]" : "text-[#F2F3F7]"}`}>{left}</b></span>
-        <span>Best <b className="tt-display text-3xl tabular-nums text-[#F2F3F7]">{best ?? "none"}</b></span>
+      <p className="mb-3 flex flex-wrap items-baseline gap-x-6 gap-y-1 text-sm text-[var(--d-ink)]/75">
+        <span>Score <b className="tt-display text-3xl tabular-nums text-[var(--sun)]">{score}</b></span>
+        <span>Time left <b className={`tt-display text-3xl tabular-nums ${left <= 5 && phase === "play" ? "text-[var(--pop)]" : "text-[var(--paper)]"}`}>{left}</b></span>
+        <span>Best <b className="tt-display text-3xl tabular-nums text-[var(--paper)]">{best ?? "none"}</b></span>
       </p>
       <div
-        className="relative h-[320px] select-none overflow-hidden rounded-md border border-[#F2F3F7]/20 bg-[#0E1B3A] touch-manipulation sm:h-[380px]"
+        className="relative h-[320px] select-none overflow-hidden rounded-md border border-[var(--paper)]/20 bg-black/40 touch-manipulation sm:h-[380px]"
         style={{ backgroundImage: "linear-gradient(rgba(242,243,247,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(242,243,247,.06) 1px,transparent 1px)", backgroundSize: "40px 40px" }}
       >
         <AnimatePresence>
@@ -117,7 +116,7 @@ function BugHunt() {
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0, opacity: 0 }}
               transition={{ type: "spring", stiffness: 500, damping: 22 }}
-              className="absolute grid size-16 -translate-x-1/2 -translate-y-1/2 cursor-pointer place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-[#E8B63D]"
+              className="absolute grid size-16 -translate-x-1/2 -translate-y-1/2 cursor-pointer place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-[var(--sun)]"
               style={{ left: `${b.x}%`, top: `${b.y}%` }}
             >
               <BugIcon gold={b.gold} />
@@ -125,13 +124,13 @@ function BugHunt() {
           ))}
         </AnimatePresence>
         {phase !== "play" && (
-          <div className="absolute inset-0 grid place-items-center bg-[#0E1B3A]/92 p-6 text-center">
+          <div className="absolute inset-0 grid place-items-center bg-[var(--d)]/95 p-6 text-center">
             <div>
-              <p className="tt-display text-5xl font-extrabold text-[#F2F3F7]">{phase === "over" ? `${score} bugs squashed` : "Squash the bugs"}</p>
-              <p className="mx-auto mt-2 max-w-xs text-sm text-[#F2F3F7]/75">
+              <p className="tt-display text-5xl font-extrabold text-[var(--paper)]">{phase === "over" ? `${score} bugs squashed` : "Squash the bugs"}</p>
+              <p className="mx-auto mt-2 max-w-xs text-sm text-[var(--d-ink)]/75">
                 {phase === "over" ? (newBest ? "New best. Beat it again?" : "Good run. Try for a higher score.") : "Tap each bug before it disappears. Gold bugs count for 3."}
               </p>
-              <button type="button" onClick={start} className="mt-5 cursor-pointer rounded-md bg-[#E8B63D] px-8 py-3 font-bold text-[#3A0B15] transition hover:bg-[#F6D987] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F2F3F7]">
+              <button type="button" onClick={start} className="mt-5 cursor-pointer rounded-md bg-[var(--sun)] px-8 py-3 font-bold text-[var(--ink)] transition hover:bg-[var(--paper)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--paper)]">
                 {phase === "over" ? "Play again" : "Start"}
               </button>
             </div>
@@ -189,10 +188,10 @@ function MemoryMatch() {
 
   return (
     <div>
-      <p className="mb-3 flex flex-wrap items-baseline gap-x-6 gap-y-1 text-sm text-[#F2F3F7]/75">
-        <span>Moves <b className="tt-display text-3xl tabular-nums text-[#E8B63D]">{moves}</b></span>
-        <span>Pairs found <b className="tt-display text-3xl tabular-nums text-[#F2F3F7]">{cards.filter((c) => c.matched).length / 2} of 8</b></span>
-        <span>Fewest moves <b className="tt-display text-3xl tabular-nums text-[#F2F3F7]">{best ?? "none"}</b></span>
+      <p className="mb-3 flex flex-wrap items-baseline gap-x-6 gap-y-1 text-sm text-[var(--d-ink)]/75">
+        <span>Moves <b className="tt-display text-3xl tabular-nums text-[var(--sun)]">{moves}</b></span>
+        <span>Pairs found <b className="tt-display text-3xl tabular-nums text-[var(--paper)]">{cards.filter((c) => c.matched).length / 2} of 8</b></span>
+        <span>Fewest moves <b className="tt-display text-3xl tabular-nums text-[var(--paper)]">{best ?? "none"}</b></span>
       </p>
       <div className="relative">
         <div className="grid grid-cols-4 gap-2 sm:gap-3" style={{ perspective: 900 }}>
@@ -205,12 +204,12 @@ function MemoryMatch() {
                 disabled={!cards.length}
                 onClick={() => flip(i)}
                 aria-label={shown ? c.sym : "Hidden card"}
-                className="aspect-square cursor-pointer touch-manipulation focus-visible:outline-2 focus-visible:outline-[#E8B63D]"
+                className="aspect-square cursor-pointer touch-manipulation focus-visible:outline-2 focus-visible:outline-[var(--sun)]"
               >
                 <motion.span className="relative block size-full" style={{ transformStyle: "preserve-3d" }} animate={{ rotateY: shown ? 180 : 0 }} transition={{ duration: 0.35 }}>
-                  <span className="tt-display absolute inset-0 grid place-items-center rounded-md border border-[#E8B63D]/50 bg-[#7C282F] text-2xl font-bold text-[#E8B63D] [backface-visibility:hidden]">&apos;27</span>
+                  <span className="tt-display absolute inset-0 grid place-items-center rounded-md border border-[var(--sun)]/50 bg-[var(--a)] text-lg font-bold text-[var(--a-ink)] [backface-visibility:hidden]">&apos;27</span>
                   <span
-                    className={`tt-display absolute inset-0 grid place-items-center rounded-md border text-3xl font-extrabold [backface-visibility:hidden] sm:text-4xl ${c.matched ? "border-[#E8B63D] bg-[#E8B63D] text-[#3A0B15]" : "border-[#F2F3F7]/40 bg-[#F2F3F7] text-[#14264F]"}`}
+                    className={`tt-display absolute inset-0 grid place-items-center rounded-md border text-3xl font-extrabold [backface-visibility:hidden] sm:text-4xl ${c.matched ? "border-[var(--sun)] bg-[var(--sun)] text-[var(--ink)]" : "border-[var(--paper)]/40 bg-[var(--paper)] text-[var(--d)]"}`}
                     style={{ transform: "rotateY(180deg)" }}
                   >
                     {c.sym}
@@ -221,11 +220,11 @@ function MemoryMatch() {
           })}
         </div>
         {(!cards.length || won) && (
-          <div className="absolute inset-0 grid place-items-center rounded-md bg-[#0E1B3A]/92 p-6 text-center">
+          <div className="absolute inset-0 grid place-items-center rounded-md bg-[var(--d)]/95 p-6 text-center">
             <div>
-              <p className="tt-display text-5xl font-extrabold text-[#F2F3F7]">{won ? `Cleared in ${moves} moves` : "Match the pairs"}</p>
-              <p className="mx-auto mt-2 max-w-xs text-sm text-[#F2F3F7]/75">{won ? (newBest ? "Fewest moves so far. Try to beat it?" : "Nice. Can you do it in fewer?") : "Flip two cards at a time and find all 8 code pairs."}</p>
-              <button type="button" onClick={start} className="mt-5 cursor-pointer rounded-md bg-[#E8B63D] px-8 py-3 font-bold text-[#3A0B15] transition hover:bg-[#F6D987] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F2F3F7]">
+              <p className="tt-display text-5xl font-extrabold text-[var(--paper)]">{won ? `Cleared in ${moves} moves` : "Match the pairs"}</p>
+              <p className="mx-auto mt-2 max-w-xs text-sm text-[var(--d-ink)]/75">{won ? (newBest ? "Fewest moves so far. Try to beat it?" : "Nice. Can you do it in fewer?") : "Flip two cards at a time and find all 8 code pairs."}</p>
+              <button type="button" onClick={start} className="mt-5 cursor-pointer rounded-md bg-[var(--sun)] px-8 py-3 font-bold text-[var(--ink)] transition hover:bg-[var(--paper)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--paper)]">
                 {won ? "Play again" : "Start"}
               </button>
             </div>
@@ -245,8 +244,8 @@ const TABS = [
 export function Games() {
   const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("bug");
   return (
-    <div className="mx-auto max-w-2xl overflow-hidden rounded-lg border border-[#F2F3F7]/25 bg-[#14264F] shadow-[10px_10px_0_#E8B63D]">
-      <div role="tablist" aria-label="Games" className="flex gap-1 border-b border-[#F2F3F7]/25 bg-[#0E1B3A] px-2 pt-2">
+    <div className="mx-auto max-w-2xl overflow-hidden rounded-lg border border-[var(--d-ink)]/25 bg-[var(--d)] text-[var(--d-ink)] shadow-[10px_10px_0_var(--pop)]">
+      <div role="tablist" aria-label="Games" className="flex gap-1 border-b border-[var(--paper)]/25 bg-black/40 px-2 pt-2">
         {TABS.map((t) => (
           <button
             key={t.id}
@@ -254,7 +253,7 @@ export function Games() {
             role="tab"
             aria-selected={tab === t.id}
             onClick={() => setTab(t.id)}
-            className={`cursor-pointer rounded-t-md px-4 py-2 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-[#E8B63D] ${tab === t.id ? "bg-[#14264F] text-[#F2F3F7]" : "text-[#F2F3F7]/55 hover:text-[#F2F3F7]"}`}
+            className={`cursor-pointer rounded-t-md px-4 py-2 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-[var(--sun)] ${tab === t.id ? "bg-[var(--d)] text-[var(--d-ink)]" : "text-[var(--d-ink)]/60 hover:text-[var(--d-ink)]"}`}
           >
             {t.label}
           </button>
