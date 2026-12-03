@@ -243,17 +243,21 @@ export function EventDetailClient({
 
       {/* Mobile / tablet: photo up top, then title, host and key facts as an icon list */}
       <div className="lg:hidden pt-[72px]">
-        <div className="relative aspect-[4/3] sm:aspect-[16/9] w-full overflow-hidden rounded-b-[28px] bg-card">
+        <div className="relative aspect-[16/9] w-full overflow-hidden rounded-b-[28px] bg-black">
           {heroImage && !heroFailed ? (
-            <Image
-              onError={() => setHeroFailed(true)}
-              src={heroImage}
-              alt=""
-              fill
-              className="object-cover"
-              priority
-              sizes="100vw"
-            />
+            <>
+              {/* Whole banner always visible (wide banners were cropped at the sides on phones); a blurred copy fills the rest */}
+              <Image src={heroImage} alt="" aria-hidden fill className="object-cover scale-125 blur-2xl opacity-60" sizes="100vw" />
+              <Image
+                onError={() => setHeroFailed(true)}
+                src={heroImage}
+                alt=""
+                fill
+                className="object-contain"
+                priority
+                sizes="100vw"
+              />
+            </>
           ) : (
             <div className="absolute inset-0 bg-gradient-to-br from-cobalt/30 to-card" />
           )}
