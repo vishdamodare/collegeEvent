@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { requireSuperAdmin } from "@/lib/superadmin";
 import { fuzzyRank } from "@/lib/fuzzy";
 import { Monogram, StatusBadge } from "@/components/superadmin/Controls";
+import { NeuclerButton } from "@/components/superadmin/NeuclerButton";
 
 export const dynamic = "force-dynamic";
 
@@ -34,7 +35,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
       <header className="flex flex-col sm:flex-row sm:items-end gap-4 justify-between">
         <div>
           <h1 className="font-anton text-[34px] uppercase tracking-wide leading-none">Users</h1>
-          <p className="text-sa-fg/50 text-[14px] mt-2">Everyone who has signed up. This list is read-only.</p>
+          <p className="text-sa-fg/50 text-[14px] mt-2">Everyone who has signed up. Students and organizers can be removed with Neucler.</p>
         </div>
         <form action="/superadmin/users" className="flex gap-2">
           {active !== "ALL" && <input type="hidden" name="role" value={active} />}
@@ -80,11 +81,14 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
                   <p className="text-[13px] text-sa-fg/60 break-all">{u.email}</p>
                 </div>
               </div>
-              <p className="text-[12px] text-sa-fg/40 sm:text-right shrink-0">
+              <div className="flex items-center gap-3 sm:justify-end shrink-0">
+              <p className="text-[12px] text-sa-fg/40 sm:text-right">
                 {u.provider === "google" ? "Google" : "Email & password"} · {u.emailVerified ? "verified" : "not verified"}
                 <br />
                 Joined {u.createdAt.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" })}
               </p>
+              {u.role !== "SUPER_ADMIN" && <NeuclerButton userId={u.id} name={u.name} />}
+              </div>
             </li>
           ))}
         </ul>

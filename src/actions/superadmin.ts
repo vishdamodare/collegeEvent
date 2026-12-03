@@ -276,3 +276,56 @@ export async function deleteOrganizer(userId: string) {
     return { error: "Could not delete the organizer." };
   }
 }
+
+/** What "Neucler" would wipe for this person, shown in the confirm box. Super admin only. */
+export async function neuclerPreview(userId: string) {
+  try {
+    await requireSuperAdmin("throw");
+  } catch {
+    return { error: "Not allowed." };
+  }
+  const u = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      name: true, email: true, role: true,
+      _count: { select: { events: true } },
+      studentProfile: { select: { _count: { select: { registrations: true } } } },
+    },
+  });
+  if (!u) return { error: "User not found." };
+  const eventRegs = u.role === "ORGANIZER" ? await prisma.registration.count({ where: { event: { organizerId: userId } } }) : 0;
+  return {
+    name: u.name, email: u.email, role: u.role,
+    events: u._count.events,
+    registrations: (u.studentProfile?._count.registrations ?? 0) + eventRegs,
+  };
+}
+
+/**
+ * "Neucler": permanently delete a user (student or organizer) and everything that hangs off them.
+ * Super admin only, checked in the DB. Never yourself or another super admin. Caller must retype the email.
+ * Deleting an organizer cascades to their events, and from there to those events' registrations and tickets.
+ */
+export async function neuclerDeleteUser(userId: string, confirmEmail: string) {
+  let admin;
+  try {
+    admin = await requireSuperAdmin("throw");
+  } catch {
+    return { error: "Not allowed." };
+  }
+  if (userId === admin.id) return { error: "You can't delete your own account." };
+  try {
+    const u = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, email: true, role: true } });
+    if (!u) return { error: "User not found." };
+    if (u.role === "SUPER_ADMIN") return { error: "Super admin accounts can't be deleted here." };
+    if (confirmEmail.trim().toLowerCase() !== u.email.toLowerCase()) return { error: "The email you typed doesn't match." };
+    await prisma.user.delete({ where: { id: u.id } });
+    console.warn(`[neucler] super admin ${admin.id} deleted ${u.role} ${u.id}`);
+    revalidatePath("/superadmin", "layout");
+    revalidatePath("/events");
+    return { success: true };
+  } catch (err) {
+    console.error("neuclerDeleteUser failed:", err);
+    return { error: "Could not delete this user (they may have records that block deletion)." };
+  }
+}
