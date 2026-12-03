@@ -347,7 +347,7 @@ export function TechithonSite({ event, signedIn, isStudent, profile, registered,
         <Image src="/campuses/atharva.jpg" alt="" fill sizes="100vw" className="tt-kb tt-fade object-cover" />
         {/* tint: solid brand colour behind the words, photo showing through on the right */}
         <span aria-hidden className="absolute inset-0 transition-colors duration-500" style={{ background: "linear-gradient(100deg, color-mix(in srgb, var(--a) 94%, transparent) 0%, color-mix(in srgb, var(--a) 78%, transparent) 38%, color-mix(in srgb, var(--a) 25%, transparent) 72%, transparent 100%)" }} />
-        <span aria-hidden className="absolute inset-0 lg:hidden" style={{ background: "color-mix(in srgb, var(--a) 55%, transparent)" }} />
+        <span aria-hidden className="absolute inset-0 lg:hidden" style={{ background: "color-mix(in srgb, var(--a) 30%, transparent)" }} />
         {/* spotlight: darker away from the pointer, so the photo glows where you point */}
         <span aria-hidden className="pointer-events-none absolute inset-0" style={{ background: "radial-gradient(520px circle at var(--mx, 75%) var(--my, 40%), transparent 0%, rgba(0,0,0,.42) 75%)" }} />
         <span aria-hidden className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/80 to-transparent" />
