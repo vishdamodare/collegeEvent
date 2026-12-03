@@ -5,8 +5,6 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { signInWithGoogle } from "@/lib/auth-client";
-import { RegistrationWizard, type WizardProfile } from "@/components/shared/RegistrationWizard";
 import { ElasticTitle } from "@/components/techithon/Elastic";
 import { Games } from "@/components/techithon/Games";
 import { TiltCard } from "@/components/techithon/Ticket";
@@ -261,28 +259,19 @@ const BARS = [3, 1, 2, 1, 4, 1, 1, 3, 2, 1, 3, 1, 2, 4, 1, 2, 1, 1, 3, 2, 1, 4, 
 
 type Props = {
   event: { id: string; title: string; date: string; location: string; capacity: number; eventType: string; teamMinSize: number; teamMaxSize: number; additionalQuestions: unknown } | null;
-  signedIn: boolean;
-  isStudent: boolean;
-  profile: WizardProfile | null;
   registered: boolean;
   ticketId: string | null;
-  autoOpen: boolean;
 };
 
-export function TechithonSite({ event, signedIn, isStudent, profile, registered, ticketId, autoOpen }: Props) {
+export function TechithonSite({ event, registered, ticketId }: Props) {
   const router = useRouter();
-  const [wizardOpen, setWizardOpen] = useState(autoOpen && isStudent && !registered);
   const [pal, setPal] = useState(0);
 
   const register = () => {
     if (!event) { toast.error("Registration isn't open yet."); return; }
     if (registered && ticketId) { router.push(`/dashboard/tickets/${ticketId}`); return; }
-    if (!signedIn) {
-      signInWithGoogle(`${PATH}?register=true`).then(({ error }) => { if (error) toast.error(error.message || "Couldn't reach Google sign-in. Please try again."); });
-      return;
-    }
-    if (!isStudent) { toast.error("Registration is for student accounts."); return; }
-    setWizardOpen(true);
+    // registration happens on its own page, which handles sign-in and saves to the database
+    router.push(`${PATH}/register`);
   };
 
   const solid = "cursor-pointer rounded-full font-bold transition hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2";
@@ -567,15 +556,6 @@ export function TechithonSite({ event, signedIn, isStudent, profile, registered,
         <p className="mt-5 text-sm opacity-80"><Link href="/" className="underline underline-offset-4">CollegeEvent</Link> and <Link href="/colleges/atharva-university" className="underline underline-offset-4">Atharva University</Link></p>
       </footer>
 
-      {event && (
-        <RegistrationWizard
-          isOpen={wizardOpen}
-          onClose={() => { setWizardOpen(false); router.replace(PATH); router.refresh(); }}
-          event={event}
-          initialProfile={profile}
-          quick
-        />
-      )}
     </div>
   );
 }

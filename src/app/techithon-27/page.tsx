@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
+import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { TechithonSite } from "@/components/techithon/TechithonSite";
@@ -26,37 +27,32 @@ export default async function Techithon27Page({ searchParams }: { searchParams: 
     searchParams,
     auth.api.getSession({ headers: await headers() }).catch(() => null),
   ]);
+  // old sign-in links came back here with ?register=true: send them to the registration page
+  if (register === "true") redirect("/techithon-27/register");
 
   const event = await prisma.event.findUnique({
     where: { slug: SLUG },
     select: { id: true, title: true, date: true, location: true, capacity: true, eventType: true, teamMinSize: true, teamMaxSize: true, additionalQuestions: true, status: true },
   });
 
-  // Same lookup the event page does: the student's profile (to pre-fill the wizard) and any ticket they already hold
+  // Any ticket this student already holds, so the buttons read "View my ticket"
   const user = session?.user;
-  let profile = null;
   let ticketId: string | null = null;
+  let registered = false;
   if (event && user && (user as { role?: string }).role === "STUDENT") {
-    profile = await prisma.studentProfile.findUnique({
-      where: { userId: user.id },
-      include: {
-        user: { select: { name: true, email: true } },
-        registrations: { where: { eventId: event.id, status: { not: "CANCELLED" } }, include: { ticket: { select: { id: true } } }, take: 1 },
-      },
+    const reg = await prisma.registration.findFirst({
+      where: { eventId: event.id, status: { not: "CANCELLED" }, student: { userId: user.id } },
+      select: { ticket: { select: { id: true } } },
     });
-    ticketId = profile?.registrations[0]?.ticket?.id ?? null;
+    registered = !!reg;
+    ticketId = reg?.ticket?.id ?? null;
   }
-  const registered = !!profile?.registrations[0];
 
   return (
     <TechithonSite
       event={event && event.status === "PUBLISHED" ? { ...event, date: event.date.toISOString() } : null}
-      signedIn={!!user}
-      isStudent={(user as { role?: string } | undefined)?.role === "STUDENT"}
-      profile={profile ? (({ registrations, ...rest }) => (void registrations, rest))(profile) : null}
       registered={registered}
       ticketId={ticketId}
-      autoOpen={register === "true"}
     />
   );
 }
