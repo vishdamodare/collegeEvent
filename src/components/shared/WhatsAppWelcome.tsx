@@ -8,25 +8,29 @@ import { authClient } from "@/lib/auth-client";
 import { WHATSAPP_URL, WhatsAppIcon } from "@/components/shared/WhatsAppCard";
 
 /**
- * Slides up once after a student signs in, inviting them to the WhatsApp community.
+ * Slides up once for NEW students (account made in the last NEW_USER_DAYS days), inviting them to the WhatsApp community.
  * Shown once per user per browser (localStorage); the whole card is the link. Never on admin consoles or auth pages.
  */
+const NEW_USER_DAYS = 3;
+
 export function WhatsAppWelcome() {
   const { data: session } = authClient.useSession();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const uid = session?.user?.id;
   const role = (session?.user as { role?: string } | undefined)?.role;
+  const createdAt = session?.user?.createdAt ? new Date(session.user.createdAt).getTime() : 0;
   const blocked = /^\/(admin|superadmin|login|signup|auth|auth-callback|pending-approval)/.test(pathname);
   const key = uid ? `ce-wa-seen-${uid}` : null;
 
   useEffect(() => {
-    if (!key || blocked || role !== "STUDENT") return;
+    const isNew = Date.now() - createdAt < NEW_USER_DAYS * 864e5;
+    if (!key || blocked || role !== "STUDENT" || !isNew) return;
     const t = setTimeout(() => {
       try { if (!localStorage.getItem(key)) setOpen(true); } catch {}
     }, 2500);
     return () => clearTimeout(t);
-  }, [key, blocked, role]);
+  }, [key, blocked, role, createdAt]);
 
   const close = () => {
     setOpen(false);
