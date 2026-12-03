@@ -444,10 +444,10 @@ export function EventDetailClient({
               {event.slug === "techithon-27" && (
                 <Link
                   href="/techithon-27"
-                  className="block rounded-2xl bg-[#2B3CFF] px-6 py-5 text-white shadow-[6px_6px_0_#FF5A2D] transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2B3CFF]"
+                  className="mb-3 mr-1 block rounded-xl bg-[#2B3CFF] px-4 py-3.5 text-white shadow-[4px_4px_0_#FF5A2D] sm:mb-4 sm:px-6 sm:py-5 transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2B3CFF]"
                 >
-                  <span className="block text-lg font-bold">Visit the TECHITHON&apos;27 website</span>
-                  <span className="block text-sm text-white/85">Games, events, the scratch-to-reveal prize and your ticket.</span>
+                  <span className="block text-base font-bold leading-snug sm:text-lg">Visit the TECHITHON&apos;27 website</span>
+                  <span className="mt-0.5 block text-[13px] text-white/85 sm:text-sm">Games, events, prize and your ticket.</span>
                 </Link>
               )}
               <h2 className="text-lg sm:text-xl font-bold font-[family-name:var(--font-archivo)] normal-case text-text-main">

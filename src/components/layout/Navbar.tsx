@@ -204,8 +204,8 @@ export function Navbar({ isAuthenticated: propIsAuthenticated, onLogout: propOnL
         aria-modal="true"
         aria-label="Menu"
         className={cn(
-          "fixed top-0 right-0 h-[100dvh] w-[86%] max-w-[360px] z-[1200] bg-[var(--color-background)] border-l border-[var(--color-border)] shadow-[-20px_0_60px_-20px_rgba(0,0,0,.35)] px-6 pt-5 pb-[max(24px,env(safe-area-inset-bottom))] flex flex-col transition-transform duration-500 ease-[var(--ease-custom)]",
-          menuOpen ? "translate-x-0" : "translate-x-full"
+          "fixed top-0 right-0 h-[100dvh] w-[86%] max-w-[360px] z-[1200] bg-[var(--color-background)] border-l border-[var(--color-border)] px-6 pt-5 pb-[max(24px,env(safe-area-inset-bottom))] flex flex-col transition-transform duration-500 ease-[var(--ease-custom)]",
+          menuOpen ? "translate-x-0 shadow-[-20px_0_60px_-20px_rgba(0,0,0,.35)]" : "translate-x-full"
         )}
       >
         <div className="flex items-center justify-between mb-6">
