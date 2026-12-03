@@ -312,7 +312,9 @@ export function TechithonSite({ event, signedIn, isStudent, profile, registered,
         .tt-fb{animation:tt-fb 11s ease-in-out infinite}
         .tt-spin{animation:tt-spin 40s linear infinite}
         .tt-marquee{animation:tt-marquee 36s linear infinite}
-        @media (prefers-reduced-motion:reduce){.tt-intro{animation:none;visibility:hidden}.tt-blink,.tt-fa,.tt-fb,.tt-spin,.tt-marquee{animation:none}}
+        @keyframes tt-sheen{0%{transform:translateX(0)}60%,100%{transform:translateX(520%)}}
+        .tt-sheen{animation:tt-sheen 2.8s ease-in-out infinite}
+        @media (prefers-reduced-motion:reduce){.tt-intro{animation:none;visibility:hidden}.tt-blink,.tt-fa,.tt-fb,.tt-spin,.tt-marquee,.tt-sheen{animation:none}}
         details > summary{list-style:none}
         details > summary::-webkit-details-marker{display:none}
       `}</style>
