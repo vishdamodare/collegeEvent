@@ -163,6 +163,7 @@ function toPublicDetails(raw: unknown, isRegistered: boolean): PublicEventDetail
     platform: d.venue?.venueType !== "OFFLINE" ? d.venue?.platform || "" : "",
     meetingLink: isRegistered ? d.venue?.meetingLink || "" : "",
     meetingPassword: isRegistered ? d.venue?.password || "" : "",
+    payAtVenue: !!(d.pricing as { payAtVenue?: boolean } | undefined)?.payAtVenue,
     isFree: d.pricing?.isFree ?? true,
     fee: Number(d.pricing?.fee) || 0,
     tickets: d.pricing?.ticketingEnabled

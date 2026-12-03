@@ -11,7 +11,7 @@ import { RegistrationFormBuilder } from "@/components/admin/RegistrationFormBuil
 import type { FormField } from "@/types/admin/registration";
 
 type Category = { id: string; name: string };
-type Errors = Partial<Record<"title" | "categoryId" | "otherCategory" | "description" | "date" | "location" | "capacity" | "team" | "banner" | "end" | "closes", string>>;
+type Errors = Partial<Record<"title" | "categoryId" | "otherCategory" | "description" | "date" | "location" | "capacity" | "fee" | "link" | "team" | "banner" | "end" | "closes", string>>;
 type Prize = { title: string; cashPrize?: number; goodies?: string };
 type Faq = { question: string; answer: string };
 // Event.details is the JSON blob the public event page reads; we only touch the keys this form manages
@@ -205,6 +205,14 @@ export function QuickEventForm({ categories, initial }: { categories: Category[]
   const [teamMax, setTeamMax] = useState(String(initial?.eventType === "TEAM" ? initial.teamMaxSize : 4));
   const [banner, setBanner] = useState(initial?.banner ?? "");
 
+  // Entry fee + where people register. Free is the default; a paid event can register on CollegeEvent (pay at the venue) or on the organizer's own link.
+  const savedPricing = (d.pricing ?? {}) as { isFree?: boolean; fee?: number };
+  const savedLink = str((d.registration as { externalUrl?: string } | undefined)?.externalUrl);
+  const [paid, setPaid] = useState(savedPricing.isFree === false);
+  const [fee, setFee] = useState(savedPricing.fee ? String(savedPricing.fee) : "");
+  const [outside, setOutside] = useState(!!savedLink);
+  const [regLink, setRegLink] = useState(savedLink);
+
   // Optional extras (shown on the public event page when filled)
   const [end, setEnd] = useState(toLocalInput(savedSchedule.end));
   const [closes, setCloses] = useState(toLocalInput(savedSchedule.registrationCloses));
@@ -239,6 +247,8 @@ export function QuickEventForm({ categories, initial }: { categories: Category[]
     else if (new Date(date).getTime() < Date.now() && (!editing || date !== toLocalInput(initial?.date))) e.date = "The start time must be in the future.";
     if (location.trim().length < 3 && !mapsLink.trim()) e.location = "Add the address or a Google Maps link.";
     if (capacity !== String(NO_LIMIT) && !(Number(capacity) >= 1)) e.capacity = "Enter how many people can attend.";
+    if (paid && !(Number(fee) > 0)) e.fee = "Enter the entry fee in rupees.";
+    if (outside && !/^https:\/\/\S+\.\S+/.test(regLink.trim())) e.link = "Paste the full registration link, starting with https://";
     if (eventType === "TEAM" && !(Number(teamMin) >= 1 && Number(teamMax) >= Number(teamMin))) e.team = "Max team size must be at least the minimum.";
     if (banner && !isImageUrl(banner)) e.banner = "That doesn't look like a direct image link (https…jpg/png/webp).";
     if (end && date && new Date(end) <= new Date(date)) e.end = "The end time must be after the start time.";
@@ -276,9 +286,12 @@ export function QuickEventForm({ categories, initial }: { categories: Category[]
         minTeamSize: isTeam ? Number(teamMin) : 1,
         maxTeamSize: isTeam ? Number(teamMax) : 1,
         maxRegistrations: Number(capacity),
+        // Registering on the organizer's own link: students log in here first, we count the click, then send them on
+        externalUrl: outside ? regLink.trim() : "",
+        hideSeats: outside,
       },
-      // Online payment isn't built yet: a stored fee would block registration, so events are always free
-      pricing: { ...d.pricing, isFree: true, fee: 0, ticketingEnabled: false },
+      // No online payment gateway yet: a paid event either sends people to the organizer's link, or issues a ticket here and they pay at the venue
+      pricing: { ...d.pricing, isFree: !paid, fee: paid ? Number(fee) : 0, ticketingEnabled: false, payAtVenue: paid && !outside },
       media: { ...d.media, banner },
       rules: {
         ...d.rules,
@@ -418,6 +431,57 @@ export function QuickEventForm({ categories, initial }: { categories: Category[]
 
       <Section n={3} title="Who can join & how it looks">
         <div>
+          <span className="block text-[13px] font-semibold text-white/80 mb-1.5">Entry fee</span>
+          <div role="radiogroup" aria-label="Entry fee" className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-[#181818] border border-white/10">
+            {([false, true] as const).map((v) => (
+              <button
+                key={String(v)}
+                type="button"
+                role="radio"
+                aria-checked={paid === v}
+                onClick={() => { setPaid(v); clear("fee"); }}
+                className={`py-2.5 rounded-lg text-[13.5px] font-semibold transition cursor-pointer ${paid === v ? "bg-[var(--color-lime)] text-white" : "text-white/60 hover:text-white"}`}
+              >
+                {v ? "Paid" : "Free"}
+              </button>
+            ))}
+          </div>
+        </div>
+        {paid && (
+          <Field id="ev-fee" label="Entry fee (₹)" error={errors.fee}>
+            <input id="ev-fee" type="number" min={1} inputMode="numeric" className={input} placeholder="e.g. 200" value={fee} onChange={(e) => { setFee(e.target.value); clear("fee"); }} />
+          </Field>
+        )}
+        <div>
+          <span className="block text-[13px] font-semibold text-white/80 mb-1.5">Where do people register?</span>
+          <div role="radiogroup" aria-label="Where do people register" className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-[#181818] border border-white/10">
+            {([false, true] as const).map((v) => (
+              <button
+                key={String(v)}
+                type="button"
+                role="radio"
+                aria-checked={outside === v}
+                onClick={() => { setOutside(v); clear("link"); }}
+                className={`py-2.5 rounded-lg text-[13.5px] font-semibold transition cursor-pointer ${outside === v ? "bg-[var(--color-lime)] text-white" : "text-white/60 hover:text-white"}`}
+              >
+                {v ? "My own link" : "On CollegeEvent"}
+              </button>
+            ))}
+          </div>
+          <p className="mt-1.5 text-[12px] text-white/45">
+            {outside
+              ? "Students sign in to CollegeEvent first, then go to your link. You can see how many people tapped Register."
+              : paid
+                ? "Students register here and get a ticket, then pay you at the venue."
+                : "Students register here in under a minute and get a ticket."}
+          </p>
+        </div>
+        {outside && (
+          <Field id="ev-link" label="Your registration link" error={errors.link}>
+            <input id="ev-link" type="url" className={input} placeholder="https://forms.gle/… or your payment / registration page" value={regLink} onChange={(e) => { setRegLink(e.target.value); clear("link"); }} />
+          </Field>
+        )}
+        <div>
           <span className="block text-[13px] font-semibold text-white/80 mb-1.5">Participation</span>
           <div role="radiogroup" aria-label="Participation" className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-[#181818] border border-white/10">
             {(["INDIVIDUAL", "TEAM"] as const).map((t) => (
@@ -482,7 +546,7 @@ export function QuickEventForm({ categories, initial }: { categories: Category[]
             </details>
           )}
         </div>
-        <p className="text-[12.5px] text-white/40">Registration is free for now. Paid tickets are coming soon.</p>
+        <p className="text-[12.5px] text-white/40">Online payment isn&apos;t built yet, so a paid event either sends students to your own link, or gives them a ticket here and you collect the fee at the venue.</p>
       </Section>
 
       <div className="space-y-3">

@@ -121,7 +121,7 @@ export async function registerForFreeEvent(
     const { details } = (await prisma.event.findUnique({ where: { id: eventId }, select: { details: true } })) ?? {};
     const d = details as {
       schedule?: { registrationOpens?: string; registrationCloses?: string };
-      pricing?: { isFree?: boolean; fee?: number; tickets?: { price?: number }[] };
+      pricing?: { isFree?: boolean; fee?: number; payAtVenue?: boolean; tickets?: { price?: number }[] };
     } | null;
     const closesAt = d?.schedule?.registrationCloses;
     const opensAt = d?.schedule?.registrationOpens;
@@ -129,7 +129,8 @@ export async function registerForFreeEvent(
       return { error: "Registration for this event has not opened yet." };
     }
     // Paid events must never be issued for free; online payment verification isn't wired up yet.
-    if (d?.pricing && (d.pricing.isFree === false || Number(d.pricing.fee) > 0 || d.pricing.tickets?.some((t) => Number(t.price) > 0))) {
+    // Exception: the organizer chose "pay at the venue", so the ticket is issued here and the fee is collected at the gate.
+    if (d?.pricing && !d.pricing.payAtVenue && (d.pricing.isFree === false || Number(d.pricing.fee) > 0 || d.pricing.tickets?.some((t) => Number(t.price) > 0))) {
       return { error: "Online payment is not available yet for this event." };
     }
     if (event.isClosed || new Date(event.date) < new Date() || (closesAt && new Date(closesAt) < new Date())) {

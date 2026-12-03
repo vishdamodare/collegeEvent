@@ -342,8 +342,9 @@ export function EventDetailClient({
               {
                 icon: Users,
                 title: `${priceLabel(details)} entry`,
-                sub: hideSeats ? <span>Registration on the official site</span> : (
+                sub: hideSeats ? <span>Registration on the organizer&apos;s page</span> : (
                   <>
+                    {details?.payAtVenue && <span className="block font-medium text-text-main">Pay at the venue</span>}
                     <span>{unlimited ? "Open to everyone · no seat limit" : isSoldOut ? "Sold out" : `${seatsLeft.toLocaleString()} of ${event.capacity.toLocaleString()} seats left`}</span>
                     {!unlimited && <span className="mt-2 block h-1.5 rounded-full bg-card-hover overflow-hidden" aria-hidden="true">
                       <span
@@ -763,10 +764,10 @@ export function EventDetailClient({
                   ) : (
                     <button
                       onClick={handleRegister}
-                      disabled={isPending || priceLabel(details) !== "Free"}
+                      disabled={isPending || !(priceLabel(details) === "Free" || details?.payAtVenue)}
                       className="w-full btn btn-primary flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-semibold cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                     >
-                      {priceLabel(details) === "Free" ? "Register Now (Free)" : "Online payment coming soon"}
+                      {priceLabel(details) === "Free" ? "Register Now (Free)" : details?.payAtVenue ? "Register Now · pay at venue" : "Online payment coming soon"}
                     </button>
                   )}
                 </div>
@@ -845,7 +846,7 @@ export function EventDetailClient({
       {(() => {
         const role = (session?.user as { role?: string } | undefined)?.role;
         const ended = event.isClosed || new Date(event.date) < new Date();
-        const free = priceLabel(details) === "Free";
+        const free = priceLabel(details) === "Free" || !!details?.payAtVenue; // can register on this site
         const base = "ml-auto shrink-0 rounded-xl px-7 py-3.5 text-[15px] font-semibold touch-manipulation";
         let action: React.ReactNode;
         if (registered) {
