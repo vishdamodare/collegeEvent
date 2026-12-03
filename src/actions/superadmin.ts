@@ -277,23 +277,27 @@ export async function deleteOrganizer(userId: string) {
   }
 }
 
-/** What "Neucler" would wipe for this person, shown in the confirm box. Super admin only. */
-export async function neuclerPreview(userId: string) {
+const emailOk = (e: string) => /^\S+@\S+$/.test(e.trim());
+
+/** Looks a person up by the exact email the super admin typed and says what deleting them would wipe. Super admin only. */
+export async function neuclerLookup(email: string) {
   try {
     await requireSuperAdmin("throw");
   } catch {
     return { error: "Not allowed." };
   }
-  const u = await prisma.user.findUnique({
-    where: { id: userId },
+  if (!emailOk(email)) return { error: "Enter a full email address." };
+  const u = await prisma.user.findFirst({
+    where: { email: { equals: email.trim(), mode: "insensitive" } },
     select: {
-      name: true, email: true, role: true,
+      id: true, name: true, email: true, role: true,
       _count: { select: { events: true } },
       studentProfile: { select: { _count: { select: { registrations: true } } } },
     },
   });
-  if (!u) return { error: "User not found." };
-  const eventRegs = u.role === "ORGANIZER" ? await prisma.registration.count({ where: { event: { organizerId: userId } } }) : 0;
+  if (!u) return { error: "No user or organizer has that email." };
+  if (u.role === "SUPER_ADMIN") return { error: "Super admin accounts can't be deleted here." };
+  const eventRegs = u.role === "ORGANIZER" ? await prisma.registration.count({ where: { event: { organizerId: u.id } } }) : 0;
   return {
     name: u.name, email: u.email, role: u.role,
     events: u._count.events,
@@ -302,23 +306,23 @@ export async function neuclerPreview(userId: string) {
 }
 
 /**
- * "Neucler": permanently delete a user (student or organizer) and everything that hangs off them.
- * Super admin only, checked in the DB. Never yourself or another super admin. Caller must retype the email.
+ * "Neucler": permanently delete the student or organizer whose exact email the super admin typed, and everything hanging off them.
+ * Super admin only, checked in the DB. Never yourself or another super admin.
  * Deleting an organizer cascades to their events, and from there to those events' registrations and tickets.
  */
-export async function neuclerDeleteUser(userId: string, confirmEmail: string) {
+export async function neuclerDeleteUser(email: string) {
   let admin;
   try {
     admin = await requireSuperAdmin("throw");
   } catch {
     return { error: "Not allowed." };
   }
-  if (userId === admin.id) return { error: "You can't delete your own account." };
+  if (!emailOk(email)) return { error: "Enter a full email address." };
   try {
-    const u = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, email: true, role: true } });
-    if (!u) return { error: "User not found." };
+    const u = await prisma.user.findFirst({ where: { email: { equals: email.trim(), mode: "insensitive" } }, select: { id: true, role: true } });
+    if (!u) return { error: "No user or organizer has that email." };
+    if (u.id === admin.id) return { error: "You can't delete your own account." };
     if (u.role === "SUPER_ADMIN") return { error: "Super admin accounts can't be deleted here." };
-    if (confirmEmail.trim().toLowerCase() !== u.email.toLowerCase()) return { error: "The email you typed doesn't match." };
     await prisma.user.delete({ where: { id: u.id } });
     console.warn(`[neucler] super admin ${admin.id} deleted ${u.role} ${u.id}`);
     revalidatePath("/superadmin", "layout");

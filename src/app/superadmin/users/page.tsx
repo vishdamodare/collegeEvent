@@ -35,8 +35,10 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
       <header className="flex flex-col sm:flex-row sm:items-end gap-4 justify-between">
         <div>
           <h1 className="font-anton text-[34px] uppercase tracking-wide leading-none">Users</h1>
-          <p className="text-sa-fg/50 text-[14px] mt-2">Everyone who has signed up. Students and organizers can be removed with Neucler.</p>
+          <p className="text-sa-fg/50 text-[14px] mt-2">Everyone who has signed up. To remove a student or organizer, use Neucler.</p>
         </div>
+        <div className="flex flex-col sm:flex-row gap-3 sm:items-center">
+        <NeuclerButton />
         <form action="/superadmin/users" className="flex gap-2">
           {active !== "ALL" && <input type="hidden" name="role" value={active} />}
           <input
@@ -48,6 +50,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
           />
           <button className="px-4 py-2.5 rounded-xl border border-sa-fg/15 text-[13.5px] font-semibold hover:bg-sa-fg/5 cursor-pointer">Search</button>
         </form>
+        </div>
       </header>
 
       <nav aria-label="Filter users" className="flex gap-2 overflow-x-auto pb-1">
@@ -81,14 +84,11 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
                   <p className="text-[13px] text-sa-fg/60 break-all">{u.email}</p>
                 </div>
               </div>
-              <div className="flex items-center gap-3 sm:justify-end shrink-0">
-              <p className="text-[12px] text-sa-fg/40 sm:text-right">
+              <p className="text-[12px] text-sa-fg/40 sm:text-right shrink-0">
                 {u.provider === "google" ? "Google" : "Email & password"} · {u.emailVerified ? "verified" : "not verified"}
                 <br />
                 Joined {u.createdAt.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" })}
               </p>
-              {u.role !== "SUPER_ADMIN" && <NeuclerButton userId={u.id} name={u.name} />}
-              </div>
             </li>
           ))}
         </ul>
