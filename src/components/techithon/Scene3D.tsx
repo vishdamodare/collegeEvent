@@ -85,9 +85,7 @@ export default function Scene3D({ palette }: { palette: ScenePalette }) {
     apply(palette);
 
     let px = 0, py = 0, spin = 0, kick = 0, raf = 0, last = performance.now(), t = 0;
-    let tall = false;
-    const offsetX = () => (innerWidth >= 1024 ? 8.6 : 0);
-    const move = (e: PointerEvent) => { px = (e.clientX / innerWidth) * 2 - 1; py = (e.clientY / innerHeight) * 2 - 1; };
+        const move = (e: PointerEvent) => { px = (e.clientX / innerWidth) * 2 - 1; py = (e.clientY / innerHeight) * 2 - 1; };
     const down = (e: PointerEvent) => { move(e); spin += 2.4; kick = 1; };
     addEventListener("pointermove", move, { passive: true });
     addEventListener("pointerdown", down, { passive: true });
@@ -98,8 +96,9 @@ export default function Scene3D({ palette }: { palette: ScenePalette }) {
       renderer.setSize(w, h, false);
       camera.aspect = w / h;
       // pull the camera back on narrow screens so everything fits
-      tall = w < h;
-      camera.position.z = tall ? 95 : 40;
+      // back the camera off until the whole orbit fits the stage, whatever its shape
+      const half = Math.tan((camera.fov * Math.PI) / 360);
+      camera.position.z = Math.max(13 / half, 12.5 / (half * camera.aspect));
       camera.updateProjectionMatrix();
     };
 
@@ -108,11 +107,9 @@ export default function Scene3D({ palette }: { palette: ScenePalette }) {
       last = now;
       t += dt;
       spin *= 0.94; kick *= 0.95;
-      group.position.x += (offsetX() - group.position.x) * 0.06;
-      group.rotation.y += ((px * 0.55 + Math.sin(t * 0.6) * 0.25) - group.rotation.y) * 0.05 + spin * dt;
+            group.rotation.y += ((px * 0.55 + Math.sin(t * 0.6) * 0.25) - group.rotation.y) * 0.05 + spin * dt;
       group.rotation.x += ((py * 0.3) - group.rotation.x) * 0.05;
-      // on phones it sits low, under the words
-      group.position.y = Math.sin(t * 0.9) * 0.35 + (tall ? -26 : -3.6);
+      group.position.y = Math.sin(t * 0.9) * 0.35;
       for (const o of orbit) {
         const a = o.ph + t * o.s, r = o.r * 0.78 * (1 + kick * 0.6);
         o.mesh.position.set(group.position.x + Math.cos(a) * r, group.position.y + o.y + Math.sin(t * 0.8 + o.ph) * 0.8, Math.sin(a) * r * 0.55);

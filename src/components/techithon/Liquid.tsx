@@ -23,9 +23,7 @@ void main(){
   uv+=normalize(uv-c+.0001)*wave*.12;
   vec2 q=vec2(fbm(uv*1.6+t*.07),fbm(uv*1.6+vec2(5.2,1.3)-t*.09));
   float f=fbm(uv*1.4+q*2.2+t*.05);
-  // keep the left (where the words are) calm, let the right side boil
-  // on tall phone screens the words cover the whole width, so keep the liquid gentler there
-  float side=smoothstep(.15,.95,gl_FragCoord.x/res.x)*(res.x>res.y?1.:.4);
+  float side=1.;
   vec3 col=base;
   col=mix(col,hot,smoothstep(.50,.56,f+pull*.18)*max(side,pull));
   col=mix(col,sun,smoothstep(.62,.66,f+q.x*.08+pull*.12)*max(side,pull));

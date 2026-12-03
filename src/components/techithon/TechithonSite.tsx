@@ -339,39 +339,42 @@ export function TechithonSite({ event, signedIn, isStudent, profile, registered,
         </nav>
       </header>
 
-      {/* Hero */}
-      <section id="top" className={`relative flex min-h-[100svh] items-center overflow-hidden bg-[var(--a)] pb-24 pt-28 text-[var(--a-ink)] ${section}`}>
-        <Liquid base={PALETTES[pal].v["--a"]} hot={PALETTES[pal].v["--pop"]} sun={PALETTES[pal].v["--c"]} />
-        <Scene3D palette={{ pop: PALETTES[pal].v["--pop"], sun: PALETTES[pal].v["--sun"], paper: PALETTES[pal].v["--paper"], ink: PALETTES[pal].v["--ink"], a: PALETTES[pal].v["--a"] }} />
-        <span aria-hidden className="pointer-events-none absolute inset-0 opacity-[.14] mix-blend-multiply" style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E\")" }} />
-
-
-        <div className="absolute inset-x-4 bottom-4 z-40 flex flex-wrap items-center justify-between gap-3">
-          <button
-            type="button"
-            onClick={() => setPal((i) => (i + 1) % PALETTES.length)}
-            className="cursor-pointer rounded-full border-2 border-[#111] bg-[#F4F3EE] px-5 py-2.5 text-sm font-bold text-[#111] shadow-[3px_3px_0_#111] transition hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111]"
-          >
-            Remix the colours <span className="font-medium opacity-60">({PALETTES[pal].name})</span>
-          </button>
-        </div>
-
-        <div className="relative z-10 mx-auto w-full max-w-6xl px-5 [text-shadow:0_2px_14px_rgba(0,0,0,.35)]">
-          <p className="max-w-md text-lg font-semibold">Atharva University&apos;s 50th Project Friday presents</p>
-          <h1 className="mt-3">
-            <ElasticTitle text="TECHITHON'27" className="block text-[clamp(2.4rem,15.5vw,3.8rem)] leading-[1] sm:text-[clamp(3.8rem,11.2vw,10rem)]" />
-          </h1>
-          <p className="mt-5 max-w-2xl text-[clamp(1.25rem,2.5vw,1.8rem)] font-bold leading-[1.15]">
-            Build the website for the fest. The best website developer wins ₹5,000.
-          </p>
-          <p className="mt-2 max-w-2xl text-lg opacity-90">Friday 4 December, Atharva University, Mumbai. Free for all students.</p>
-          <div className="mt-6 flex flex-wrap items-center gap-x-7 gap-y-4">
-            <button type="button" onClick={register} className={`${solid} bg-[var(--hl)] px-10 py-4 text-lg text-[var(--a)] focus-visible:outline-[var(--a-ink)]`}>
-              {registered ? "View my ticket" : "Register free"}
-            </button>
-            <a href="#games" className="text-lg font-bold underline decoration-[var(--hl)] decoration-4 underline-offset-8">Play a game first</a>
+      {/* Hero: words on the left, the 3D stage on the right. Nothing overlaps. */}
+      <section id="top" className={`relative overflow-hidden bg-[var(--a)] px-5 pb-16 pt-28 text-[var(--a-ink)] lg:flex lg:min-h-[100svh] lg:items-center lg:pb-20 ${section}`}>
+        <div className="relative z-10 mx-auto grid w-full max-w-6xl items-center gap-10 lg:grid-cols-[1.05fr_1fr] lg:gap-14">
+          <div>
+            <p className="text-lg font-semibold opacity-90">Atharva University&apos;s 50th Project Friday presents</p>
+            <h1 className="mt-3">
+              <ElasticTitle text="TECHITHON'27" className="block text-[clamp(2.4rem,14.5vw,3.8rem)] leading-[1] sm:text-[clamp(3.6rem,9vw,5.6rem)] lg:text-[clamp(3.4rem,5.6vw,5.8rem)]" />
+            </h1>
+            <p className="mt-6 max-w-xl text-[clamp(1.25rem,2.2vw,1.65rem)] font-bold leading-[1.2]">
+              Build the website for the fest. The best website developer wins ₹5,000.
+            </p>
+            <p className="mt-3 max-w-xl text-lg opacity-85">Friday 4 December, Atharva University, Mumbai. Free for all students.</p>
+            <div className="mt-8 flex flex-wrap items-center gap-x-7 gap-y-4">
+              <button type="button" onClick={register} className={`${solid} bg-[var(--hl)] px-10 py-4 text-lg text-[var(--a)] focus-visible:outline-[var(--a-ink)]`}>
+                {registered ? "View my ticket" : "Register free"}
+              </button>
+              <a href="#games" className="text-lg font-bold underline decoration-[var(--hl)] decoration-4 underline-offset-8">Play a game first</a>
+            </div>
+            <div className="mt-10 border-t-2 border-[var(--a-ink)]/25 pt-6">
+              <p className="mb-3 text-sm opacity-80">Starts in</p>
+              <Countdown />
+            </div>
           </div>
-          <div className="mt-8"><p className="mb-2 text-sm opacity-80">Starts in</p><Countdown /></div>
+
+          {/* 3D stage */}
+          <div className="relative h-[340px] overflow-hidden rounded-[2rem] border-4 border-[var(--ink)] bg-[var(--ink)] shadow-[6px_6px_0_var(--ink)] sm:h-[440px] sm:shadow-[12px_12px_0_var(--ink)] lg:h-[min(620px,72svh)]">
+            <Liquid base={PALETTES[pal].v["--ink"]} hot={PALETTES[pal].v["--pop"]} sun={PALETTES[pal].v["--a"]} />
+            <Scene3D palette={{ pop: PALETTES[pal].v["--pop"], sun: PALETTES[pal].v["--sun"], paper: PALETTES[pal].v["--paper"], ink: PALETTES[pal].v["--ink"], a: PALETTES[pal].v["--a"] }} />
+            <button
+              type="button"
+              onClick={() => setPal((i) => (i + 1) % PALETTES.length)}
+              className="absolute bottom-4 left-4 z-10 cursor-pointer rounded-full border-2 border-[#111] bg-[#F4F3EE] px-5 py-2.5 text-sm font-bold text-[#111] shadow-[3px_3px_0_#111] transition hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F4F3EE]"
+            >
+              Remix the colours <span className="font-medium opacity-60">({PALETTES[pal].name})</span>
+            </button>
+          </div>
         </div>
       </section>
 
