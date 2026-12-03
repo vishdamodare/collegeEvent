@@ -10,7 +10,7 @@ import { RegistrationWizard, type WizardProfile } from "@/components/shared/Regi
 import { ElasticTitle } from "@/components/techithon/Elastic";
 import { Games } from "@/components/techithon/Games";
 import { TiltCard } from "@/components/techithon/Ticket";
-import { Intro, Cinema, Desktop } from "@/components/techithon/Showpieces";
+import { Cinema, Desktop } from "@/components/techithon/Showpieces";
 import { ClickBurst, Playground, ScrollSkew } from "@/components/techithon/Playground";
 
 /* ──────────────── Palettes (the Remix button cycles them) ──────────────── */
@@ -273,8 +273,6 @@ export function TechithonSite({ event, signedIn, isStudent, profile, registered,
   const router = useRouter();
   const [wizardOpen, setWizardOpen] = useState(autoOpen && isStudent && !registered);
   const [pal, setPal] = useState(0);
-  // the hero entrance waits (paused) until the opening shot lifts
-  const [ready, setReady] = useState(false);
 
   const register = () => {
     if (!event) { toast.error("Registration isn't open yet."); return; }
@@ -291,19 +289,12 @@ export function TechithonSite({ event, signedIn, isStudent, profile, registered,
   const section = "transition-colors duration-500";
 
   return (
-    <div className={`tt relative min-h-screen overflow-x-clip bg-[var(--paper)] text-[var(--ink)] ${ready ? "" : "tt-wait"}`} style={PALETTES[pal].v as React.CSSProperties}>
+    <div className={`tt relative min-h-screen overflow-x-clip bg-[var(--paper)] text-[var(--ink)]`} style={PALETTES[pal].v as React.CSSProperties}>
       <style>{`
-        @keyframes tt-kb{from{transform:scale(1.02)}to{transform:scale(1.14) translate(-1.5%,-1%)}}
-        .tt-kb{animation:tt-kb 14s ease-in-out infinite alternate;will-change:transform}
-        @keyframes tt-fade{0%,40%{opacity:0}50%,90%{opacity:1}100%{opacity:0}}
-        .tt-fade{animation:tt-kb 14s ease-in-out infinite alternate,tt-fade 12s ease-in-out infinite}
         @keyframes tt-up{from{opacity:0;transform:translateY(28px)}}
         .tt-up{animation:tt-up .9s cubic-bezier(.2,.8,.2,1) backwards;animation-delay:var(--d,0s)}
-        .tt-wait #top .tt-rise,.tt-wait #top .tt-up{animation-play-state:paused}
-        @keyframes tt-glint{0%,55%{transform:translateX(-120%) skewX(-18deg)}85%,100%{transform:translateX(320%) skewX(-18deg)}}
-        .tt-glint{animation:tt-glint 6s cubic-bezier(.6,0,.3,1) 2.4s infinite}
-        .tt-letter{color:#fff;transition:translate .35s cubic-bezier(.2,.9,.3,1.4),color .2s}
-        .tt-letter:hover{translate:0 -12%;color:var(--sun)}
+        .tt-letter{color:var(--a-ink);transition:translate .35s cubic-bezier(.2,.9,.3,1.4),color .2s}
+        .tt-letter:hover{translate:0 -12%;color:var(--hl)}
         @keyframes tt-rise{from{transform:translateY(70%) rotate(8deg);opacity:0}}
         .tt-rise{animation:tt-rise .8s cubic-bezier(.2,.8,.2,1) backwards;animation-delay:calc(var(--i) * 45ms + .15s)}
         @keyframes tt-fa{0%,100%{transform:translate(0,0) rotate(0)}50%{transform:translate(-16px,24px) rotate(8deg)}}
@@ -316,13 +307,11 @@ export function TechithonSite({ event, signedIn, isStudent, profile, registered,
         .tt-marquee{animation:tt-marquee 36s linear infinite}
         @keyframes tt-sheen{0%{transform:translateX(0)}60%,100%{transform:translateX(520%)}}
         .tt-sheen{animation:tt-sheen 2.8s ease-in-out infinite}
-        @media (prefers-reduced-motion:reduce){.tt-up,.tt-glint,.tt-kb,.tt-fade,.tt-rise,.tt-letter,.tt-fa,.tt-fb,.tt-spin,.tt-marquee,.tt-sheen{animation:none}}
+        @media (prefers-reduced-motion:reduce){.tt-up,.tt-rise,.tt-letter,.tt-fa,.tt-fb,.tt-spin,.tt-marquee,.tt-sheen{animation:none}}
         details > summary{list-style:none}
         details > summary::-webkit-details-marker{display:none}
       `}</style>
 
-      <noscript><style>{`.tt-wait #top .tt-rise,.tt-wait #top .tt-up{animation:none}`}</style></noscript>
-      <Intro onDone={() => setReady(true)} />
       <ClickBurst />
 
       {/* Nav */}
@@ -341,71 +330,42 @@ export function TechithonSite({ event, signedIn, isStudent, profile, registered,
         </nav>
       </header>
 
-      {/* Hero: a full-screen poster over real Atharva University photos, lit by a spotlight that follows the pointer */}
-      <section
-        id="top"
-        onPointerMove={(e) => {
-          const r = e.currentTarget.getBoundingClientRect();
-          e.currentTarget.style.setProperty("--mx", `${e.clientX - r.left}px`);
-          e.currentTarget.style.setProperty("--my", `${e.clientY - r.top}px`);
-        }}
-        className="relative flex min-h-[100svh] flex-col overflow-hidden bg-[var(--ink)] text-white"
-      >
-        <Image src="/campuses/atharva-techithon-2026.jpg" alt="" fill priority sizes="100vw" className="tt-kb object-cover" />
-        <Image src="/campuses/atharva.jpg" alt="" fill sizes="100vw" className="tt-kb tt-fade object-cover" />
-        {/* tint: solid brand colour behind the words, photo showing through on the right */}
-        <span aria-hidden className="absolute inset-0 transition-colors duration-500" style={{ background: "linear-gradient(100deg, color-mix(in srgb, var(--a) 94%, transparent) 0%, color-mix(in srgb, var(--a) 78%, transparent) 38%, color-mix(in srgb, var(--a) 25%, transparent) 72%, transparent 100%)" }} />
-        <span aria-hidden className="absolute inset-0 lg:hidden" style={{ background: "color-mix(in srgb, var(--a) 30%, transparent)" }} />
-        {/* spotlight: darker away from the pointer, so the photo glows where you point */}
-        <span aria-hidden className="pointer-events-none absolute inset-0" style={{ background: "radial-gradient(520px circle at var(--mx, 75%) var(--my, 40%), transparent 0%, rgba(0,0,0,.42) 75%)" }} />
-        <span aria-hidden className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/80 to-transparent" />
+      {/* Hero */}
+      <section id="top" className={`relative flex min-h-[100svh] items-center overflow-hidden bg-[var(--a)] pb-24 pt-28 text-[var(--a-ink)] ${section}`}>
+        <span aria-hidden className="tt-fa absolute -right-20 top-20 size-[min(52vw,28rem)] rounded-full bg-[var(--pop)]" />
+        <span aria-hidden className="tt-fb absolute -bottom-6 right-[6%] size-[min(34vw,17rem)] bg-[var(--c)] [clip-path:polygon(50%_0,100%_100%,0_100%)]" />
+        <span aria-hidden className="tt-spin absolute bottom-32 right-[30%] hidden size-36 rounded-full border-[12px] border-[var(--a-ink)] opacity-25 lg:block" />
+        <span aria-hidden className="pointer-events-none absolute inset-0 opacity-[.14] mix-blend-multiply" style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E\")" }} />
 
-        <div className="relative z-10 mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center px-5 pb-10 pt-32">
-          <p style={{ "--d": "0s" } as React.CSSProperties} className="tt-up inline-flex w-fit items-center gap-3 rounded-full bg-white py-1.5 pl-1.5 pr-5 text-sm font-bold text-[#111] shadow-lg sm:text-base">
-            <span className="relative size-9 shrink-0"><Image src="/campuses/atharva-university-emblem.png" alt="" fill sizes="36px" className="object-contain" /></span>
-            Atharva University, Mumbai presents
-          </p>
-          <h1 className="relative mt-6 w-fit overflow-hidden [text-shadow:0_6px_30px_rgba(0,0,0,.35)]">
-            <ElasticTitle text="TECHITHON'27" className="block text-[clamp(2.6rem,12.4vw,10.5rem)] leading-[0.88]" />
-            {/* a slow glint of light across the title */}
-            <span aria-hidden className="tt-glint pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/45 to-transparent mix-blend-overlay" />
-          </h1>
-          <p style={{ "--d": ".75s" } as React.CSSProperties} className="tt-up mt-6 max-w-2xl text-[clamp(1.2rem,2.3vw,1.75rem)] font-bold leading-[1.2] [text-shadow:0_2px_14px_rgba(0,0,0,.35)]">
-            The website building competition of the 50th Project Friday. Show off your creativity and coding skills.
-          </p>
-          <p style={{ "--d": ".85s" } as React.CSSProperties} className="tt-up mt-3 text-lg opacity-90">Friday 4 December, Atharva University, Malad (W). Free for all students.</p>
-          <div style={{ "--d": "1s" } as React.CSSProperties} className="tt-up mt-8 flex flex-wrap items-center gap-x-7 gap-y-4">
-            <button type="button" onClick={register} className={`${solid} bg-[var(--sun)] px-10 py-4 text-lg text-[#111] shadow-[0_10px_30px_-8px_var(--sun)] focus-visible:outline-white`}>
-              {registered ? "View my ticket" : "Register free"}
-            </button>
-            <a href="#games" className="text-lg font-bold underline decoration-[var(--sun)] decoration-4 underline-offset-8">Play a game first</a>
-          </div>
+        <div className="absolute inset-x-4 bottom-4 z-40 flex flex-wrap items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={() => setPal((i) => (i + 1) % PALETTES.length)}
+            className="cursor-pointer rounded-full border-2 border-[#111] bg-[#F4F3EE] px-5 py-2.5 text-sm font-bold text-[#111] shadow-[3px_3px_0_#111] transition hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111]"
+          >
+            Remix the colours <span className="font-medium opacity-60">({PALETTES[pal].name})</span>
+          </button>
         </div>
 
-        {/* bottom band: countdown, then last edition in numbers */}
-        <div style={{ "--d": "1.15s" } as React.CSSProperties} className="tt-up relative z-10 border-t border-white/20 bg-black/55">
-          <div className="mx-auto grid max-w-6xl gap-6 px-5 py-6 lg:grid-cols-[auto_1fr] lg:items-center lg:gap-14">
-            <div>
-              <p className="mb-2 text-sm opacity-80">Starts in</p>
-              <div className="origin-left scale-[.8] sm:scale-90"><Countdown /></div>
-            </div>
-            <div>
-              <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
-                {LAST_EDITION.map((x) => (
-                  <div key={x.label} className="flex flex-col-reverse justify-end">
-                    <dt className="mt-1 text-sm leading-snug opacity-75">{x.label}</dt>
-                    <dd className="tt-display tt-tight text-[clamp(1.8rem,3.2vw,2.8rem)] leading-none text-[var(--sun)]">{x.n}</dd>
-                  </div>
-                ))}
-              </dl>
-              <p className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs opacity-70">
-                <span>IEEE TECHITHON 2026 at Atharva University, 28 to 30 January</span>
-                <button type="button" onClick={() => setPal((i) => (i + 1) % PALETTES.length)} className="cursor-pointer underline underline-offset-4 hover:opacity-100">
-                  Remix the colours ({PALETTES[pal].name})
-                </button>
-              </p>
-            </div>
+        <div className="relative z-10 mx-auto w-full max-w-6xl px-5">
+          <p style={{ "--d": "0s" } as React.CSSProperties} className="tt-up inline-flex w-fit items-center gap-3 rounded-full bg-[var(--paper)] py-1.5 pl-1.5 pr-5 text-sm font-bold text-[var(--ink)] sm:text-base">
+            <span className="relative size-9 shrink-0"><Image src="/campuses/atharva-university-emblem.png" alt="" fill sizes="36px" className="object-contain" /></span>
+            Atharva University&apos;s 50th Project Friday presents
+          </p>
+          <h1 className="mt-4">
+            <ElasticTitle text="TECHITHON'27" className="block text-[clamp(2.4rem,15.5vw,3.8rem)] leading-[1] sm:text-[clamp(3.8rem,11.2vw,10rem)]" />
+          </h1>
+          <p style={{ "--d": ".7s" } as React.CSSProperties} className="tt-up mt-5 max-w-2xl text-[clamp(1.25rem,2.5vw,1.8rem)] font-bold leading-[1.15]">
+            Build the website for the fest. Show off your creativity and coding skills.
+          </p>
+          <p style={{ "--d": ".8s" } as React.CSSProperties} className="tt-up mt-2 max-w-2xl text-lg opacity-90">Friday 4 December, Atharva University, Mumbai. Free for all students.</p>
+          <div style={{ "--d": ".95s" } as React.CSSProperties} className="tt-up mt-6 flex flex-wrap items-center gap-x-7 gap-y-4">
+            <button type="button" onClick={register} className={`${solid} bg-[var(--hl)] px-10 py-4 text-lg text-[var(--a)] focus-visible:outline-[var(--a-ink)]`}>
+              {registered ? "View my ticket" : "Register free"}
+            </button>
+            <a href="#games" className="text-lg font-bold underline decoration-[var(--hl)] decoration-4 underline-offset-8">Play a game first</a>
           </div>
+          <div style={{ "--d": "1.1s" } as React.CSSProperties} className="tt-up mt-8"><p className="mb-2 text-sm opacity-80">Starts in</p><Countdown /></div>
         </div>
       </section>
 
