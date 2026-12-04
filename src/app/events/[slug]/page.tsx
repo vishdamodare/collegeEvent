@@ -10,6 +10,7 @@ import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import type { PublicEventDetails } from "@/components/events/EventExtraDetails";
+import { hasEnded } from "@/lib/event-flags";
 import { cache } from "react";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { absoluteUrl, breadcrumbLd, clip, istDate } from "@/lib/seo";
@@ -164,6 +165,7 @@ function toPublicDetails(raw: unknown, isRegistered: boolean): PublicEventDetail
     meetingLink: isRegistered ? d.venue?.meetingLink || "" : "",
     meetingPassword: isRegistered ? d.venue?.password || "" : "",
     payAtVenue: !!(d.pricing as { payAtVenue?: boolean } | undefined)?.payAtVenue,
+    endsAt: (d.schedule as { end?: string } | undefined)?.end,
     isFree: d.pricing?.isFree ?? true,
     fee: Number(d.pricing?.fee) || 0,
     tickets: d.pricing?.ticketingEnabled
@@ -210,7 +212,7 @@ function eventJsonLd(event: EventForLd, details: unknown) {
   } | null;
   const campus = campusFor(event.organizer.organizerProfile?.college);
   const url = absoluteUrl(`/events/${event.slug}`);
-  const upcoming = event.status === "PUBLISHED" && event.date.getTime() > Date.now();
+  const upcoming = event.status === "PUBLISHED" && !hasEnded(event.date, details);
   const closes = raw?.schedule?.registrationCloses;
   const regOpen = upcoming && !event.isClosed && (!closes || new Date(closes).getTime() > Date.now());
   return [

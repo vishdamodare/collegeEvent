@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { hasEnded } from "@/lib/event-flags";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { EventTimeline } from "@/components/colleges/EventTimeline";
@@ -107,9 +108,8 @@ export default async function CollegeDetailPage({ params }: CollegePageProps) {
   const collegeName = campus.name;
   // Every event an organizer of this college publishes is listed here, wherever its venue is
   const events = campusOrgs.flatMap((org) => org.user.events);
-  const now = new Date();
-  const upcomingEvents = events.filter(e => new Date(e.date) >= now);
-  const pastEvents = events.filter(e => new Date(e.date) < now);
+  const upcomingEvents = events.filter(e => !hasEnded(e.date, e.details));
+  const pastEvents = events.filter(e => hasEnded(e.date, e.details));
   const totalRegistrations = events.reduce((sum, e) => sum + e.registrations.length, 0);
 
   // Only organizers who actually run events are listed as the team (no demo/placeholder accounts)

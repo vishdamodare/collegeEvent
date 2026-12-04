@@ -1,5 +1,7 @@
 "use server";
 
+import { hasEnded } from "@/lib/event-flags";
+
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 import { getAdminUser } from "@/lib/admin-auth";
@@ -133,7 +135,7 @@ export async function registerForFreeEvent(
     if (d?.pricing && !d.pricing.payAtVenue && (d.pricing.isFree === false || Number(d.pricing.fee) > 0 || d.pricing.tickets?.some((t) => Number(t.price) > 0))) {
       return { error: "Online payment is not available yet for this event." };
     }
-    if (event.isClosed || new Date(event.date) < new Date() || (closesAt && new Date(closesAt) < new Date())) {
+    if (event.isClosed || hasEnded(event.date, details) || (closesAt && new Date(closesAt) < new Date())) {
       return { error: "Registration for this event is closed." };
     }
 
@@ -235,7 +237,7 @@ export async function registerForFreeEvent(
         throw new Error("This event is not open for registration.");
       }
 
-      if (dbEvent.isClosed || new Date(event.date) < new Date()) {
+      if (dbEvent.isClosed || hasEnded(event.date, details)) {
         throw new Error("Registration for this event is closed.");
       }
 

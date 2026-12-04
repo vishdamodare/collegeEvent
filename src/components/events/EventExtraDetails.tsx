@@ -8,6 +8,8 @@ export interface PublicEventDetails {
   hideSeats?: boolean;
   /** Paid event whose ticket is issued here; the fee is paid to the organizer at the venue */
   payAtVenue?: boolean;
+  /** Scheduled end (ISO). Registration stays open until then. */
+  endsAt?: string;
   /** One-screen registration: confirm details, tap Register, get the ticket. */
   quickRegister?: boolean;
   end: string | null;

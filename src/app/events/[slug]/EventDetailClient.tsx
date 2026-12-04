@@ -747,7 +747,7 @@ export function EventDetailClient({
                         </button>
                       </div>
                     </div>
-                  ) : event.isClosed || new Date(event.date) < new Date() ? (
+                  ) : event.isClosed || new Date(details?.endsAt ?? event.date) < new Date() ? (
                     <button
                       disabled
                       className="w-full btn btn-primary opacity-60 cursor-not-allowed bg-card-hover border border-border text-text-faint py-2.5 rounded-xl text-sm font-semibold"
@@ -845,7 +845,7 @@ export function EventDetailClient({
       {/* Mobile: pinned bar with the price and the one action that matters */}
       {(() => {
         const role = (session?.user as { role?: string } | undefined)?.role;
-        const ended = event.isClosed || new Date(event.date) < new Date();
+        const ended = event.isClosed || new Date(details?.endsAt ?? event.date) < new Date();
         const free = priceLabel(details) === "Free" || !!details?.payAtVenue; // can register on this site
         const base = "ml-auto shrink-0 rounded-xl px-7 py-3.5 text-[15px] font-semibold touch-manipulation";
         let action: React.ReactNode;
