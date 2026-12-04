@@ -2,7 +2,7 @@
 
 import type { ComponentProps } from "react";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { HeroSection } from "@/components/home/HeroSection";
@@ -31,6 +31,14 @@ export function HomeClient({ events, categories, colleges, qr }: HomeClientProps
 
   const { data: session } = authClient.useSession();
   const isAuthenticated = !!session;
+
+  // Backstop for the cached logged-out homepage: the server (app/home-live) redirects staff, but a client-side
+  // navigation can reuse a copy of "/" cached before login. Role is a Better Auth additionalField (not in the client type).
+  const role = (session?.user as { role?: string } | undefined)?.role;
+  useEffect(() => {
+    if (role === "SUPER_ADMIN") router.replace("/superadmin");
+    else if (role === "ORGANIZER") router.replace("/admin");
+  }, [role, router]);
 
   const detailEvent = detailEventId ? events.find((e) => e.id === detailEventId) || null : null;
 

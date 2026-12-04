@@ -202,11 +202,12 @@ function getCityFromLocation(location: string): string {
   return "Mumbai";
 }
 
-export async function getRecommendedEvents() {
-  const session = await auth.api.getSession({
+// personal=false skips the session (and headers()), so the public homepage can be cached
+export async function getRecommendedEvents(personal = true) {
+  const session = personal ? await auth.api.getSession({
     headers: await headers(),
-  }).catch(() => null);
-  
+  }).catch(() => null) : null;
+
   const user = session?.user;
   
   const defaultEvents = await prisma.event.findMany({
@@ -306,10 +307,10 @@ export async function getRecommendedEvents() {
   return [...soonest, ...scored.map((s) => s.evt).filter((e) => !pinned.has(e.id))].slice(0, 8);
 }
 
-export async function getCategoryRecommendations() {
-  const session = await auth.api.getSession({
+export async function getCategoryRecommendations(personal = true) {
+  const session = personal ? await auth.api.getSession({
     headers: await headers(),
-  }).catch(() => null);
+  }).catch(() => null) : null;
   
   const user = session?.user;
   let studentCity = "Mumbai";

@@ -10,6 +10,9 @@ const nextConfig: NextConfig = {
     // Organizers paste arbitrary image URLs; a strict allowlist makes next/image throw and 500 whole pages.
     // ponytail: any https host; restrict to Cloudinary-only once uploads replace pasted URLs.
     remotePatterns: [{ protocol: "https", hostname: "**" }],
+    // IPv6-only mobile networks (e.g. Jio) return NAT64 addresses (64:ff9b::…) that Next's SSRF guard treats as
+    // private, so every remote image 400s on localhost. Relax it off Vercel only; production keeps the guard.
+    dangerouslyAllowLocalIP: !process.env.VERCEL,
   },
   async headers() {
     return [

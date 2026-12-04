@@ -47,6 +47,15 @@ export async function proxy(request: NextRequest) {
   // Handles the "__Secure-" prefix Better Auth adds on HTTPS (cookie names are case-sensitive)
   const sessionToken = getSessionCookie(request);
 
+  // Homepage split: logged-out visitors get the cached app/page.tsx; anyone with a session cookie gets the
+  // per-request app/home-live (role redirects, student recommendations). The URL stays "/".
+  if (path === "/") {
+    if (!sessionToken) return NextResponse.next();
+    const live = request.nextUrl.clone();
+    live.pathname = "/home-live";
+    return NextResponse.rewrite(live);
+  }
+
   // Protected routes requiring an active session
   const isProtectedRoute =
     path.startsWith("/dashboard") ||
@@ -67,6 +76,7 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
+    "/",
     "/dashboard/:path*",
     "/admin/:path*",
     "/superadmin/:path*",

@@ -83,7 +83,7 @@ export function HeroSection({ events, campuses, qr, onOpenDetails, onOpenRegiste
           <h1 className="text-[clamp(30px,8.2vw,44px)] lg:text-[clamp(44px,4.5vw,68px)] font-bold leading-[1.05] tracking-[-0.03em] lg:whitespace-nowrap">
             {HEADLINE.map((line, i) => (
               <span key={line} className="line-mask">
-                <span className={i === 2 ? "text-[var(--color-lime)]" : undefined} style={{ ["--d" as string]: `${0.1 + i * 0.14}s` }}>
+                <span className={i === 2 ? "text-[var(--color-lime)]" : undefined} style={{ ["--d" as string]: `${i * 0.06}s` }}>
                   {line}
                 </span>
               </span>
@@ -91,12 +91,12 @@ export function HeroSection({ events, campuses, qr, onOpenDetails, onOpenRegiste
           </h1>
           <p
             className="rise-in mt-6 text-[18px] sm:text-[20px] leading-[1.6] text-[var(--color-text-muted)] max-w-[52ch]"
-            style={{ ["--d" as string]: "0.55s" }}
+            style={{ ["--d" as string]: "0.12s" }}
           >
             One place for inter-college fests{campuses.length > 0 ? ` at ${joinNames(campuses)}` : " across Mumbai"}.
             <span className="hidden sm:inline"> Pick an event, register with Google, and your QR ticket is waiting in your account.</span>
           </p>
-          <div className="rise-in mt-7 sm:mt-9 flex flex-wrap gap-3" style={{ ["--d" as string]: "0.7s" }}>
+          <div className="rise-in mt-7 sm:mt-9 flex flex-wrap gap-3" style={{ ["--d" as string]: "0.2s" }}>
             <Link href="/events" className="btn btn-primary !px-7 !py-4 !text-[16px]">
               Browse events
             </Link>
@@ -148,7 +148,7 @@ export function HeroSection({ events, campuses, qr, onOpenDetails, onOpenRegiste
                                   initial={reduce ? false : { opacity: 0, y: -18, scale: 0.97 }}
                                   animate={{ opacity: 1, y: 0, scale: 1 }}
                                   exit={{ opacity: 0, y: -14 }}
-                                  transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1], delay: reduce ? 0 : 0.5 }}
+                                  transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1], delay: reduce ? 0 : 0.15 }}
                                   className="w-full flex items-center gap-2.5 rounded-2xl bg-[var(--color-ticket)] text-[var(--color-ticket-ink)] pl-2.5 pr-3 py-2.5 text-left shadow-[0_14px_30px_-14px_rgba(10,16,36,.55)] border border-[var(--color-border)] cursor-pointer"
                                 >
                                   <span className={`${registered ? "" : "check-pop "}grid place-items-center w-8 h-8 shrink-0 rounded-full bg-emerald-500/15 text-emerald-600`}>

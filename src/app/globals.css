@@ -398,12 +398,14 @@ select.form-input option {
 
 /* Hero choreography: headline lines reveal, copy rises, the phone floats, a scan line sweeps the QR and the
    "Checked in" card answers it. One load sequence plus a slow idle loop; all of it off for reduced motion. */
-@keyframes line-in { from { transform: translateY(108%); } to { transform: none; } }
-.line-mask { display: block; overflow: hidden; padding-bottom: .12em; margin-bottom: -.12em; }
-.line-mask > span { display: block; animation: line-in .9s var(--ease-custom) both; animation-delay: var(--d, 0s); }
+/* Headline: visible from the first frame (no clip, no opacity) and only settles into place. A clipped or
+   transparent start hides it from the browser's Largest Contentful Paint until the animation ends. */
+@keyframes line-in { from { transform: translateY(.22em); } to { transform: none; } }
+.line-mask { display: block; }
+.line-mask > span { display: block; animation: line-in .5s var(--ease-custom) both; animation-delay: var(--d, 0s); }
 
-@keyframes rise-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
-.rise-in { animation: rise-in .7s var(--ease-custom) both; animation-delay: var(--d, 0s); }
+@keyframes rise-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.rise-in { animation: rise-in .5s var(--ease-custom) both; animation-delay: var(--d, 0s); }
 
 @keyframes float-y { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-9px); } }
 .float-slow { animation: float-y 7s ease-in-out infinite; animation-delay: var(--fd, 0s); }
