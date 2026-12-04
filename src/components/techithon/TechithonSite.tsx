@@ -25,6 +25,8 @@ const PALETTES: Palette[] = [
 /* ──────────────── Content (edit here) ──────────────── */
 
 const FEST_START = new Date("2026-12-04T10:00:00+05:30").getTime();
+// ponytail: no end time in the DB; "live" until midnight IST on the day, then "that's a wrap"
+const FEST_END = new Date("2026-12-14T00:00:00+05:30").getTime();
 const PATH = "/techithon-27";
 
 // The TECHITHON innovation journey, as published on atharvauniversity.org/ieee-techithon-2026. Each stage is a card in the stack.
@@ -84,14 +86,24 @@ function useCountdown(target: number) {
   }, []);
   if (now === null) return null;
   const s = Math.max(0, Math.floor((target - now) / 1000));
-  return { d: Math.floor(s / 86400), h: Math.floor((s % 86400) / 3600), m: Math.floor((s % 3600) / 60), s: s % 60, over: s === 0 };
+  return { d: Math.floor(s / 86400), h: Math.floor((s % 86400) / 3600), m: Math.floor((s % 3600) / 60), s: s % 60, over: s === 0, ended: now >= FEST_END };
 }
 
-function Countdown() {
+function Countdown({ label = false }: { label?: boolean }) {
   const c = useCountdown(FEST_START);
-  if (c?.over) return <p className="tt-display tt-wide text-4xl">It is happening now.</p>;
+  if (c?.ended) return <p className="tt-display tt-wide text-[clamp(1.3rem,2.2vw,1.8rem)] leading-tight">That&apos;s a wrap. Thank you, Mumbai.</p>;
+  if (c?.over) {
+    return (
+      <p className="inline-flex items-center gap-3 rounded-full bg-[var(--ink)] py-2.5 pl-4 pr-6 text-lg font-bold text-[var(--paper)]">
+        <span className="relative flex size-3"><span className="absolute inset-0 animate-ping rounded-full bg-[var(--pop)] motion-reduce:animate-none" /><span className="relative size-3 rounded-full bg-[var(--pop)]" /></span>
+        Happening now at Atharva University
+      </p>
+    );
+  }
   const units: [string, number | null][] = [["days", c?.d ?? null], ["hours", c?.h ?? null], ["minutes", c?.m ?? null], ["seconds", c?.s ?? null]];
   return (
+    <>
+    {label && <p className="mb-2 text-sm opacity-80">Starts in</p>}
     <div role="timer" aria-label="Time until TECHITHON'27 starts" className="flex items-end gap-4 sm:gap-7">
       {units.map(([label, v], i) => (
         <div key={label} className="flex items-end gap-4 sm:gap-7">
@@ -102,6 +114,98 @@ function Countdown() {
           {i < units.length - 1 && <span aria-hidden className="tt-display tt-tight pb-5 text-[clamp(1.6rem,4vw,2.6rem)] leading-none opacity-50">:</span>}
         </div>
       ))}
+    </div>
+    </>
+  );
+}
+
+/**
+ * The hero's one big moment: a browser window showing the fest homepage mid-build. Atharva's campus is the page
+ * (tinted with the palette's --a so Remix recolours it), and the title is selected like a heading in a design tool,
+ * with a "you" cursor landing on it. One load sequence, then it holds still.
+ */
+const TITLE_STYLES = [
+  // Letters take their colour from --a-ink (see .tt-letter), so each style sets that rather than color.
+  { name: "Solid", ink: "#fff", h1: "" },
+  { name: "Outline", ink: "transparent", h1: "[-webkit-text-stroke:2px_#fff] sm:[-webkit-text-stroke:3px_#fff]" },
+  { name: "Sun", ink: "var(--hl)", h1: "" },
+  { name: "Slanted", ink: "#fff", h1: "-skew-x-[10deg]" },
+];
+
+function BuildFrame() {
+  const [look, setLook] = useState(0);
+  const cursor = useRef<HTMLSpanElement>(null);
+  const back = useRef<ReturnType<typeof setTimeout>>(undefined);
+  // The "you" cursor goes where the visitor is: it follows a mouse, or flies to a tap on touch screens
+  // (no hover there), then glides home to the title.
+  const moveTo = (e: React.PointerEvent) => {
+    const el = cursor.current;
+    if (!el?.offsetParent) return;
+    const r = el.offsetParent.getBoundingClientRect();
+    el.style.transitionDuration = e.pointerType === "mouse" ? "" : "450ms";
+    el.style.translate = `${e.clientX - r.left - el.offsetLeft - 4}px ${e.clientY - r.top - el.offsetTop - 3}px`;
+  };
+  const home = () => { clearTimeout(back.current); if (cursor.current) cursor.current.style.translate = ""; };
+  const follow = (e: React.PointerEvent) => { if (e.pointerType === "mouse") moveTo(e); };
+  const tap = (e: React.PointerEvent) => {
+    if (e.pointerType === "mouse") return;
+    moveTo(e);
+    clearTimeout(back.current);
+    back.current = setTimeout(home, 2200);
+  };
+  useEffect(() => () => clearTimeout(back.current), []);
+  return (
+    <div style={{ "--d": ".15s" } as React.CSSProperties} className="tt-up relative mt-6 overflow-hidden rounded-[1.4rem] bg-[var(--d)] shadow-[0_50px_90px_-40px_rgba(0,0,0,.85)] ring-4 ring-[var(--ink)]">
+      <div className="flex items-center gap-3 bg-[var(--paper)] px-4 py-3 text-[var(--ink)]">
+        <span aria-hidden className="flex gap-1.5">{["pop", "sun", "a"].map((c) => <span key={c} className="size-3 rounded-full ring-1 ring-black/10" style={{ background: `var(--${c})` }} />)}</span>
+        <a
+          href="https://atharvauniversity.org"
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Visit atharvauniversity.org (opens in a new tab)"
+          className="group mx-auto flex min-w-0 items-center gap-2 rounded-full bg-[var(--ink)]/[.07] px-4 py-1.5 text-sm font-semibold transition hover:bg-[var(--ink)] hover:text-[var(--paper)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink)]"
+        >
+          <svg viewBox="0 0 24 24" className="size-3.5 shrink-0" aria-hidden="true"><path d="M7 11V8a5 5 0 0 1 10 0v3M6 11h12v9H6z" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round" /></svg>
+          <span className="truncate"><span className="opacity-50">https://</span>atharvauniversity.org</span>
+          <svg viewBox="0 0 24 24" className="size-3.5 shrink-0 opacity-60 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:opacity-100" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+        </a>
+        <span className="hidden rounded-full bg-[var(--ink)] px-3 py-1 text-xs font-bold text-[var(--paper)] sm:block">Preview</span>
+      </div>
+
+      <div onPointerMove={follow} onPointerLeave={(e) => { if (e.pointerType === "mouse") home(); }} onPointerDown={tap} className="relative aspect-[4/5] [@media(pointer:fine)]:cursor-none sm:aspect-[16/8]">
+        <Image src="/campuses/atharva.jpg" alt="Atharva University campus in Malad West, Mumbai" fill priority sizes="(min-width:1152px) 1152px, 100vw" className="tt-settle object-cover" />
+        <span aria-hidden className="absolute inset-0 bg-[var(--a)] opacity-55 mix-blend-multiply" />
+        <span aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
+        <p className="absolute right-3 top-3 inline-flex items-center gap-2 rounded-full bg-[var(--paper)] px-3 py-1.5 text-xs font-bold text-[var(--ink)] sm:right-5 sm:top-5 sm:text-sm">
+          <span aria-hidden className="size-2 rounded-full bg-[var(--pop)]" />Atharva University, Malad West
+        </p>
+
+        <div className="absolute inset-x-4 bottom-14 sm:inset-x-10 sm:bottom-14">
+          <div className="relative w-fit">
+            <span className="tt-select pointer-events-none absolute -inset-x-3 -inset-y-1 border-2 border-[var(--hl)] sm:-inset-x-4 sm:-inset-y-2">
+              {["-left-[7px] -top-[7px]", "-right-[7px] -top-[7px]", "-bottom-[7px] -left-[7px]", "-bottom-[7px] -right-[7px]"].map((p) => (
+                <span key={p} aria-hidden className={`absolute size-3 border-2 border-[var(--hl)] bg-[var(--paper)] ${p}`} />
+              ))}
+              <button
+                type="button"
+                onClick={() => setLook((l) => (l + 1) % TITLE_STYLES.length)}
+                aria-label={`Restyle the title. Current style: ${TITLE_STYLES[look].name}`}
+                className="pointer-events-auto absolute -top-9 left-[-2px] inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md bg-[var(--hl)] px-2.5 py-1 text-sm font-bold text-[var(--ink)] transition active:scale-95 hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white [@media(pointer:fine)]:cursor-none"
+              >
+                <svg viewBox="0 0 24 24" className="size-3.5" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                {look === 0 ? "Make this yours" : <>Style: {TITLE_STYLES[look].name}</>}
+              </button>
+            </span>
+            <h1 style={{ "--a-ink": TITLE_STYLES[look].ink } as React.CSSProperties} className={`origin-bottom-left transition-transform duration-300 ${TITLE_STYLES[look].h1}`}>
+              <ElasticTitle text="TECHITHON'27" className="block text-[clamp(2.5rem,12.6vw,9rem)] leading-[1]" />
+            </h1>
+            <span ref={cursor} aria-hidden className="tt-cursor pointer-events-none absolute -bottom-9 -right-10 z-10 flex items-start transition-[translate] duration-200 ease-out sm:-bottom-10 sm:-right-14">
+              <svg viewBox="0 0 24 24" className="size-7 drop-shadow-[0_3px_4px_rgba(0,0,0,.4)]"><path d="M4 2.5 20 11l-7 1.8L9.2 20z" fill="var(--pop)" stroke="#fff" strokeWidth="1.6" strokeLinejoin="round" /></svg>
+              <span className="-ml-1 mt-5 rounded-full bg-[var(--pop)] px-2.5 py-0.5 text-sm font-bold text-[var(--b-ink)]">you</span>
+            </span>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
@@ -149,8 +253,17 @@ function EventsStrip({ onJoin }: { onJoin: () => void }) {
   const track = useRef<HTMLDivElement>(null);
   const drag = useRef({ down: false, x: 0, left: 0, moved: false });
   const nudge = (dir: number) => track.current?.scrollBy({ left: dir * 360, behavior: "smooth" });
+  // Cards fly in once when the strip scrolls into view. "armed" is set by JS, so without JS the cards are simply visible.
+  const [reveal, setReveal] = useState<"idle" | "armed" | "in">("idle");
+  useEffect(() => {
+    const el = track.current;
+    if (!el || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setReveal("in"); io.disconnect(); } }, { threshold: 0.25 });
+    const arm = setTimeout(() => { setReveal((r) => (r === "idle" ? "armed" : r)); io.observe(el); }, 0);
+    return () => { clearTimeout(arm); io.disconnect(); };
+  }, []);
   return (
-    <div className="-mx-5">
+    <div className="relative left-1/2 w-screen -translate-x-1/2" data-reveal={reveal}>
       <div className="mx-auto mb-5 flex max-w-6xl justify-end gap-3 px-5">
         {[-1, 1].map((d) => (
           <button key={d} type="button" aria-label={d < 0 ? "Previous events" : "Next events"} onClick={() => nudge(d)} className="grid size-12 cursor-pointer place-items-center rounded-full border-2 border-current transition hover:bg-[var(--sun)] hover:text-[var(--ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--sun)]">
@@ -173,18 +286,31 @@ function EventsStrip({ onJoin }: { onJoin: () => void }) {
         onPointerLeave={() => { drag.current.down = false; }}
         onClickCapture={(e) => { if (drag.current.moved) { e.stopPropagation(); e.preventDefault(); drag.current.moved = false; } }}
       >
-        {EVENTS.map((e) => (
+        {EVENTS.map((e, i) => (
           <article
             key={e.title}
-            className={`relative flex min-h-[27rem] shrink-0 snap-start flex-col justify-between gap-8 rounded-[2rem] p-7 transition duration-300 hover:-translate-y-2 hover:-rotate-1 ${e.hot ? "w-[86vw] sm:w-[34rem]" : "w-[82vw] sm:w-[25rem]"}`}
-            style={{ background: `var(--${e.tone})`, color: `var(--${e.tone === "paper" ? "ink" : `${e.tone}-ink`})` }}
+            className={`tt-card group relative flex min-h-[27rem] shrink-0 snap-start flex-col justify-between gap-8 overflow-hidden rounded-[2rem] p-7 transition duration-300 hover:-translate-y-2 hover:-rotate-1 ${e.hot ? "w-[86vw] sm:w-[34rem]" : "w-[82vw] sm:w-[25rem]"}`}
+            style={{ background: `var(--${e.tone})`, color: `var(--${e.tone === "paper" ? "ink" : `${e.tone}-ink`})`, "--i": i } as React.CSSProperties}
           >
-            <div>
+            <span aria-hidden className="pointer-events-none absolute -bottom-10 -right-10 opacity-[.16] transition duration-700 ease-out group-hover:-translate-x-3 group-hover:-translate-y-3 group-hover:rotate-[24deg] group-hover:scale-110 group-hover:opacity-30">
+              <svg viewBox="0 0 100 100" className="size-56" fill="currentColor">
+                {[
+                  <circle key="c" cx="50" cy="50" r="42" />,
+                  <rect key="s" x="10" y="10" width="80" height="80" rx="6" />,
+                  <path key="t" d="M50 8 94 90H6Z" />,
+                  <path key="p" d="M38 6h24v32h32v24H62v32H38V62H6V38h32Z" />,
+                  <path key="a" d="M6 94A88 88 0 0 1 94 6v36A52 52 0 0 0 42 94Z" />,
+                  <path key="st" d="M50 4l12 30 32 2-25 20 9 32-28-18-28 18 9-32L6 36l32-2z" />,
+                ][i % 6]}
+              </svg>
+            </span>
+            {e.hot && <span aria-hidden className="tt-sheen pointer-events-none absolute inset-y-0 -left-1/3 w-1/4 skew-x-[-20deg] bg-gradient-to-r from-transparent via-white/35 to-transparent" />}
+            <div className="relative">
               <p className="inline-block rounded-full border-2 border-current px-3 py-1 text-sm font-semibold">{e.format}</p>
               <h3 className="tt-display tt-wide mt-5 text-[clamp(1.8rem,4vw,2.7rem)] leading-[1.02]">{e.title}</h3>
               <p className="mt-4 max-w-sm text-[17px] leading-relaxed opacity-90">{e.text}</p>
             </div>
-            <button type="button" onClick={onJoin} className="w-fit cursor-pointer rounded-full bg-[var(--ink)] px-7 py-3 font-bold text-[var(--paper)] transition hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current">
+            <button type="button" onClick={onJoin} className="relative w-fit cursor-pointer rounded-full bg-[var(--ink)] px-7 py-3 font-bold text-[var(--paper)] transition hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current">
               Join
             </button>
           </article>
@@ -282,7 +408,16 @@ export function TechithonSite({ event, registered, ticketId }: Props) {
         .tt-marquee{animation:tt-marquee 36s linear infinite}
         @keyframes tt-sheen{0%{transform:translateX(0)}60%,100%{transform:translateX(520%)}}
         .tt-sheen{animation:tt-sheen 2.8s ease-in-out infinite}
-        @media (prefers-reduced-motion:reduce){.tt-par{translate:none}.tt-pop,.tt-pulse,.tt-tick,.tt-up,.tt-rise,.tt-letter,.tt-fa,.tt-fb,.tt-spin,.tt-marquee,.tt-sheen{animation:none}}
+        @keyframes tt-settle{from{transform:scale(1.14)}}
+        .tt-settle{animation:tt-settle 2.6s cubic-bezier(.2,.8,.2,1) .15s backwards}
+        @keyframes tt-select{from{clip-path:inset(0 100% 100% 0);opacity:0}to{clip-path:inset(-60px -20px -20px -20px);opacity:1}}
+        .tt-select{animation:tt-select .7s cubic-bezier(.2,.8,.2,1) 1.25s backwards}
+        @keyframes tt-cursor{from{transform:translate(38vw,22vh);opacity:0}25%{opacity:1}}
+        .tt-cursor{animation:tt-cursor 1.3s cubic-bezier(.3,.7,.2,1) 1.6s backwards}
+        [data-reveal=armed] .tt-card{opacity:0}
+        @keyframes tt-card-in{from{opacity:0;transform:translateX(35vw) rotate(7deg)}}
+        [data-reveal=in] .tt-card{animation:tt-card-in 1s cubic-bezier(.2,.8,.2,1) calc(var(--i) * 110ms) backwards}
+        @media (prefers-reduced-motion:reduce){.tt-par{translate:none}.tt-pop,.tt-pulse,.tt-tick,.tt-up,.tt-rise,.tt-letter,.tt-fa,.tt-fb,.tt-spin,.tt-marquee,.tt-sheen,.tt-settle,.tt-select,.tt-cursor{animation:none}}
         details > summary{list-style:none}
         details > summary::-webkit-details-marker{display:none}
       `}</style>
@@ -305,19 +440,8 @@ export function TechithonSite({ event, registered, ticketId }: Props) {
         </nav>
       </header>
 
-      {/* Hero */}
-      <section
-        id="top"
-        onPointerMove={(e) => {
-          if (e.pointerType !== "mouse") return;
-          const r = e.currentTarget.getBoundingClientRect();
-          e.currentTarget.style.setProperty("--mx", (((e.clientX - r.left) / r.width) * 2 - 1).toFixed(3));
-          e.currentTarget.style.setProperty("--my", (((e.clientY - r.top) / r.height) * 2 - 1).toFixed(3));
-        }}
-        className={`relative flex min-h-[100svh] items-center overflow-hidden bg-[var(--a)] pb-24 pt-28 text-[var(--a-ink)] ${section}`}>
-        <span aria-hidden className="tt-pop tt-par absolute -right-20 top-20 size-[min(52vw,28rem)] rounded-full bg-[var(--pop)]" style={{ "--float": "tt-fa", "--float-dur": "9s", "--d": ".2s", "--depth": 28 } as React.CSSProperties} />
-        <span aria-hidden className="tt-pop tt-par absolute -bottom-6 right-[6%] size-[min(34vw,17rem)] bg-[var(--c)] [clip-path:polygon(50%_0,100%_100%,0_100%)]" style={{ "--float": "tt-fb", "--float-dur": "11s", "--d": ".45s", "--depth": 50 } as React.CSSProperties} />
-        <span aria-hidden className="tt-pop tt-par absolute bottom-32 right-[30%] hidden size-36 rounded-full border-[12px] border-[var(--a-ink)] opacity-25 lg:block" style={{ "--float": "tt-spin", "--float-dur": "40s", "--d": ".65s", "--depth": 70 } as React.CSSProperties} />
+      {/* Hero: the fest's homepage, mid-build. Atharva's campus is the page; the title is selected like in a design tool. */}
+      <section id="top" className={`relative overflow-hidden bg-[var(--a)] px-5 pb-24 pt-28 text-[var(--a-ink)] sm:pt-32 ${section}`}>
         <span aria-hidden className="pointer-events-none absolute inset-0 opacity-[.14] mix-blend-multiply" style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E\")" }} />
 
         <div className="absolute inset-x-4 bottom-4 z-40 flex flex-wrap items-center justify-between gap-3">
@@ -330,25 +454,29 @@ export function TechithonSite({ event, registered, ticketId }: Props) {
           </button>
         </div>
 
-        <div className="relative z-10 mx-auto w-full max-w-6xl px-5">
+        <div className="relative z-10 mx-auto max-w-6xl">
           <p style={{ "--d": "0s" } as React.CSSProperties} className="tt-up inline-flex w-fit items-center gap-3 rounded-full bg-[var(--paper)] py-1.5 pl-1.5 pr-5 text-sm font-bold text-[var(--ink)] sm:text-base">
-            <span className="relative size-9 shrink-0"><Image src="/campuses/atharva-university-emblem.png" alt="" fill sizes="36px" className="object-contain" /></span>
+            <span className="grid size-10 shrink-0 place-items-center rounded-full bg-white ring-2 ring-[var(--ink)]/10">
+              <span className="relative size-8"><Image src="/campuses/atharva-crest.png" alt="" fill sizes="32px" className="object-contain" /></span>
+            </span>
             Atharva University&apos;s 50th Project Friday presents
           </p>
-          <h1 className="mt-4">
-            <ElasticTitle text="TECHITHON'27" className="block text-[clamp(2.4rem,15.5vw,3.8rem)] leading-[1] sm:text-[clamp(3.8rem,11.2vw,10rem)]" />
-          </h1>
-          <p style={{ "--d": ".7s" } as React.CSSProperties} className="tt-up mt-5 max-w-2xl text-[clamp(1.25rem,2.5vw,1.8rem)] font-bold leading-[1.15]">
-            Build the website for the fest. Show off your creativity and coding skills.
-          </p>
-          <p style={{ "--d": ".8s" } as React.CSSProperties} className="tt-up mt-2 max-w-2xl text-lg opacity-90">Friday 4 December, Atharva University, Mumbai. Free for all students.</p>
-          <div style={{ "--d": ".95s" } as React.CSSProperties} className="tt-up mt-6 flex flex-wrap items-center gap-x-7 gap-y-4">
-            <button type="button" onClick={register} className={`${solid} tt-pulse bg-[var(--hl)] px-10 py-4 text-lg text-[var(--a)] focus-visible:outline-[var(--a-ink)]`}>
-              {registered ? "View my ticket" : "Register free"}
-            </button>
-            <a href="#games" className="text-lg font-bold underline decoration-[var(--hl)] decoration-4 underline-offset-8">Play a game first</a>
+
+          <BuildFrame />
+
+          <div style={{ "--d": ".9s" } as React.CSSProperties} className="tt-up mt-10 grid gap-7 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
+            <div>
+              <p className="max-w-2xl text-[clamp(1.25rem,2.5vw,1.8rem)] font-bold leading-[1.15]">Build the website for the fest. Show off your creativity and coding skills.</p>
+              <p className="mt-2 max-w-2xl text-lg opacity-90">Friday 4 December at Atharva University, Mumbai. Free for all students.</p>
+            </div>
+            <div className="flex flex-wrap items-center gap-x-7 gap-y-4">
+              <button type="button" onClick={register} className={`${solid} tt-pulse bg-[var(--hl)] px-10 py-4 text-lg text-[var(--a)] focus-visible:outline-[var(--a-ink)]`}>
+                {registered ? "View my ticket" : "Register free"}
+              </button>
+              <a href="#games" className="text-lg font-bold underline decoration-[var(--hl)] decoration-4 underline-offset-8">Play a game first</a>
+            </div>
           </div>
-          <div style={{ "--d": "1.1s" } as React.CSSProperties} className="tt-up mt-8"><p className="mb-2 text-sm opacity-80">Starts in</p><Countdown /></div>
+          <div style={{ "--d": "1.05s" } as React.CSSProperties} className="tt-up mt-9"><Countdown label /></div>
         </div>
       </section>
 
@@ -528,10 +656,23 @@ export function TechithonSite({ event, registered, ticketId }: Props) {
         </div>
       </section>
 
-      <footer className="bg-[var(--ink)] px-5 py-12 text-center text-[var(--paper)]">
-        <p className="tt-display tt-tight text-4xl">TECHITHON&apos;27</p>
-        <p className="mt-2 opacity-80">Website Building Competition at Atharva University, Mumbai. Friday 4 December.</p>
-        <p className="mt-5 text-sm opacity-80"><Link href="/" className="underline underline-offset-4">CollegeEvent</Link> and <Link href="/colleges/atharva-university" className="underline underline-offset-4">Atharva University</Link></p>
+      {/* Footer: the collaboration lockup. Host first: Atharva's college page, then our homepage. */}
+      <footer className="relative overflow-hidden bg-[var(--ink)] px-5 pb-12 pt-16 text-center text-[var(--paper)]">
+        <p className="text-sm font-bold opacity-70">Brought to you by</p>
+        <div className="mt-5 flex flex-col items-center justify-center gap-4 sm:flex-row sm:gap-6">
+          <Link href="/colleges/atharva-university" className="group inline-flex items-center gap-3 rounded-full bg-[var(--paper)] py-2 pl-2 pr-6 text-[var(--ink)] shadow-[4px_4px_0_var(--pop)] transition hover:-translate-y-1 hover:shadow-[6px_6px_0_var(--pop)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--paper)]">
+            <span className="grid size-12 place-items-center rounded-full bg-white"><Image src="/campuses/atharva-crest.png" alt="" width={40} height={34} className="h-9 w-auto" /></span>
+            <span className="tt-display tt-wide text-xl">Atharva University</span>
+          </Link>
+          <span aria-hidden className="tt-display text-5xl leading-none text-[var(--hl)] transition-transform duration-500 hover:rotate-90">&times;</span>
+          <Link href="/" className="group inline-flex items-center gap-3 rounded-full bg-[var(--paper)] py-2 pl-2 pr-6 text-[var(--ink)] shadow-[4px_4px_0_var(--pop)] transition hover:-translate-y-1 hover:shadow-[6px_6px_0_var(--pop)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--paper)]">
+            <span className="grid size-12 place-items-center rounded-full bg-white"><Image src="/logo-mark.png" alt="" width={36} height={36} className="size-9" /></span>
+            <span className="tt-display tt-wide text-xl">CollegeEvent</span>
+          </Link>
+        </div>
+        <p className="tt-display tt-tight mt-12 text-[clamp(3rem,13vw,9rem)] leading-[.85] opacity-90">TECHITHON&apos;27</p>
+        <p className="mx-auto mt-4 max-w-xl opacity-75">Website Building Competition at Atharva University, Malad West, Mumbai. Friday 4 December.</p>
+        <p className="mt-8 text-xs opacity-50">&copy; {new Date().getFullYear()} Atharva University &times; CollegeEvent</p>
       </footer>
 
     </div>

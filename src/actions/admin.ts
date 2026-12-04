@@ -10,7 +10,7 @@ import { EventStatus, UserRole, RegistrationStatus, Prisma } from "@prisma/clien
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { isImageUrl } from "@/utils/imageUrl";
-import { sendCertificateIssuedEmail, sendTeamInviteEmail } from "@/lib/email";
+import { sendCertificateIssuedEmail, sendTeamInviteEmail, sendTicketConfirmationEmail } from "@/lib/email";
 import { appUrl } from "@/lib/app-url";
 import { can, deny, INVITE_ROLES, ROLE_LABEL, ROLE_SUMMARY, type TeamLevel } from "@/lib/teamAccess";
 import { createInviteToken, deleteInviteToken, resendWaitSeconds } from "@/lib/teamInvite";
@@ -988,6 +988,44 @@ export async function toggleParticipantAttendance(registrationId: string) {
   revalidatePath("/admin/participants");
   revalidatePath("/admin");
   return { success: true, checkedIn: updated.checkedIn };
+}
+
+/** Re-sends the participant's pass: the same email (event details, entry QR, PDF ticket) they got when registering. */
+export async function resendTicketEmail(registrationId: string) {
+  const user = await getAuthenticatedAdmin();
+  const denied = deny(user.level, "attendance");
+  if (denied) return { error: denied.error };
+  const reg = await prisma.registration.findFirst({
+    where: { id: registrationId, event: { organizerId: user.ownerId } },
+    include: {
+      ticket: true,
+      student: { include: { user: { select: { name: true, email: true } } } },
+      event: { include: { category: { select: { name: true } }, organizer: { select: { name: true, organizerProfile: { select: { college: true } } } } } },
+    },
+  });
+  if (!reg) return { error: "Registration not found or unauthorized" };
+  if (reg.status === "CANCELLED") return { error: "This registration was cancelled, so there is no pass to send." };
+  if (!reg.ticket || reg.ticket.status === "CANCELLED") return { error: "This registration has no active pass to send." };
+  if (!reg.student.user.email) return { error: "This participant has no email address." };
+
+  const sent = await sendTicketConfirmationEmail({
+    to: reg.student.user.email,
+    studentName: reg.student.user.name || "there",
+    eventTitle: reg.event.title,
+    eventDate: reg.event.date,
+    venue: reg.event.location,
+    college: reg.event.organizer.organizerProfile?.college,
+    organizerName: reg.event.organizer.name,
+    category: reg.event.category.name,
+    teamName: reg.teamName,
+    ticketId: reg.ticket.id,
+    ticketNumber: reg.ticket.ticketNumber,
+    verificationToken: reg.ticket.verificationToken,
+  });
+  if (!sent.success) {
+    return { error: sent.error === "Email is not configured" ? "Email isn't set up on this server (BREVO_API_KEY / EMAIL_FROM)." : "The email service rejected the message. Try again in a minute." };
+  }
+  return { success: true, to: reg.student.user.email };
 }
 
 export async function markNotificationRead(notificationId: string) {

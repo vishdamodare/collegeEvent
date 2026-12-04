@@ -10,7 +10,7 @@ import {
   Loader2,
   Phone
 } from "lucide-react";
-import { getAdminParticipants, toggleParticipantAttendance } from "@/actions/admin";
+import { getAdminParticipants, resendTicketEmail, toggleParticipantAttendance } from "@/actions/admin";
 import { toast } from "sonner";
 
 export default function ParticipantsPage() {
@@ -57,8 +57,19 @@ export default function ParticipantsPage() {
     });
   };
 
-  const handleSendEmail = (email: string) => {
-    toast.success(`Confirmation email sent successfully to ${email}`);
+  const [sendingId, setSendingId] = useState<string | null>(null);
+  const handleSendEmail = async (id: string) => {
+    if (sendingId) return;
+    setSendingId(id);
+    try {
+      const res = await resendTicketEmail(id);
+      if (res.error) toast.error(res.error);
+      else toast.success(`Pass sent to ${res.to}`);
+    } catch {
+      toast.error("Couldn't send the pass. Check your connection and try again.");
+    } finally {
+      setSendingId(null);
+    }
   };
 
   // CSV Exporter
@@ -136,7 +147,84 @@ export default function ParticipantsPage() {
           </p>
         </div>
       ) : (
-        <div className="rounded-2xl border border-white/10 bg-[#121212]/40 overflow-hidden font-archivo">
+        <>
+        {/* Phones: one ticket-stub card per registration */}
+        <ul className="space-y-3 font-archivo md:hidden">
+          {filtered.map((p) => {
+            const initials = p.participantName.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
+            return (
+              <li
+                key={p.id}
+                className={`relative overflow-hidden rounded-2xl border bg-[#121418] ${p.checkedIn ? "border-emerald-500/25" : "border-white/10"}`}
+              >
+                <span aria-hidden className={`absolute inset-y-0 left-0 w-1 ${p.checkedIn ? "bg-emerald-400" : "bg-white/10"}`} />
+
+                {/* Who */}
+                <div className="flex items-start gap-3 px-5 pt-5">
+                  <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-full bg-white/[.06] text-[14px] font-bold text-white ring-1 ring-white/10">{initials || "?"}</span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[16px] font-bold text-white">{p.participantName}</p>
+                    {p.college && <p className="truncate text-[12.5px] text-white/45">{p.college}</p>}
+                  </div>
+                  <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[11.5px] font-bold ${p.checkedIn ? "bg-emerald-500/12 text-emerald-300" : "bg-white/[.06] text-white/55"}`}>
+                    <span aria-hidden className={`size-1.5 rounded-full ${p.checkedIn ? "bg-emerald-400" : "bg-white/40"}`} />
+                    {p.checkedIn ? "Checked in" : "Not yet"}
+                  </span>
+                </div>
+
+                {/* Perforation: the stub tears here */}
+                <div aria-hidden className="relative my-4 h-px">
+                  <span className="absolute inset-x-5 top-0 border-t border-dashed border-white/15" />
+                  <span className="absolute -left-2 -top-2 size-4 rounded-full border border-white/10 bg-[#0b0d12]" />
+                  <span className="absolute -right-2 -top-2 size-4 rounded-full border border-white/10 bg-[#0b0d12]" />
+                </div>
+
+                {/* What */}
+                <div className="px-5">
+                  <p className="text-[14.5px] font-semibold leading-snug text-white/90">{p.eventName}</p>
+                  <p className="mt-2 inline-flex items-center rounded-md bg-white/[.05] px-2 py-1 font-mono text-[12px] tracking-wide text-white/70">{p.ticketNumber}</p>
+                  <div className="mt-3 flex flex-col gap-1.5 text-[13px]">
+                    <a href={`mailto:${p.email}`} className="inline-flex min-w-0 items-center gap-2 text-white/60 hover:text-white">
+                      <Mail className="size-3.5 shrink-0 text-white/30" /><span className="truncate">{p.email}</span>
+                    </a>
+                    {p.phone && (
+                      <a href={`tel:${p.phone}`} className="inline-flex items-center gap-2 text-white/60 hover:text-white">
+                        <Phone className="size-3.5 shrink-0 text-white/30" />{p.phone}
+                      </a>
+                    )}
+                  </div>
+                </div>
+
+                {/* Do */}
+                <div className="mt-4 flex gap-2 border-t border-white/[.06] p-3">
+                  <button
+                    type="button"
+                    onClick={() => handleToggleAttendance(p.id)}
+                    className={`flex-1 cursor-pointer rounded-xl py-3 text-[13.5px] font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${
+                      p.checkedIn
+                        ? "border border-white/10 bg-transparent text-white/70 hover:bg-white/5 hover:text-white"
+                        : "btn-primary"
+                    }`}
+                  >
+                    {p.checkedIn ? "Undo check-in" : "Check in"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleSendEmail(p.id)}
+                    disabled={sendingId !== null}
+                    aria-label={`Resend pass email to ${p.participantName}`}
+                    className="grid w-12 cursor-pointer place-items-center rounded-xl border border-white/10 text-white/70 transition-colors hover:bg-white/5 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:cursor-wait disabled:opacity-50"
+                  >
+                    {sendingId === p.id ? <Loader2 className="size-4 animate-spin" /> : <Mail className="size-4" />}
+                  </button>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+
+        {/* Tablets and up: the table */}
+        <div className="hidden rounded-2xl border border-white/10 bg-[#121212]/40 overflow-hidden font-archivo md:block">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse block md:table">
               <thead className="hidden md:table-header-group">
@@ -187,11 +275,13 @@ export default function ParticipantsPage() {
                           {p.checkedIn ? "Cancel Check-in" : "Check-in"}
                         </button>
                         <button 
-                          onClick={() => handleSendEmail(p.email)}
-                          className="p-1.5 rounded-lg border border-white/5 bg-[#141414] hover:bg-white/5 text-white/70 hover:text-white transition-colors cursor-pointer"
-                          title="Resend Pass Email"
+                          onClick={() => handleSendEmail(p.id)}
+                          disabled={sendingId !== null}
+                          className="p-1.5 rounded-lg border border-white/5 bg-[#141414] hover:bg-white/5 text-white/70 hover:text-white transition-colors cursor-pointer disabled:cursor-wait disabled:opacity-50"
+                          title="Resend pass email"
+                          aria-label={`Resend pass email to ${p.participantName}`}
                         >
-                          <Mail className="w-4 h-4" />
+                          {sendingId === p.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <Mail className="w-4 h-4" />}
                         </button>
                       </div>
                     </td>
@@ -201,6 +291,7 @@ export default function ParticipantsPage() {
             </table>
           </div>
         </div>
+        </>
       )}
     </div>
   );
