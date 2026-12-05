@@ -159,6 +159,7 @@ export function EventDetailClient({
   const [regDetails, setRegDetails] = useState(initialRegDetails);
   const [isPending, startTransition] = useTransition();
   const [wizardOpened, setIsWizardOpen] = useState(false);
+  const [askLogin, setAskLogin] = useState(false);
   const externalUrl = details?.externalRegistrationUrl;
   // ?register=true (back from login) opens the wizard once the student session is known
   const autoOpen =
@@ -210,10 +211,8 @@ export function EventDetailClient({
       return;
     }
     if (!session) {
-      // Straight to Google; /auth-callback brings them back here with ?register=true so the wizard opens
-      signInWithGoogle(`/events/${event.slug}?register=true`).then(({ error }) => {
-        if (error) toast.error(error.message || "Couldn't reach Google sign-in. Please try again.");
-      });
+      // Say why first; after login they come back here with ?register=true (wizard opens, or the outside link continues)
+      setAskLogin(true);
       return;
     }
     setIsWizardOpen(true);
@@ -236,8 +235,27 @@ export function EventDetailClient({
     });
   };
 
+  const returnTo = `/events/${event.slug}?register=true`;
+  const externalHost = externalUrl ? new URL(externalUrl).hostname.replace(/^www\./, "") : "";
+
   return (
     <MotionConfig reducedMotion="user">
+      {askLogin && (
+        <LoginPrompt
+          onClose={() => setAskLogin(false)}
+          onGoogle={() =>
+            signInWithGoogle(returnTo).then(({ error }) => {
+              if (error) toast.error(error.message || "Couldn't reach Google sign-in. Please try again.");
+            })
+          }
+          emailHref={`/login?callbackUrl=${encodeURIComponent(returnTo)}`}
+          message={
+            externalHost
+              ? `Registration for this event happens on ${externalHost}. Log in to CollegeEvent first, and we'll bring you back here and take you there.`
+              : "Log in first, and we'll bring you back to this event to finish registering."
+          }
+        />
+      )}
     <main className="min-h-screen bg-background text-text-main">
       <Navbar isAuthenticated={!!session} onLogout={handleLogout} />
 
@@ -873,5 +891,41 @@ export function EventDetailClient({
       <div className="h-20 lg:hidden" aria-hidden />
     </main>
     </MotionConfig>
+  );
+}
+
+/** Shown when a logged-out visitor taps Register: explains why, then sends them to log in and back here. */
+function LoginPrompt({ onClose, onGoogle, emailHref, message }: { onClose: () => void; onGoogle: () => void; emailHref: string; message: string }) {
+  const first = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    first.current?.focus();
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, [onClose]);
+  return (
+    <div className="fixed inset-0 z-[100] flex items-end justify-center bg-black/60 p-4 backdrop-blur-sm sm:items-center" onClick={onClose}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="login-prompt-title"
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-sm rounded-2xl border border-border bg-card p-6 text-foreground shadow-2xl"
+      >
+        <h2 id="login-prompt-title" className="text-xl font-bold">Log in to register</h2>
+        <p className="mt-2 text-sm leading-relaxed text-[var(--color-text-muted)]">{message}</p>
+        <div className="mt-6 flex flex-col gap-2.5">
+          <button ref={first} type="button" onClick={onGoogle} className="btn-primary cursor-pointer rounded-xl py-3 text-[15px]">
+            Continue with Google
+          </button>
+          <Link href={emailHref} className="rounded-xl border border-border py-3 text-center text-[15px] font-semibold hover:bg-white/5">
+            Log in with email
+          </Link>
+          <button type="button" onClick={onClose} className="cursor-pointer py-2 text-sm text-[var(--color-text-muted)] hover:text-foreground">
+            Not now
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }
