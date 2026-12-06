@@ -49,7 +49,7 @@ export function Footer() {
             <Link href="/organizer" className="text-[14.5px] text-[var(--color-text-muted)] mb-[13px] hover:text-[var(--color-text-main)] transition-colors">Organizer login</Link>
             <a href="mailto:supportcollegeevents@gmail.com" className="text-[14.5px] text-[var(--color-text-muted)] mb-[13px] hover:text-[var(--color-text-main)] transition-colors break-all">supportcollegeevents@gmail.com</a>
             <a href="https://www.instagram.com/College.events.in" target="_blank" rel="noopener noreferrer" className="text-[14.5px] text-[var(--color-text-muted)] mb-[13px] hover:text-[var(--color-text-main)] transition-colors">Instagram</a>
-            <a href="https://www.linkedin.com/in/collage-events-67b194452" target="_blank" rel="noopener noreferrer" className="text-[14.5px] text-[var(--color-text-muted)] mb-[13px] hover:text-[var(--color-text-main)] transition-colors">LinkedIn</a>
+            <a href="https://www.linkedin.com/company/collage-event/posts/?feedView=all" target="_blank" rel="noopener noreferrer" className="text-[14.5px] text-[var(--color-text-muted)] mb-[13px] hover:text-[var(--color-text-main)] transition-colors">LinkedIn</a>
           </div>
 
         </div>

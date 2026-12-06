@@ -2,7 +2,7 @@ import { appUrl } from "@/lib/app-url";
 
 export const SITE_NAME = "CollegeEvent";
 // The brand's real public profiles (same links as the footer)
-export const SAME_AS = ["https://www.instagram.com/College.events.in", "https://www.linkedin.com/in/collage-events-67b194452"];
+export const SAME_AS = ["https://www.instagram.com/College.events.in", "https://www.linkedin.com/company/collage-event/posts/?feedView=all"];
 
 const origin = appUrl.replace(/\/$/, "");
 /** Absolute URL on the canonical domain; "/" maps to the bare origin, matching the sitemap. */
