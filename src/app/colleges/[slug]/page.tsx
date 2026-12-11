@@ -3,6 +3,7 @@ import { hasEnded } from "@/lib/event-flags";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { EventTimeline } from "@/components/colleges/EventTimeline";
+import { ShowcaseEventGrid } from "@/components/colleges/ShowcaseEventGrid";
 import { ThemeToggle } from "@/components/shared/ThemeToggle";
 import { MapPin, Globe, Mail, BookOpen, ArrowLeft, ArrowUpRight, BadgeCheck } from "lucide-react";
 import Image from "next/image";
@@ -91,8 +92,8 @@ export default async function CollegeDetailPage({ params }: CollegePageProps) {
       user: {
         include: {
           events: {
-            where: { status: "PUBLISHED" },
-            omit: { details: false }, // needed for each event's outside-registration link (details is omitted by default)
+            where: { status: { in: ["PUBLISHED", "ARCHIVED"] } },
+            omit: { details: false }, // needed for each event's outside-registration link and shortDescription (details is omitted by default)
             include: { category: true, images: true, registrations: { where: { status: { not: "CANCELLED" } }, select: { id: true } } }
           }
         }
@@ -106,15 +107,17 @@ export default async function CollegeDetailPage({ params }: CollegePageProps) {
   if (!organizer) notFound();
 
   const collegeName = campus.name;
-  // Every event an organizer of this college publishes is listed here, wherever its venue is
-  const events = campusOrgs.flatMap((org) => org.user.events);
+  // Every event an organizer of this college publishes is listed here, wherever its venue is; archived ones with posters stay as a "what they host" showcase
+  const allCollegeEvents = campusOrgs.flatMap((org) => org.user.events);
+  const events = allCollegeEvents.filter((e) => e.status === "PUBLISHED");
+  const showcaseEvents = allCollegeEvents.filter((e) => e.status === "ARCHIVED" && e.images.length > 0);
   const upcomingEvents = events.filter(e => !hasEnded(e.date, e.details));
   const pastEvents = events.filter(e => hasEnded(e.date, e.details));
   const totalRegistrations = events.reduce((sum, e) => sum + e.registrations.length, 0);
 
   // Only organizers who actually run events are listed as the team (no demo/placeholder accounts)
   const team = campusOrgs
-    .filter((org) => org.user.events.length > 0)
+    .filter((org) => org.user.events.some((e) => e.status === "PUBLISHED" || (e.status === "ARCHIVED" && e.images.length > 0)))
     .map((org) => ({ name: org.user.name, role: org.position, img: org.user.image }));
 
   // Gallery images from events
@@ -165,7 +168,7 @@ export default async function CollegeDetailPage({ params }: CollegePageProps) {
   const about = cms.description || `${collegeName} hosts its fests, technical events and competitions on CollegeEvent. Browse the schedule, pick an event and register in a minute.`;
   const upcoming = [...upcomingEvents].sort((a, b) => +new Date(a.date) - +new Date(b.date));
   const next = upcoming[0];
-  const categoryCount = new Set(events.map((e) => e.category.name)).size;
+  const categoryCount = new Set([...events, ...showcaseEvents].map((e) => e.category.name)).size;
   const fmt = (d: Date | string, o: Intl.DateTimeFormatOptions) =>
     new Date(d).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", ...o });
   const siteHost = site?.replace(/^https?:\/\//i, "").replace(/\/$/, "");
@@ -238,7 +241,9 @@ export default async function CollegeDetailPage({ params }: CollegePageProps) {
                 {tagline}
               </p>
               <div className="mt-8 flex flex-col sm:flex-row sm:flex-wrap gap-3 [&>a]:w-full sm:[&>a]:w-auto">
-                <a href="#events" className={`${btn} bg-[var(--d)] text-white hover:brightness-110`}>See upcoming events</a>
+                <a href="#events" className={`${btn} bg-[var(--d)] text-white hover:brightness-110`}>
+                  {upcoming.length === 0 && showcaseEvents.length > 0 ? "See events hosted here" : "See upcoming events"}
+                </a>
                 {site && (
                   <a href={site} target="_blank" rel="noopener noreferrer" className={`${btn} border border-[color:var(--c-line2)] hover:border-[var(--d)] hover:text-[var(--dt)]`}>
                     Visit {siteHost} <ArrowUpRight className="w-4 h-4" />
@@ -247,7 +252,9 @@ export default async function CollegeDetailPage({ params }: CollegePageProps) {
               </div>
               <dl className="mt-8 lg:mt-12 grid grid-cols-2 sm:flex sm:flex-wrap gap-3 sm:gap-x-10 sm:gap-y-4">
                 {[
-                  { label: "Live events", value: upcoming.length, show: true },
+                  upcoming.length === 0 && showcaseEvents.length > 0
+                    ? { label: "Events hosted", value: showcaseEvents.length, show: true }
+                    : { label: "Live events", value: upcoming.length, show: true },
                   { label: "Event categories", value: categoryCount, show: categoryCount > 1 },
                   { label: "Past events", value: pastEvents.length, show: pastEvents.length > 0 },
                   { label: "Registrations", value: totalRegistrations, show: totalRegistrations >= 25 },
@@ -321,25 +328,77 @@ export default async function CollegeDetailPage({ params }: CollegePageProps) {
         {/* Events */}
         <section id="events" className="scroll-mt-20 bg-[color:var(--c-soft)] border-y border-[color:var(--c-line)]">
           <div className="max-w-7xl mx-auto px-4 md:px-8 py-10 md:py-16">
-            <div className="flex flex-wrap items-end justify-between gap-3 mb-8">
-              <h2 className="font-anton text-[clamp(28px,3.4vw,44px)] leading-tight">Upcoming events</h2>
-              <p className="text-[color:var(--c-faint)]">{upcoming.length} open for registration</p>
-            </div>
-            {upcoming.length === 0 ? (
-              <p className="rounded-lg border border-dashed border-[color:var(--c-line2)] bg-[color:var(--c-card)] p-10 text-center text-[color:var(--c-faint)]">No events are scheduled right now. Check back soon.</p>
-            ) : (
-              <EventTimeline
-                events={upcoming.map((e) => ({
-                  id: e.id,
-                  slug: e.slug,
-                  title: e.title,
-                  dateISO: new Date(e.date).toISOString(),
-                  category: e.category.name,
-                  location: e.location,
-                  imageUrl: e.images[0]?.url,
-                  externalUrl: externalRegistrationUrl(e.details),
-                }))}
-              />
+            {(upcoming.length > 0 || showcaseEvents.length === 0) && (
+              <>
+                <div className="flex flex-wrap items-end justify-between gap-3 mb-8">
+                  <h2 className="font-anton text-[clamp(28px,3.4vw,44px)] leading-tight">Upcoming events</h2>
+                  <p className="text-[color:var(--c-faint)]">{upcoming.length} open for registration</p>
+                </div>
+                {upcoming.length === 0 ? (
+                  <p className="rounded-lg border border-dashed border-[color:var(--c-line2)] bg-[color:var(--c-card)] p-10 text-center text-[color:var(--c-faint)]">No events are scheduled right now. Check back soon.</p>
+                ) : (
+                  <EventTimeline
+                    events={upcoming.map((e) => ({
+                      id: e.id,
+                      slug: e.slug,
+                      title: e.title,
+                      dateISO: new Date(e.date).toISOString(),
+                      category: e.category.name,
+                      location: e.location,
+                      imageUrl: e.images[0]?.url,
+                      externalUrl: externalRegistrationUrl(e.details),
+                    }))}
+                  />
+                )}
+              </>
+            )}
+
+            {showcaseEvents.length > 0 && (
+              <div className={upcoming.length > 0 ? "mt-14 pt-12 border-t border-[color:var(--c-line)]" : ""}>
+                <div className="flex flex-wrap items-end justify-between gap-3 mb-8">
+                  <div>
+                    <h2 className="font-anton text-[clamp(28px,3.4vw,44px)] leading-tight">Events at {campus.short}</h2>
+                    <p className="mt-1.5 text-[color:var(--c-muted)]">The kind of competitions, fests and showcases hosted on campus.</p>
+                  </div>
+                  <p className="text-[color:var(--c-faint)]">{showcaseEvents.length} {showcaseEvents.length === 1 ? "event" : "events"}</p>
+                </div>
+                <ShowcaseEventGrid
+                  events={showcaseEvents.map((evt) => {
+                    const d = (evt.details ?? {}) as {
+                      basic?: { shortDescription?: string; tags?: string[] };
+                      rules?: {
+                        eligibility?: string;
+                        instructions?: string;
+                        judgingCriteria?: string;
+                        prizes?: { title: string; cashPrize?: number; goodies?: string }[];
+                        faqs?: { question: string; answer: string }[];
+                      };
+                    };
+                    const teamLabel =
+                      evt.eventType === "TEAM" && evt.teamMaxSize > 1
+                        ? evt.teamMinSize === evt.teamMaxSize
+                          ? `Teams of ${evt.teamMinSize}`
+                          : `Teams of ${evt.teamMinSize}–${evt.teamMaxSize}`
+                        : "Individual";
+                    return {
+                      id: evt.id,
+                      title: evt.title,
+                      category: evt.category.name,
+                      shortDescription: d.basic?.shortDescription || evt.description,
+                      fullDescription: evt.description,
+                      location: evt.location,
+                      imageUrl: evt.images.find((i) => i.isHero)?.url || evt.images[0]?.url,
+                      tags: Array.isArray(d.basic?.tags) ? d.basic.tags : undefined,
+                      teamLabel,
+                      eligibility: d.rules?.eligibility || undefined,
+                      rules: d.rules?.instructions || undefined,
+                      judgingCriteria: d.rules?.judgingCriteria || undefined,
+                      prizes: Array.isArray(d.rules?.prizes) ? d.rules.prizes : undefined,
+                      faqs: Array.isArray(d.rules?.faqs) ? d.rules.faqs : undefined,
+                    };
+                  })}
+                />
+              </div>
             )}
 
             {pastEvents.length > 0 && (

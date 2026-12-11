@@ -41,7 +41,22 @@ PROJECT FRIDAY 50 – INNOVATE. CREATE. PRESENT.`;
     contact: { coordinatorName: "Atharva University", coordinatorEmail: user.email, coordinatorPhone: "", website: "https://atharvauniversity.org" },
     certificates: { autoGenerate: false },
   };
-  const data = { title, description, date: new Date(start), location: venue, capacity: 50, status: "PUBLISHED" as const, eventType: "INDIVIDUAL", teamMinSize: 1, teamMaxSize: 1, details, organizerId: user.id, categoryId: cat.id };
+  // Hidden from website: kept as ARCHIVED instead of deleting so data/registrations stay intact.
+  const data = {
+    title,
+    description,
+    date: new Date(start),
+    location: venue,
+    capacity: 50,
+    // status: "PUBLISHED" as const,
+    status: "ARCHIVED" as const,
+    eventType: "INDIVIDUAL",
+    teamMinSize: 1,
+    teamMaxSize: 1,
+    details,
+    organizerId: user.id,
+    categoryId: cat.id,
+  };
   await prisma.event.upsert({
     where: { slug },
     update: { ...data, images: { deleteMany: {}, create: { url: banner, isHero: true } } },

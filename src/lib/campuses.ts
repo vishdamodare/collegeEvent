@@ -87,6 +87,30 @@ export const CAMPUSES: Campus[] = [
     },
     match: /atharva(?!\s*univ)/i,
   },
+  {
+    slug: "chetana-college",
+    name: "Chetana College",
+    short: "Chetana",
+    area: "Bandra East, Mumbai",
+    city: "Mumbai",
+    state: "Maharashtra",
+    img: "/campuses/chetana.jpg",
+    logo: "/campuses/chetana-logo.png",
+    tag: "TATVA 2026 · 17 Dec",
+    site: "https://www.chetanacollege.in",
+    // Colour sampled from the official Chetana crest; credentials from official college materials
+    brand: {
+      accent: "#0B3B8C",
+      deep: "#082A66",
+      light: "#5B8DEF",
+      credentials: [
+        ["NAAC Re-accredited", "'A' Grade (Autonomous)"],
+        ["ISO Certified", "ISO 21001 : 2018"],
+        ["Legacy", "50 Years of Excellence"],
+      ],
+    },
+    match: /\bchetana\b/i,
+  },
   // Hidden for now (uncomment to list VESIT again):
   // {
   //   slug: "vesit",
