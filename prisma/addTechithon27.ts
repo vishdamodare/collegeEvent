@@ -51,7 +51,7 @@ Think. Create. Innovate. Build the digital face of TECHITHON'27!`;
     contact: { coordinatorName: "Atharva University", coordinatorEmail: user.email, coordinatorPhone: "", website: "https://atharvauniversity.org" },
     certificates: { autoGenerate: false },
   };
-  const data = { title, description, date: new Date(start), location: venue, capacity: NO_LIMIT, status: "PUBLISHED" as const, eventType: "INDIVIDUAL", teamMinSize: 1, teamMaxSize: 1, details, organizerId: user.id, categoryId: cat.id };
+  const data = { title, description, date: new Date(start), location: venue, capacity: NO_LIMIT, status: "COMPLETED" as const, isClosed: true, eventType: "INDIVIDUAL", teamMinSize: 1, teamMaxSize: 1, details, organizerId: user.id, categoryId: cat.id };
   await prisma.event.upsert({
     where: { slug },
     update: { ...data, images: { deleteMany: {}, create: { url: banner, isHero: true } } },

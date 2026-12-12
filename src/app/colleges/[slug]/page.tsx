@@ -92,7 +92,7 @@ export default async function CollegeDetailPage({ params }: CollegePageProps) {
       user: {
         include: {
           events: {
-            where: { status: { in: ["PUBLISHED", "ARCHIVED"] } },
+            where: { status: { in: ["PUBLISHED", "COMPLETED", "ARCHIVED"] } },
             omit: { details: false }, // needed for each event's outside-registration link and shortDescription (details is omitted by default)
             include: { category: true, images: true, registrations: { where: { status: { not: "CANCELLED" } }, select: { id: true } } }
           }
@@ -109,15 +109,15 @@ export default async function CollegeDetailPage({ params }: CollegePageProps) {
   const collegeName = campus.name;
   // Every event an organizer of this college publishes is listed here, wherever its venue is; archived ones with posters stay as a "what they host" showcase
   const allCollegeEvents = campusOrgs.flatMap((org) => org.user.events);
-  const events = allCollegeEvents.filter((e) => e.status === "PUBLISHED");
+  const events = allCollegeEvents.filter((e) => e.status === "PUBLISHED" || e.status === "COMPLETED");
   const showcaseEvents = allCollegeEvents.filter((e) => e.status === "ARCHIVED" && e.images.length > 0);
-  const upcomingEvents = events.filter(e => !hasEnded(e.date, e.details));
-  const pastEvents = events.filter(e => hasEnded(e.date, e.details));
+  const upcomingEvents = events.filter(e => e.status === "PUBLISHED" && !hasEnded(e.date, e.details));
+  const pastEvents = events.filter(e => e.status === "COMPLETED" || hasEnded(e.date, e.details));
   const totalRegistrations = events.reduce((sum, e) => sum + e.registrations.length, 0);
 
   // Only organizers who actually run events are listed as the team (no demo/placeholder accounts)
   const team = campusOrgs
-    .filter((org) => org.user.events.some((e) => e.status === "PUBLISHED" || (e.status === "ARCHIVED" && e.images.length > 0)))
+    .filter((org) => org.user.events.some((e) => e.status === "PUBLISHED" || e.status === "COMPLETED" || (e.status === "ARCHIVED" && e.images.length > 0)))
     .map((org) => ({ name: org.user.name, role: org.position, img: org.user.image }));
 
   // Gallery images from events
