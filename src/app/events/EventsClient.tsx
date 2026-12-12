@@ -30,6 +30,7 @@ interface EventsClientProps {
     capacity: number;
     status: string;
     hideSeats?: boolean;
+    isExpired?: boolean;
     category: { id: string; name: string; slug: string; color: string | null };
     images: Array<{ url: string }>;
     organizer: { id: string; name: string; image: string | null };
@@ -176,6 +177,7 @@ export function EventsClient({
                   organizerName={event.organizer.name}
                   registrationCount={event._count.registrations}
                   hideSeats={event.hideSeats}
+                  isExpired={event.isExpired}
                   savedCount={event._count.savedBy}
                   index={i}
                 />

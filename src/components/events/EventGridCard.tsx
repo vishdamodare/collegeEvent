@@ -24,6 +24,7 @@ interface EventGridCardProps {
   registrationCount: number;
   /** Registration happens on an outside site, so a seat count would be meaningless. */
   hideSeats?: boolean;
+  isExpired?: boolean;
   savedCount: number;
   isSaved?: boolean;
   index?: number;
@@ -43,12 +44,14 @@ export function EventGridCard({
   organizerName,
   registrationCount,
   hideSeats = false,
+  isExpired = false,
   isSaved = false,
   index = 0,
 }: EventGridCardProps) {
   const unlimited = isUnlimited(capacity);
   const seatsLeft = capacity - registrationCount;
   const isSoldOut = seatsLeft <= 0;
+  const displayStatus = isExpired && status !== "CANCELLED" ? "EXPIRED" : status;
   const d = new Date(date);
 
   return (
@@ -85,12 +88,12 @@ export function EventGridCard({
           <SaveButton eventId={id} initialSaved={isSaved} size="sm" />
         </div>
 
-        {status !== "PUBLISHED" && (
+        {displayStatus !== "PUBLISHED" && (
           <div className="absolute bottom-3 left-3">
-            <StatusBadge status={status} />
+            <StatusBadge status={displayStatus} />
           </div>
         )}
-        {isSoldOut && status === "PUBLISHED" && (
+        {isSoldOut && displayStatus === "PUBLISHED" && (
           <div className="absolute bottom-3 left-3">
             <span className="px-2.5 py-1 rounded-lg text-[13px] font-semibold bg-red-600 text-white">Sold out</span>
           </div>
@@ -107,7 +110,7 @@ export function EventGridCard({
           <p className="mt-1 text-[14px] text-text-muted truncate">{location}</p>
           <p className="mt-3 text-[13px] text-text-faint">
             {organizerName}
-            {!hideSeats && !isSoldOut && status === "PUBLISHED" && <> &middot; {unlimited ? "No seat limit" : `${seatsLeft} seats left`}</>}
+            {!hideSeats && !isSoldOut && displayStatus === "PUBLISHED" && <> &middot; {unlimited ? "No seat limit" : `${seatsLeft} seats left`}</>}
           </p>
         </div>
       </div>

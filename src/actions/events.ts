@@ -1,6 +1,6 @@
 "use server";
 
-import { seatsHidden } from "@/lib/event-flags";
+import { hasEnded, isEventExpired, seatsHidden } from "@/lib/event-flags";
 import { prisma } from "@/lib/prisma";
 import { EventStatus, type Prisma } from "@prisma/client";
 import { fuzzyRank } from "@/lib/fuzzy";
@@ -15,9 +15,9 @@ import { headers } from "next/headers";
  */
 export async function getFeaturedEvents() {
   const events = await prisma.event.findMany({
+    omit: { details: false },
     where: {
       status: EventStatus.PUBLISHED,
-      date: { gte: new Date() },
     },
     include: {
       category: true,
@@ -28,17 +28,26 @@ export async function getFeaturedEvents() {
       _count: { select: { registrations: { where: { status: { not: "CANCELLED" } } }, savedBy: true } },
     },
     orderBy: { date: "asc" },
-    take: 6,
   });
 
-  return events;
+  return events
+    .filter((e) => !e.isClosed && !hasEnded(e.date, e.details))
+    .slice(0, 6)
+    .map(({ details, ...e }) => {
+      void details;
+      return e;
+    });
 }
 
 /**
  * Fetch all published events for the homepage grid sections.
  */
-/** Adds hideSeats and drops the (large) details JSON that was loaded only to read it. */
-const flagSeats = <T extends { details?: unknown }>({ details, ...e }: T) => ({ ...e, hideSeats: seatsHidden(details) });
+/** Adds hideSeats/isExpired and drops the (large) details JSON that was loaded only to read them. */
+const flagSeats = <T extends { details?: unknown; status: string; isClosed: boolean; date: Date }>({ details, ...e }: T) => ({
+  ...e,
+  hideSeats: seatsHidden(details),
+  isExpired: isEventExpired(e, details),
+});
 
 export async function getPublishedEvents(options?: {
   take?: number;
@@ -168,11 +177,12 @@ export async function getEventsByOrganizer(organizerId: string, excludeEventId?:
     orderBy: { date: "asc" },
     take: 4,
   });
-  // Events that register on an outside site have no meaningful seat count: flag them so cards can hide it
-  return events.map(({ details, ...e }) => ({
-    ...e,
-    hideSeats: !!(details as { registration?: { hideSeats?: boolean } } | null)?.registration?.hideSeats,
-  }));
+  return events
+    .filter((e) => !e.isClosed && !hasEnded(e.date, e.details))
+    .map(({ details, ...e }) => ({
+      ...e,
+      hideSeats: !!(details as { registration?: { hideSeats?: boolean } } | null)?.registration?.hideSeats,
+    }));
 }
 
 /**
@@ -210,29 +220,36 @@ export async function getRecommendedEvents(personal = true) {
 
   const user = session?.user;
   
-  const defaultEvents = await prisma.event.findMany({
-    where: { status: EventStatus.PUBLISHED },
-    include: {
-      category: true,
-      images: true,
-      organizer: {
-        select: {
-          id: true,
-          name: true,
-          image: true,
-          organizerProfile: {
-            select: { college: true, verificationStatus: true }
-          }
-        }
+  const allEvents = (
+    await prisma.event.findMany({
+      omit: { details: false },
+      where: { status: EventStatus.PUBLISHED },
+      include: {
+        category: true,
+        images: true,
+        organizer: {
+          select: {
+            id: true,
+            name: true,
+            image: true,
+            organizerProfile: {
+              select: { college: true, verificationStatus: true },
+            },
+          },
+        },
+        _count: { select: { registrations: { where: { status: { not: "CANCELLED" } } }, savedBy: true } },
       },
-      _count: { select: { registrations: { where: { status: { not: "CANCELLED" } } }, savedBy: true } }
-    },
-    orderBy: { date: "asc" },
-    take: 8
-  });
+      orderBy: { date: "asc" },
+    })
+  )
+    .filter((e) => !e.isClosed && !hasEnded(e.date, e.details))
+    .map(({ details, ...e }) => {
+      void details;
+      return e;
+    });
 
   if (!user || user.role !== "STUDENT") {
-    return defaultEvents;
+    return allEvents.slice(0, 8);
   }
 
   const studentProfile = await prisma.studentProfile.findUnique({
@@ -240,27 +257,8 @@ export async function getRecommendedEvents(personal = true) {
   });
 
   if (!studentProfile) {
-    return defaultEvents;
+    return allEvents.slice(0, 8);
   }
-
-  const allEvents = await prisma.event.findMany({
-    where: { status: EventStatus.PUBLISHED },
-    include: {
-      category: true,
-      images: true,
-      organizer: {
-        select: {
-          id: true,
-          name: true,
-          image: true,
-          organizerProfile: {
-            select: { college: true, verificationStatus: true }
-          }
-        }
-      },
-      _count: { select: { registrations: { where: { status: { not: "CANCELLED" } } }, savedBy: true } }
-    }
-  });
 
   const collegeUpper = studentProfile.college.toUpperCase();
   let studentCity = "Mumbai";

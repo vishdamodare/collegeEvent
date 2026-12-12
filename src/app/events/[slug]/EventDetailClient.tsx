@@ -1,5 +1,5 @@
 "use client";
-import { isUnlimited } from "@/lib/event-flags";
+import { isEventExpired, isUnlimited } from "@/lib/event-flags";
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { EventDescription } from "@/components/events/EventDescription";
@@ -176,11 +176,8 @@ export function EventDetailClient({
   const [now] = useState(() => Date.now());
   const hideSeats = !!details?.hideSeats;
   const isSoldOut = !hideSeats && seatsLeft <= 0;
-  const isExpired =
-    event.status === "COMPLETED" ||
-    event.status === "CANCELLED" ||
-    event.isClosed ||
-    new Date(details?.endsAt || event.date).getTime() < now;
+  const isExpired = isEventExpired(event, { schedule: { end: details?.endsAt || undefined } }, now);
+  const displayStatus = isExpired && event.status !== "CANCELLED" ? "EXPIRED" : event.status;
 
   const handleLogout = async () => {
     await authClient.signOut();
@@ -309,7 +306,7 @@ export function EventDetailClient({
               <span className="w-2 h-2 rounded-full" style={{ backgroundColor: event.category.color || "var(--color-lime)" }} />
               {event.category.name}
             </span>
-            <StatusBadge status={event.status} />
+            <StatusBadge status={displayStatus} />
           </div>
           <h1 className="mt-3 text-[28px] leading-[1.12] font-anton tracking-tight text-text-main text-balance">{event.title}</h1>
 
@@ -422,7 +419,7 @@ export function EventDetailClient({
                 <span className="w-2 h-2 rounded-full" style={{ backgroundColor: event.category.color || "var(--color-lime)" }} />
                 {event.category.name}
               </span>
-              <StatusBadge status={event.status} />
+              <StatusBadge status={displayStatus} />
             </div>
             <h1 className="text-3xl sm:text-5xl font-anton tracking-tight text-white leading-[1.05] max-w-3xl text-balance">
               {event.title}
