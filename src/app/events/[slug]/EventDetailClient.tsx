@@ -173,8 +173,14 @@ export function EventDetailClient({
   const gallery = event.images.filter((i) => !i.isHero);
   const unlimited = isUnlimited(event.capacity);
   const seatsLeft = event.capacity - event._count.registrations;
+  const [now] = useState(() => Date.now());
   const hideSeats = !!details?.hideSeats;
   const isSoldOut = !hideSeats && seatsLeft <= 0;
+  const isExpired =
+    event.status === "COMPLETED" ||
+    event.status === "CANCELLED" ||
+    event.isClosed ||
+    new Date(details?.endsAt || event.date).getTime() < now;
 
   const handleLogout = async () => {
     await authClient.signOut();
@@ -689,21 +695,7 @@ export function EventDetailClient({
 
                 {/* Registration button block */}
                 <div className="pt-2">
-                  {!session || externalUrl ? (
-                    <button
-                      onClick={handleRegister}
-                      className="w-full btn btn-primary text-center block py-2.5 rounded-xl font-semibold text-sm cursor-pointer"
-                    >
-                      Register Now
-                    </button>
-                  ) : (session.user as { role?: string }).role !== "STUDENT" ? (
-                    <button
-                      disabled
-                      className="w-full btn btn-primary opacity-60 cursor-not-allowed bg-card-hover border border-border text-text-faint py-2.5 rounded-xl text-sm font-semibold"
-                    >
-                      Only Students Can Register
-                    </button>
-                  ) : registered ? (
+                  {registered && session ? (
                     <div className="space-y-3">
                       <div className="flex items-center gap-2 text-emerald-400 font-semibold bg-emerald-500/10 border border-emerald-500/20 px-3 py-2.5 rounded-xl text-sm justify-center">
                         <CheckCircle className="w-4.5 h-4.5" />
@@ -756,21 +748,37 @@ export function EventDetailClient({
                             View Digital Ticket
                           </Link>
                         )}
-                        <button
-                          onClick={handleCancelRegistration}
-                          disabled={isPending}
-                          className="w-full text-center text-xs text-red-400 hover:text-red-300 transition-colors py-1 cursor-pointer bg-transparent border-none outline-none disabled:opacity-50"
-                        >
-                          {isPending ? "Cancelling..." : "Cancel Registration"}
-                        </button>
+                        {!isExpired && (
+                          <button
+                            onClick={handleCancelRegistration}
+                            disabled={isPending}
+                            className="w-full text-center text-xs text-red-400 hover:text-red-300 transition-colors py-1 cursor-pointer bg-transparent border-none outline-none disabled:opacity-50"
+                          >
+                            {isPending ? "Cancelling..." : "Cancel Registration"}
+                          </button>
+                        )}
                       </div>
                     </div>
-                  ) : event.isClosed || new Date(details?.endsAt ?? event.date) < new Date() ? (
+                  ) : isExpired ? (
                     <button
                       disabled
                       className="w-full btn btn-primary opacity-60 cursor-not-allowed bg-card-hover border border-border text-text-faint py-2.5 rounded-xl text-sm font-semibold"
                     >
-                      Registration Closed
+                      Event Expired
+                    </button>
+                  ) : !session || externalUrl ? (
+                    <button
+                      onClick={handleRegister}
+                      className="w-full btn btn-primary text-center block py-2.5 rounded-xl font-semibold text-sm cursor-pointer"
+                    >
+                      Register Now
+                    </button>
+                  ) : (session.user as { role?: string }).role !== "STUDENT" ? (
+                    <button
+                      disabled
+                      className="w-full btn btn-primary opacity-60 cursor-not-allowed bg-card-hover border border-border text-text-faint py-2.5 rounded-xl text-sm font-semibold"
+                    >
+                      Only Students Can Register
                     </button>
                   ) : isSoldOut ? (
                     <button
@@ -863,14 +871,13 @@ export function EventDetailClient({
       {/* Mobile: pinned bar with the price and the one action that matters */}
       {(() => {
         const role = (session?.user as { role?: string } | undefined)?.role;
-        const ended = event.isClosed || new Date(details?.endsAt ?? event.date) < new Date();
         const free = priceLabel(details) === "Free" || !!details?.payAtVenue; // can register on this site
         const base = "ml-auto shrink-0 rounded-xl px-7 py-3.5 text-[15px] font-semibold touch-manipulation";
         let action: React.ReactNode;
         if (registered) {
           action = <a href="#register-card" className={`btn btn-primary ${base}`}>My ticket</a>;
-        } else if (ended || isSoldOut || (!externalUrl && (!free || (session && role !== "STUDENT")))) {
-          const label = ended ? "Closed" : isSoldOut ? "Sold out" : !free ? "Payment soon" : "Students only";
+        } else if (isExpired || isSoldOut || (!externalUrl && (!free || (session && role !== "STUDENT")))) {
+          const label = isExpired ? "Expired" : isSoldOut ? "Sold out" : !free ? "Payment soon" : "Students only";
           action = <span className={`${base} bg-card-hover border border-border text-text-faint`}>{label}</span>;
         } else {
           action = <button type="button" onClick={handleRegister} className={`btn btn-primary cursor-pointer ${base}`}>Register</button>;
