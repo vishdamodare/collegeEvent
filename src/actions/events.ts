@@ -206,6 +206,7 @@ function getCityFromLocation(location: string): string {
   if (!location) return "Mumbai";
   const upper = location.toUpperCase();
   if (upper.includes("PUNE")) return "Pune";
+  if (upper.includes("BENGALURU") || upper.includes("BANGALORE")) return "Bengaluru";
   if (upper.includes("DELHI")) return "Delhi";
   if (upper.includes("PILANI")) return "Pilani";
   if (upper.includes("BOMBAY") || upper.includes("MUMBAI")) return "Mumbai";
@@ -263,6 +264,7 @@ export async function getRecommendedEvents(personal = true) {
   const collegeUpper = studentProfile.college.toUpperCase();
   let studentCity = "Mumbai";
   if (collegeUpper.includes("PUNE")) studentCity = "Pune";
+  else if (collegeUpper.includes("BENGALURU") || collegeUpper.includes("BANGALORE")) studentCity = "Bengaluru";
   else if (collegeUpper.includes("DELHI") || collegeUpper.includes("BITS PILANI")) studentCity = "Delhi";
   else if (collegeUpper.includes("MUMBAI") || collegeUpper.includes("BOMBAY")) studentCity = "Mumbai";
   else if (collegeUpper.includes("PILANI")) studentCity = "Pilani";
@@ -321,6 +323,7 @@ export async function getCategoryRecommendations(personal = true) {
     if (studentProfile) {
       const collegeUpper = studentProfile.college.toUpperCase();
       if (collegeUpper.includes("PUNE")) studentCity = "Pune";
+      else if (collegeUpper.includes("BENGALURU") || collegeUpper.includes("BANGALORE")) studentCity = "Bengaluru";
       else if (collegeUpper.includes("DELHI")) studentCity = "Delhi";
       else if (collegeUpper.includes("PILANI")) studentCity = "Pilani";
       else if (collegeUpper.includes("MUMBAI") || collegeUpper.includes("BOMBAY")) studentCity = "Mumbai";
