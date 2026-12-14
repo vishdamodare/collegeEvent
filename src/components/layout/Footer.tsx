@@ -17,7 +17,7 @@ export function Footer() {
               CollegeEvent
             </Link>
             <p className="text-[var(--color-text-faint)] text-[14px] my-4 max-w-[280px] leading-[1.6]">
-              The platform where students discover, register for, and live campus life across every university.
+              Upcoming college fests, hackathons, and competitions across India.
             </p>
           </div>
 
@@ -55,8 +55,10 @@ export function Footer() {
         </div>
 
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center pt-[26px] border-t border-[var(--color-border)] text-[13px] text-[var(--color-text-faint)] gap-4">
-          <span>© 2026 CollegeEvent. Made for every campus.</span>
-          <span>Built for students, by students.</span>
+          <span>© 2026 CollegeEvent</span>
+          <a href="mailto:supportcollegeevents@gmail.com" className="hover:text-[var(--color-text-main)] transition-colors">
+            supportcollegeevents@gmail.com
+          </a>
         </div>
       </div>
     </footer>

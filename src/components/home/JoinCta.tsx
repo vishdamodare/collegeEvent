@@ -64,11 +64,11 @@ export function JoinCta({ isAuthenticated = false, firstName, ticketCount = 0 }:
   return (
     <section className="py-10 sm:py-14">
       <div className="max-w-[1360px] mx-auto px-4 sm:px-10">
-        <div className="rounded-3xl bg-[var(--color-lime)] text-[#0B0B08] px-5 py-7 sm:px-10 sm:py-10 flex flex-col sm:flex-row sm:items-center justify-between gap-5 sm:gap-6 shadow-[0_24px_60px_-24px_rgba(var(--lime-rgb),0.55)]">
+        <div className="rounded-3xl bg-[var(--color-lime)] text-[#0B0B08] px-5 py-7 sm:px-10 sm:py-10 flex flex-col sm:flex-row sm:items-center justify-between gap-5 sm:gap-6">
           <div>
-            <h2 className="text-[clamp(22px,3vw,34px)]">One account. Every campus fest.</h2>
+            <h2 className="text-[clamp(22px,3vw,34px)]">Keep your tickets and saved events together</h2>
             <p className="mt-2 text-[15px] sm:text-[16px] opacity-90 max-w-[52ch]">
-              Sign up once with Google, register in one tap, and keep all your QR passes in one place.
+              Sign in with Google to shortlist events and store your QR entry passes in one place.
             </p>
           </div>
           <div className="w-full sm:w-auto shrink-0">

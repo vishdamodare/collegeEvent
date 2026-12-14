@@ -13,9 +13,9 @@ export function WhatsAppCard({ className = "" }: { className?: string }) {
       href={WHATSAPP_URL}
       target="_blank"
       rel="noopener noreferrer"
-      className={`group flex flex-col sm:flex-row sm:items-center gap-5 sm:gap-7 rounded-3xl border border-[#25D366]/30 bg-gradient-to-br from-[#25D366]/15 via-[#25D366]/[0.06] to-transparent p-6 sm:p-8 transition hover:border-[#25D366]/60 hover:shadow-[0_12px_40px_-12px_rgba(37,211,102,0.45)] ${className}`}
+      className={`group flex flex-col sm:flex-row sm:items-center gap-5 sm:gap-7 rounded-3xl border border-[#25D366]/30 bg-[#25D366]/[0.08] p-6 sm:p-8 transition hover:border-[#25D366]/60 ${className}`}
     >
-      <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#25D366] text-white shadow-[0_8px_24px_-8px_rgba(37,211,102,0.8)] transition group-hover:scale-105">
+      <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#25D366] text-white transition group-hover:scale-105">
         <WhatsAppIcon />
       </span>
       <span className="min-w-0 flex-1">

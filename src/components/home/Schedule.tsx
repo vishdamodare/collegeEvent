@@ -4,19 +4,7 @@ import { useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import {
-  ArrowRight,
-  Bookmark,
-  CalendarDays,
-  CheckCircle2,
-  LayoutGrid,
-  List,
-  MapPin,
-  Search,
-  Sparkles,
-  Users,
-  X,
-} from "lucide-react";
+import { ArrowRight, Bookmark, CalendarDays, CheckCircle2, LayoutGrid, List, MapPin, Search, Tag, Users, X } from "lucide-react";
 import { motion, useInView, useReducedMotion, useScroll, useSpring } from "framer-motion";
 import { toast } from "sonner";
 import type { Event } from "@/types";
@@ -265,7 +253,7 @@ export function Schedule({
                     : "bg-transparent border-[var(--color-border)] text-[var(--color-text-muted)] hover:border-[var(--color-border-bright)]"
                 }`}
               >
-                <Sparkles className="w-3 h-3" aria-hidden /> Free
+                <Tag className="w-3 h-3" aria-hidden /> Free
               </button>
               <button
                 type="button"
@@ -350,7 +338,7 @@ export function Schedule({
           {hasActiveFilters && (
             <div aria-live="polite" className="pb-2 flex items-center justify-between gap-2 text-[12.5px] text-[var(--color-text-muted)]">
               <span>
-                About <strong className="text-[var(--color-text-main)]">{events.length}</strong>{" "}
+                <strong className="text-[var(--color-text-main)]">{events.length}</strong>{" "}
                 {events.length === 1 ? "result" : "results"}
                 {searchQuery.trim() ? ` for “${searchQuery.trim()}”` : ""}
               </span>
@@ -365,7 +353,7 @@ export function Schedule({
         {events.length === 0 ? (
           <div className="mt-2 rounded-3xl border border-dashed border-[var(--color-border-bright)] bg-[var(--color-card)] px-6 py-12 text-center">
             <Search className="w-9 h-9 mx-auto text-[var(--color-text-faint)] mb-3" aria-hidden />
-            <h2 className="text-[19px] font-bold">No matching events in the spotlight</h2>
+            <h2 className="text-[19px] font-bold">No matching events found</h2>
             <p className="mt-1.5 text-[14.5px] text-[var(--color-text-muted)] max-w-md mx-auto">
               Try clearing a filter, or search the full directory across all campuses and dates.
             </p>

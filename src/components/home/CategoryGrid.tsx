@@ -27,9 +27,9 @@ export function CategoryGrid({ categories }: CategoryGridProps) {
       <div className="max-w-[1360px] mx-auto px-4 sm:px-10">
         <div className="flex items-end justify-between gap-4 mb-5">
           <div>
-            <h2 className="text-[clamp(24px,3.4vw,38px)]">Browse by vibe</h2>
+            <h2 className="text-[clamp(24px,3.4vw,38px)]">Browse by category</h2>
             <p className="mt-1.5 text-[15px] sm:text-[15.5px] text-[var(--color-text-muted)]">
-              Jump straight into the categories active right now.
+              Filter upcoming fests and competitions by track.
             </p>
           </div>
           <Link href="/events" className="shrink-0 text-[13.5px] sm:text-[14.5px] font-semibold text-[var(--color-lime)] hover:underline underline-offset-4">
@@ -46,7 +46,6 @@ export function CategoryGrid({ categories }: CategoryGridProps) {
             >
               <span
                 className="w-11 h-11 rounded-xl flex items-center justify-center text-[20px] shrink-0 bg-[var(--color-bg-elevated)] border border-[var(--color-border)]"
-                style={{ boxShadow: `0 8px 24px -10px ${cat.glow}` }}
                 aria-hidden
               >
                 {cat.icon}

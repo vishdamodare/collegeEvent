@@ -12,6 +12,8 @@ import { auth } from "../src/lib/auth";
 const NO_LIMIT = 1_000_000;
 const ARTIFACT_ROOT =
   "/Users/vish/.gemini/antigravity-cli/brain/a116ca73-7b0e-4f31-990a-1fb38788167c";
+const OFFICIAL_DIR = path.join(ARTIFACT_ROOT, "scratch/official-posters");
+const POSTER_DIR = path.join(ARTIFACT_ROOT, "scratch/posters");
 
 interface CollegeOrganizerSeed {
   college: string;
@@ -148,7 +150,7 @@ const NEW_EVENTS: CompetitionSeed[] = [
     fee: 0,
     externalUrl:
       "https://unstop.com/hackathons/webathon-30-mh-saboo-siddik-college-of-engineering-1842576",
-    posterFile: path.join(ARTIFACT_ROOT, "webathon_3_banner_1797256008439.jpg"),
+    posterFile: path.join(OFFICIAL_DIR, "webathon.bin"),
     shortDescription:
       "Web development hackathon at M.H. Saboo Siddik College of Engineering, Mumbai. Final Event: Jan 21, 2027.",
     description: `WEBATHON 3.0 – M.H. SABOO SIDDIK COLLEGE OF ENGINEERING
@@ -183,7 +185,7 @@ Register Now: https://unstop.com/hackathons/webathon-30-mh-saboo-siddik-college-
     fee: 0,
     externalUrl:
       "https://unstop.com/hackathons/realms-20-national-xr-hackathon-kj-somaiya-college-of-science-commerce-mumbai-maharashtra-1844916",
-    posterFile: path.join(ARTIFACT_ROOT, "realms_2_0_banner_1797256009298.jpg"),
+    posterFile: path.join(OFFICIAL_DIR, "realms.bin"),
     shortDescription:
       "National Extended Reality & VR hackathon at K. J. Somaiya School of Engineering, Mumbai. Jan 17–18, 2027.",
     description: `REALMS 2.0 – NATIONAL XR HACKATHON
@@ -219,7 +221,7 @@ Register Now: https://unstop.com/hackathons/realms-20-national-xr-hackathon-kj-s
     fee: 0,
     externalUrl:
       "https://unstop.com/hackathons/quasar-50-36-hour-international-hackathon-vasantdada-patil-pratishthans-college-of-engineering-and-visual-art-1772406",
-    posterFile: path.join(ARTIFACT_ROOT, "quasar_5_0_1797255864662.jpg"),
+    posterFile: path.join(OFFICIAL_DIR, "quasar.bin"),
     shortDescription:
       "36-hour international hackathon at VPPCOE-VA, Sion, Mumbai. Jan 23–24, 2027.",
     description: `QUASAR 5.0 – 36-HOUR INTERNATIONAL HACKATHON
@@ -255,7 +257,7 @@ Register Now: https://unstop.com/hackathons/quasar-50-36-hour-international-hack
     fee: 0,
     externalUrl:
       "https://unstop.com/hackathons/hacknova27-20-bharati-vidyapeeth-deemed-to-be-university-1772235",
-    posterFile: path.join(ARTIFACT_ROOT, "hacknova_27_2_0_banner_1797256006503.jpg"),
+    posterFile: path.join(OFFICIAL_DIR, "hacknova.bin"),
     shortDescription:
       "Tech innovation hackathon hosted by Bharati Vidyapeeth (Deemed University). Jan 16 – Feb 7, 2027.",
     description: `HACKNOVA '27 2.0
@@ -291,7 +293,7 @@ Register Now: https://unstop.com/hackathons/hacknova27-20-bharati-vidyapeeth-dee
     fee: 0,
     externalUrl:
       "https://unstop.com/hackathons/we4tech-65-webiz-2027-sp-mandalis-prin-l-n-welingkar-institute-of-management-development-research-mumbai-wesc-1849632",
-    posterFile: path.join(ARTIFACT_ROOT, "scratch/posters/we4tech-6-5.png"),
+    posterFile: path.join(POSTER_DIR, "we4tech-6-5.png"),
     shortDescription:
       "Web development & digital innovation competition at WeSchool, Mumbai. Schedule & prizes TBA on official page.",
     description: `WE4TECH 6.5 – WEBIZ 2027
@@ -325,7 +327,7 @@ Check the official registration page for final schedule and eligibility: https:/
     fee: 0,
     externalUrl:
       "https://unstop.com/hackathons/agri-tech-hackathon-2027-24-hours-to-hack-the-harvest-k-j-somaiya-college-of-engineering-kjsce-vidyavihar-1792152",
-    posterFile: path.join(ARTIFACT_ROOT, "scratch/posters/agri-tech-2027.png"),
+    posterFile: path.join(POSTER_DIR, "agri-tech-2027.png"),
     shortDescription:
       "24 hours to hack the harvest — Agri-Tech innovation hackathon at K. J. Somaiya School of Engineering, Mumbai.",
     description: `AGRI-TECH HACKATHON 2027
@@ -358,7 +360,7 @@ Check the official registration page for final schedule and eligibility: https:/
     isFree: true,
     fee: 0,
     externalUrl: "https://unstop.com/hackathons/technova-2027-burhani-college-mumbai-1786992",
-    posterFile: path.join(ARTIFACT_ROOT, "scratch/posters/technova-2027.png"),
+    posterFile: path.join(POSTER_DIR, "technova-2027.png"),
     shortDescription:
       "Technical competitions and student innovation challenge at Burhani College, Mumbai. Event Date: Jan 9, 2027.",
     description: `TECHNOVA 2027
@@ -392,7 +394,7 @@ Register Now: https://unstop.com/hackathons/technova-2027-burhani-college-mumbai
     isFree: true,
     fee: 0,
     externalUrl: "https://techfest.org/",
-    posterFile: path.join(ARTIFACT_ROOT, "scratch/posters/techfest-iitb.png"),
+    posterFile: path.join(POSTER_DIR, "techfest-iitb.png"),
     shortDescription:
       "Robotics, coding, AI, engineering competitions & exhibitions at Techfest, IIT Bombay.",
     description: `TECHFEST 2026 – IIT BOMBAY
@@ -426,7 +428,7 @@ Official Website: https://techfest.org/`,
     isFree: true,
     fee: 0,
     externalUrl: "https://vishwanova.in/",
-    posterFile: path.join(ARTIFACT_ROOT, "scratch/posters/vishwanova-2-0.png"),
+    posterFile: path.join(POSTER_DIR, "vishwanova-2-0.png"),
     shortDescription:
       "National project hackathon & innovation showcase at MIT World Peace University, Pune. Finale: Jan 30, 2027.",
     description: `VISHWANOVA 2.0 – NATIONAL PROJECT HACKATHON
@@ -461,7 +463,7 @@ Register Now: https://vishwanova.in/`,
     fee: 0,
     externalUrl:
       "https://unstop.com/hackathons/smart-mobility-innovation-challenge-2026-army-institute-of-technology-pune-1836830",
-    posterFile: path.join(ARTIFACT_ROOT, "scratch/posters/smart-mobility-2026.png"),
+    posterFile: path.join(POSTER_DIR, "smart-mobility-2026.png"),
     shortDescription:
       "Smart transportation & mobility technology innovation challenge at Army Institute of Technology, Pune.",
     description: `SMART MOBILITY INNOVATION CHALLENGE 2026
@@ -495,7 +497,7 @@ Register Now & Check Dates: https://unstop.com/hackathons/smart-mobility-innovat
     fee: 0,
     externalUrl:
       "https://unstop.com/hackathons/bypass-ctf-army-institute-of-technology-ait-pune-1850647",
-    posterFile: path.join(ARTIFACT_ROOT, "bypass_ctf_1797255860708.jpg"),
+    posterFile: path.join(OFFICIAL_DIR, "bypass-ctf.bin"),
     shortDescription:
       "Cybersecurity & ethical hacking Capture The Flag competition at AIT Pune. Online: Dec 26 · Offline: Jan 23.",
     description: `BYPASS CTF – CAPTURE THE FLAG
@@ -530,7 +532,7 @@ Register Now: https://unstop.com/hackathons/bypass-ctf-army-institute-of-technol
     isFree: true,
     fee: 0,
     externalUrl: "https://techfiesta.pict.edu/registration",
-    posterFile: path.join(ARTIFACT_ROOT, "techfiesta_2027_1797255852735.jpg"),
+    posterFile: path.join(OFFICIAL_DIR, "techfiesta.bin"),
     shortDescription:
       "International Hackathon at PICT Pune. ₹3.5 Lakh+ advertised prize pool. Feb 20–21, 2027.",
     description: `TECHFIESTA 2027 – INTERNATIONAL HACKATHON
@@ -572,7 +574,7 @@ Register Now: https://techfiesta.pict.edu/registration`,
     fee: 0,
     externalUrl:
       "https://unstop.com/hackathons/genesis-6-army-institute-of-technologypune-1836681",
-    posterFile: path.join(ARTIFACT_ROOT, "scratch/posters/genesis-6.png"),
+    posterFile: path.join(POSTER_DIR, "genesis-6.png"),
     shortDescription:
       "National Game Jam and Hackathon at Army Institute of Technology, Pune. Imagine. Develop. Play.",
     description: `GENESIS 6 – NATIONAL GAME JAM AND HACKATHON
@@ -606,7 +608,7 @@ Register Now & Check Dates: https://unstop.com/hackathons/genesis-6-army-institu
     fee: 0,
     externalUrl:
       "https://unstop.com/hackathons/code-red-solutions-2k27-army-institute-of-technology-ait-pune-1801200",
-    posterFile: path.join(ARTIFACT_ROOT, "code_red_2k27_1797255870930.jpg"),
+    posterFile: path.join(OFFICIAL_DIR, "codered.bin"),
     shortDescription:
       "Competitive programming challenge at AIT Pune (Solutions 2K27). Think Fast. Code Smart.",
     description: `CODE RED – SOLUTIONS 2K27
@@ -640,7 +642,7 @@ Register Now: https://unstop.com/hackathons/code-red-solutions-2k27-army-institu
     fee: 0,
     externalUrl:
       "https://unstop.com/hackathons/ethon-solutions-2k27-army-institute-of-technology-pune-1799758",
-    posterFile: path.join(ARTIFACT_ROOT, "ethon_2k27_1797255851740.jpg"),
+    posterFile: path.join(OFFICIAL_DIR, "ethon.bin"),
     shortDescription:
       "Technical problem-solving and programming competition at AIT Pune (Solutions 2K27).",
     description: `ETHON – SOLUTIONS 2K27
@@ -674,7 +676,7 @@ Register Now: https://unstop.com/hackathons/ethon-solutions-2k27-army-institute-
     fee: 0,
     externalUrl:
       "https://unstop.com/hackathons/she-code-solutions-2k27-army-institute-of-technology-pune-1802089",
-    posterFile: path.join(ARTIFACT_ROOT, "she_code_2k27_1797255853701.jpg"),
+    posterFile: path.join(OFFICIAL_DIR, "shecode.bin"),
     shortDescription:
       "Women-in-tech coding opportunity at Army Institute of Technology, Pune (Solutions 2K27).",
     description: `SHE CODE – SOLUTIONS 2K27
@@ -708,7 +710,7 @@ Register Now: https://unstop.com/hackathons/she-code-solutions-2k27-army-institu
     fee: 0,
     externalUrl:
       "https://unstop.com/hackathons/sql-mania-solutions-2k27-army-institute-of-technology-pune-1799761",
-    posterFile: path.join(ARTIFACT_ROOT, "scratch/posters/sql-mania-2k27.png"),
+    posterFile: path.join(POSTER_DIR, "sql-mania-2k27.png"),
     shortDescription:
       "Database and SQL query challenge at Army Institute of Technology, Pune (Solutions 2K27).",
     description: `SQL MANIA – SOLUTIONS 2K27
@@ -743,7 +745,7 @@ Register Now: https://unstop.com/hackathons/sql-mania-solutions-2k27-army-instit
     fee: 0,
     externalUrl:
       "https://unstop.com/hackathons/inceptrix-30-faculty-of-engineering-and-technology-jain-deemed-to-be-university-1794479",
-    posterFile: path.join(ARTIFACT_ROOT, "scratch/posters/inceptrix-3-0.png"),
+    posterFile: path.join(POSTER_DIR, "inceptrix-3-0.png"),
     shortDescription:
       "National-level hackathon at JAIN University FET, Bengaluru. Teams of 4–5, ₹2.5 Lakh prize pool. Feb 19–20, 2027.",
     description: `INCEPTRIX 3.0 – NATIONAL HACKATHON
@@ -784,7 +786,7 @@ Register Now: https://unstop.com/hackathons/inceptrix-30-faculty-of-engineering-
     isFree: true,
     fee: 0,
     externalUrl: "https://dastaan.amrita.edu/",
-    posterFile: path.join(ARTIFACT_ROOT, "dastaan_27_1797255870189.jpg"),
+    posterFile: path.join(OFFICIAL_DIR, "dastaan.bin"),
     shortDescription:
       "Technology, innovation & creative student festival at Amrita School of Engineering, Bengaluru. Jan 29–31, 2027.",
     description: `DASTAAN '27 – NEURAL CHRONICLES
@@ -818,7 +820,7 @@ Official Event Page: https://dastaan.amrita.edu/`,
     isFree: true,
     fee: 0,
     externalUrl: "https://cubycfest.christuniversity.in/",
-    posterFile: path.join(ARTIFACT_ROOT, "cubyc_fest_2027_1797255872707.jpg"),
+    posterFile: path.join(OFFICIAL_DIR, "cubyc.bin"),
     shortDescription:
       "College culture, competitions & student talent at CHRIST University Yeshwanthpur, Bengaluru. Listed: Feb 4–5, 2027.",
     description: `CUBYC FEST 2027
@@ -852,7 +854,7 @@ Official Event Page: https://cubycfest.christuniversity.in/`,
     isFree: true,
     fee: 0,
     externalUrl: "https://devnovate.co/event/hack-with-bangalore-50",
-    posterFile: path.join(ARTIFACT_ROOT, "hack_with_bangalore_5_0_1797255874553.jpg"),
+    posterFile: path.join(OFFICIAL_DIR, "hack-blr.bin"),
     shortDescription:
       "Developer & student builder hackathon in Bengaluru by Devnovate. Event Date: Jan 5, 2027.",
     description: `HACK WITH BANGALORE 5.0
@@ -1037,8 +1039,9 @@ async function ensureCollegeOrganizer(seed: {
       include: { images: true },
     });
 
+    const replaceOfficial = process.argv.includes("--replace-official") && ev.posterFile.startsWith(OFFICIAL_DIR);
     let imageUrl = existing?.images.find((i) => i.isHero)?.url || existing?.images[0]?.url;
-    if (!imageUrl) {
+    if (!imageUrl || replaceOfficial) {
       imageUrl = await uploadBanner(organizer.id, ev.posterFile);
     }
 
@@ -1096,6 +1099,9 @@ async function ensureCollegeOrganizer(seed: {
     };
 
     if (existing) {
+      if (replaceOfficial && existing.images.length > 0) {
+        await prisma.eventImage.deleteMany({ where: { eventId: existing.id } });
+      }
       await prisma.event.update({
         where: { id: existing.id },
         data: {
@@ -1110,7 +1116,9 @@ async function ensureCollegeOrganizer(seed: {
           teamMaxSize: maxTeam,
           categoryId,
           details,
-          ...(existing.images.length === 0 ? { images: { create: { url: imageUrl, isHero: true } } } : {}),
+          ...(existing.images.length === 0 || replaceOfficial
+            ? { images: { create: { url: imageUrl, isHero: true } } }
+            : {}),
         },
       });
       console.log("updated:", ev.slug, imageUrl);

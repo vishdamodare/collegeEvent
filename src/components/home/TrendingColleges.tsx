@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, CheckCircle2, ChevronRight, GraduationCap, Sparkles, Star } from "lucide-react";
+import { ArrowRight, CheckCircle2, ChevronRight, GraduationCap, Star } from "lucide-react";
 import { motion, useReducedMotion } from "framer-motion";
 
 export interface College {
@@ -61,17 +61,14 @@ export function CollegeCard({ college }: { college: College }) {
 
         <div className="absolute top-3 left-3 right-3 z-[2] flex flex-wrap gap-1.5">
           {live && (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-black/60 backdrop-blur px-2.5 py-1 text-[11px] font-bold text-white">
-              <span className="relative flex w-2 h-2">
-                <span className="absolute inline-flex w-full h-full rounded-full bg-emerald-400 opacity-75 animate-ping" />
-                <span className="relative inline-flex w-2 h-2 rounded-full bg-emerald-400" />
-              </span>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-black/65 backdrop-blur px-2.5 py-1 text-[11px] font-bold text-white">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" aria-hidden />
               {college.events} live
             </span>
           )}
           {college.tag && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-[#F3D77A] via-[#FFF4D6] to-[#E8B923] px-2.5 py-1 text-[11px] font-extrabold text-[#7C282F] shadow-md">
-              <Sparkles className="w-3 h-3" aria-hidden /> {college.tag}
+            <span className="inline-flex items-center rounded-full bg-[var(--color-marigold)] px-2.5 py-1 text-[11px] font-bold text-[#0B0B08]">
+              {college.tag}
             </span>
           )}
         </div>
@@ -117,11 +114,11 @@ export function CollegeCard({ college }: { college: College }) {
             <div className="flex items-center gap-3 text-[12.5px] text-[var(--color-text-muted)]">
               <span>
                 <strong className="text-[var(--color-text-main)]">{college.events}</strong>{" "}
-                {college.events === "1" ? "live" : "live"}
+                {eventCount === 1 ? "event" : "events"}
               </span>
               <span aria-hidden className="text-[var(--color-border-bright)]">·</span>
               <span>
-                <strong className="text-[var(--color-text-main)]">{college.registrations}</strong> reg.
+                <strong className="text-[var(--color-text-main)]">{college.registrations}</strong> registered
               </span>
             </div>
           ) : (
@@ -269,7 +266,6 @@ export function TrendingColleges({ colleges }: TrendingCollegesProps) {
                             </span>
                           ) : college.tag ? (
                             <span className="inline-flex items-center gap-1 font-semibold text-[var(--color-text-muted)] truncate">
-                              <Sparkles className="w-3 h-3 text-amber-500 shrink-0" aria-hidden />
                               <span className="truncate">{college.tag}</span>
                             </span>
                           ) : (

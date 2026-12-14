@@ -1,4 +1,4 @@
-import { Building2, GraduationCap } from "lucide-react";
+import { Building2 } from "lucide-react";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { CollegeCard } from "@/components/home/TrendingColleges";
@@ -15,15 +15,12 @@ export default async function CollegesDirectoryPage() {
 
       <main className="flex-1 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-[110px] sm:pt-32 pb-16 space-y-12">
         {/* Header */}
-        <div className="text-center space-y-4 max-w-3xl mx-auto">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-[var(--color-lime)]/30 bg-[var(--color-lime)]/10 text-[var(--color-lime)] text-[12px] font-bold uppercase tracking-wider">
-            <GraduationCap className="w-4 h-4" /> Partner Network
-          </div>
+        <div className="text-center space-y-3 max-w-3xl mx-auto">
           <h1 className="text-4xl sm:text-5xl font-anton uppercase tracking-wider text-text-main">
-            Participating Colleges & Host Institutions
+            Host Colleges &amp; Institutions
           </h1>
           <p className="text-base text-text-muted leading-relaxed">
-            Discover premier campus fests, hackathons, and cultural events organized by top engineering, medical, and degree institutions.
+            Explore participating campuses and their upcoming fests, hackathons, and competitions.
           </p>
         </div>
 
