@@ -30,6 +30,9 @@
 }
 
 :root {
+  color-scheme: dark;
+  --autofill-bg: var(--color-bg-elevated);
+  --search-surface: var(--color-bg-elevated);
   --hero-shade: 5,5,5;
   /* Always-dark overlay for photo banners that carry white text (both themes) */
   --hero-ink: 10,10,10;
@@ -58,6 +61,9 @@
 }
 
 [data-theme="light"] {
+  color-scheme: light;
+  --autofill-bg: #FFFFFF;
+  --search-surface: #FFFFFF;
   --hero-shade: 250,250,248;
   --color-background: #FAFAF8 !important;
   --color-foreground: #0E0E0C !important;
@@ -110,6 +116,9 @@
   --color-text-faint: #8189A6;
 }
 [data-palette="spidey"][data-theme="light"] {
+  color-scheme: light;
+  --autofill-bg: #FFFFFF;
+  --search-surface: #FFFFFF;
   --hero-shade: 247,248,252;
   --color-background: #F7F8FC !important;
   --color-foreground: #0A1024 !important;
@@ -348,6 +357,24 @@ h4, h5, .logo, .fc-title {
 .form-input:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+/* Keep autofilled inputs legible and themed across dark & light modes (avoid bright UA fill boxes) */
+:is(input, textarea, select):is(:autofill, :-webkit-autofill) {
+  box-shadow:
+    inset 0 0 0 1px rgba(var(--lime-rgb), 0.35),
+    inset 0 0 0 100vmax var(--autofill-bg, var(--color-bg-elevated));
+  -webkit-text-fill-color: var(--color-text-main);
+  caret-color: var(--color-text-main);
+}
+.input-seamless:is(:autofill, :-webkit-autofill) {
+  box-shadow: inset 0 0 0 100vmax var(--search-surface, var(--color-bg-elevated));
+  -webkit-text-fill-color: var(--color-text-main);
+  caret-color: var(--color-text-main);
+}
+input[type="search"]::-webkit-search-decoration,
+input[type="search"]::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
 }
 select.form-input {
   appearance: none;

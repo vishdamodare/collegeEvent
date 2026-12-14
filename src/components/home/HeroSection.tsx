@@ -181,7 +181,7 @@ export function HeroSection({
             aria-label="Search campus events"
             className="mt-3.5 sm:mt-5 max-w-[560px] mx-auto lg:mx-0"
           >
-            <div className="relative flex items-center h-[48px] sm:h-[52px] rounded-full border border-[var(--color-border-bright)] bg-[var(--color-card)] pl-4 pr-1.5 shadow-[0_6px_24px_-10px_rgba(0,0,0,0.35)] focus-within:border-[var(--color-lime)] focus-within:ring-2 focus-within:ring-[var(--color-lime)]/20 transition-all">
+            <div className="relative flex items-center h-[48px] sm:h-[52px] rounded-full border border-[var(--color-border-bright)] bg-[var(--search-surface)] pl-4 pr-1.5 shadow-[0_6px_24px_-10px_rgba(0,0,0,0.35)] focus-within:border-[var(--color-lime)] focus-within:ring-2 focus-within:ring-[var(--color-lime)]/20 transition-all overflow-hidden">
               <Search className="w-[18px] h-[18px] text-[var(--color-text-faint)] shrink-0 pointer-events-none" aria-hidden />
               <label htmlFor="hero-event-search" className="sr-only">
                 Search events, hackathons, or colleges
@@ -189,10 +189,14 @@ export function HeroSection({
               <input
                 id="hero-event-search"
                 type="search"
+                enterKeyHint="search"
+                autoComplete="off"
+                autoCorrect="off"
+                spellCheck={false}
                 value={searchQuery}
                 onChange={(e) => onSearchChange(e.target.value)}
                 placeholder="Search fests, hackathons, colleges..."
-                className="w-full bg-transparent px-3 py-2 text-[16px] sm:text-[15px] text-[var(--color-text-main)] placeholder:text-[var(--color-text-faint)] focus:outline-none min-w-0"
+                className="input-seamless w-full bg-transparent px-3 py-2 text-[16px] sm:text-[15px] text-[var(--color-text-main)] placeholder:text-[var(--color-text-faint)] focus:outline-none min-w-0 rounded-full"
               />
               {searchQuery && (
                 <button

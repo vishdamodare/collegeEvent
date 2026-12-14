@@ -52,11 +52,13 @@ export function SearchBar({
     >
       <Search className="absolute z-10 left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-text-faint pointer-events-none" />
       <input
-        type="text"
+        type="search"
+        enterKeyHint="search"
+        autoComplete="off"
         value={value}
         onChange={handleChange}
         placeholder={placeholder}
-        className="w-full pl-11 pr-10 py-3 bg-card border border-border rounded-xl text-sm text-text-main placeholder:text-text-faint focus:outline-none focus:border-lime/50 focus:ring-1 focus:ring-lime/20 transition-all backdrop-blur-sm"
+        className="input-seamless w-full pl-11 pr-10 py-3 bg-[var(--search-surface)] border border-border rounded-xl text-sm text-text-main placeholder:text-text-faint focus:outline-none focus:border-lime/50 focus:ring-1 focus:ring-lime/20 transition-all"
       />
       {value && (
         <button

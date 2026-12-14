@@ -68,6 +68,7 @@ export default function RootLayout({
     // data-palette="spidey" is the Spider-Man trial; delete it to restore the lime theme
     <html lang="en-IN" data-palette="spidey" data-scroll-behavior="smooth" suppressHydrationWarning>
       <head>
+        <meta name="color-scheme" content="dark light" />
         <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-KJFFZVSS" />
         <script
           dangerouslySetInnerHTML={{
@@ -87,6 +88,7 @@ export default function RootLayout({
               (function() {
                 let theme = 'dark'; try { theme = localStorage.getItem('theme') || 'dark'; } catch (e) {}
                 document.documentElement.setAttribute('data-theme', theme);
+                document.documentElement.style.colorScheme = theme === 'light' ? 'light' : 'dark';
               })()
             `,
           }}
