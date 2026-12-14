@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { KeyRound } from "lucide-react";
 import { AuthCard } from "@/components/auth/AuthCard";
 import { forgotPasswordAction } from "@/actions/auth/forgotPassword";
 
@@ -30,8 +31,8 @@ export default function ForgotPasswordPage() {
   return (
     <AuthCard>
       <div className="mb-8">
-        <div className="w-12 h-12 rounded-[16px] bg-[var(--color-lime)]/10 text-[var(--color-lime)] flex items-center justify-center text-[24px] mb-6 border border-[var(--color-lime)]/20 shadow-[0_0_20px_rgba(215,255,61,0.15)]">
-          🔑
+        <div className="w-12 h-12 rounded-[16px] bg-[var(--color-lime)]/10 text-[var(--color-lime)] flex items-center justify-center mb-6 border border-[var(--color-lime)]/20">
+          <KeyRound className="w-6 h-6" aria-hidden />
         </div>
         <h2 className="text-[28px] font-anton uppercase tracking-tight mb-2">
           Forgot Password?

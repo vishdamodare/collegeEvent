@@ -734,7 +734,8 @@ export function CheckInClient({ demoTickets }: CheckInClientProps) {
             <div className="border-t border-border pt-4 flex flex-col sm:flex-row gap-3">
               {scannedDetails.registration.checkInStatus === "CHECKED_IN" ? (
                 <div className="w-full p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-300 text-xs font-semibold text-center">
-                  ⚠️ This pass was already checked in on {scannedDetails.registration.checkedInAt ? format(new Date(scannedDetails.registration.checkedInAt), "MMM d 'at' h:mm a") : "an earlier scan"} by {scannedDetails.registration.checkedInByName || "Organizer"}.
+                  <AlertTriangle className="inline w-4 h-4 mr-1.5 -mt-0.5" aria-hidden />
+                  This pass was already checked in on {scannedDetails.registration.checkedInAt ? format(new Date(scannedDetails.registration.checkedInAt), "MMM d 'at' h:mm a") : "an earlier scan"} by {scannedDetails.registration.checkedInByName || "Organizer"}.
                 </div>
               ) : (
                 <button

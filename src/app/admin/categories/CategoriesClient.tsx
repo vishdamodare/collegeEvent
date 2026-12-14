@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Plus, Tag, Search, Archive, Trash2, Edit, X, Save, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { createCategory, updateCategory, archiveCategory } from "@/actions/admin";
+import { CategoryIcon } from "@/components/shared/CategoryIcon";
 
 interface CategoriesClientProps {
   initialCategories: Array<{
@@ -29,7 +30,7 @@ export function CategoriesClient({ initialCategories }: CategoriesClientProps) {
 
   // Form State
   const [name, setName] = useState("");
-  const [icon, setIcon] = useState("📌");
+  const [icon, setIcon] = useState("tag");
   const [description, setDescription] = useState("");
   const [color, setColor] = useState("#DC2229");
 
@@ -46,7 +47,7 @@ export function CategoriesClient({ initialCategories }: CategoriesClientProps) {
         setShowCreateModal(false);
         // Reset form
         setName("");
-        setIcon("📌");
+        setIcon("tag");
         setDescription("");
         setColor("#DC2229");
         router.refresh();
@@ -152,7 +153,9 @@ export function CategoriesClient({ initialCategories }: CategoriesClientProps) {
                     </div>
                   ) : (
                     <div className="flex items-center gap-3">
-                      <span className="text-2xl shrink-0">{cat.icon || "📌"}</span>
+                      <span className="w-9 h-9 rounded-lg bg-lime/10 border border-lime/20 flex items-center justify-center text-lime shrink-0">
+                        <CategoryIcon slug={cat.slug} className="w-4.5 h-4.5" />
+                      </span>
                       <div>
                         <h3 className="font-semibold text-text-main text-base font-archivo truncate max-w-[150px]">
                           {cat.name}
@@ -226,7 +229,7 @@ export function CategoriesClient({ initialCategories }: CategoriesClientProps) {
                           onClick={() => {
                             setEditingId(cat.id);
                             setName(cat.name);
-                            setIcon(cat.icon || "📌");
+                            setIcon(cat.icon || cat.slug || "tag");
                             setDescription(cat.description || "");
                             setColor(cat.color || "#DC2229");
                           }}
@@ -293,7 +296,7 @@ export function CategoriesClient({ initialCategories }: CategoriesClientProps) {
               <div className="grid grid-cols-3 gap-3">
                 <div className="col-span-1">
                   <label className="block text-xs font-bold uppercase tracking-wider text-text-faint mb-1.5">
-                    Emoji / Icon
+                    Icon Key
                   </label>
                   <input
                     type="text"

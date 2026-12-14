@@ -1,14 +1,15 @@
 "use client";
 
 import Link from "next/link";
+import { AlertTriangle } from "lucide-react";
 import { AuthCard } from "@/components/auth/AuthCard";
 
 export default function UnauthorizedPage() {
   return (
     <AuthCard>
       <div className="py-6 flex flex-col items-center text-center">
-        <div className="w-16 h-16 rounded-full bg-red-500/20 text-red-400 border border-red-500/30 flex items-center justify-center text-[32px] mb-6 shadow-[0_0_20px_rgba(239,68,68,0.2)]">
-          ⚠️
+        <div className="w-16 h-16 rounded-full bg-red-500/20 text-red-400 border border-red-500/30 flex items-center justify-center mb-6">
+          <AlertTriangle className="w-7 h-7" aria-hidden />
         </div>
         <h2 className="text-[26px] font-anton uppercase mb-2">Access Denied</h2>
         <p className="text-[14.5px] text-text-muted mb-8 max-w-xs leading-relaxed">

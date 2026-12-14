@@ -3,6 +3,7 @@
 import { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
+import { RefreshCw } from "lucide-react";
 import { AuthCard } from "@/components/auth/AuthCard";
 import { resetPasswordAction } from "@/actions/auth/resetPassword";
 
@@ -48,8 +49,8 @@ function ResetPasswordContent() {
   return (
     <AuthCard>
       <div className="mb-8">
-        <div className="w-12 h-12 rounded-[16px] bg-[var(--color-lime)]/10 text-[var(--color-lime)] flex items-center justify-center text-[24px] mb-6 border border-[var(--color-lime)]/20 shadow-[0_0_20px_rgba(215,255,61,0.15)]">
-          🔄
+        <div className="w-12 h-12 rounded-[16px] bg-[var(--color-lime)]/10 text-[var(--color-lime)] flex items-center justify-center mb-6 border border-[var(--color-lime)]/20">
+          <RefreshCw className="w-6 h-6" aria-hidden />
         </div>
         <h2 className="text-[28px] font-anton uppercase tracking-tight mb-2">
           Reset Password

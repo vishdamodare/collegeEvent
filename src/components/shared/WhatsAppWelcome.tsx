@@ -94,7 +94,7 @@ export function WhatsAppWelcomeView({ open, onClose: close }: { open: boolean; o
                     </motion.span>
                   </span>
                   <span className="min-w-0 pr-8">
-                    <span className="block text-[11px] font-extrabold tracking-[0.16em] text-white/90">WELCOME TO COLLEGEEVENT 🎉</span>
+                    <span className="block text-[11px] font-extrabold tracking-[0.16em] text-white/90">COLLEGEEVENT UPDATES</span>
                     <span className="mt-1 block font-archivo text-[22px] font-extrabold leading-[1.1] text-white">Join our WhatsApp community</span>
                   </span>
                 </div>

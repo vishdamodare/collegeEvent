@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { ArrowUpRight, Flame } from "lucide-react";
+import { CategoryIcon } from "@/components/shared/CategoryIcon";
 
 interface Category {
   name: string;
@@ -45,10 +46,10 @@ export function CategoryGrid({ categories }: CategoryGridProps) {
               className="group shrink-0 snap-start w-[216px] sm:w-auto rounded-2xl border border-[var(--color-border)] bg-[var(--color-card)] p-3.5 sm:p-4 hover:-translate-y-0.5 hover:border-[var(--color-lime)]/50 hover:bg-[var(--color-card-hover)] hover:shadow-[0_12px_28px_-14px_rgba(var(--lime-rgb),0.25)] transition-all flex items-center gap-3.5"
             >
               <span
-                className="w-11 h-11 rounded-xl flex items-center justify-center text-[20px] shrink-0 bg-[var(--color-bg-elevated)] border border-[var(--color-border)]"
+                className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0 bg-[var(--color-bg-elevated)] border border-[var(--color-border)] text-[var(--color-lime)]"
                 aria-hidden
               >
-                {cat.icon}
+                <CategoryIcon slug={cat.slug} className="w-5 h-5" />
               </span>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1.5">

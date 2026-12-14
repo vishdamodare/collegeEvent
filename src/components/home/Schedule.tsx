@@ -9,6 +9,7 @@ import { motion, useInView, useReducedMotion, useScroll, useSpring } from "frame
 import { toast } from "sonner";
 import type { Event } from "@/types";
 import { SaveButton } from "@/components/shared/SaveButton";
+import { CategoryIcon } from "@/components/shared/CategoryIcon";
 
 export interface DiscoveryCategory {
   name: string;
@@ -233,7 +234,7 @@ export function Schedule({
                       : "text-[var(--color-text-muted)] hover:text-[var(--color-text-main)]"
                   }`}
                 >
-                  <span className="text-[13px]" aria-hidden>{cat.icon}</span>
+                  <CategoryIcon slug={cat.slug} className="w-3.5 h-3.5 shrink-0" />
                   <span>{cat.name}</span>
                 </button>
               );

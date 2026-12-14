@@ -197,7 +197,7 @@ export async function createEvent(data: EventFormData) {
       const cat = await prisma.category.upsert({
         where: { slug },
         update: {},
-        create: { name, slug, icon: "🏷️", description: `${name} events`, color: "#DC2229" },
+        create: { name, slug, icon: slug, description: `${name} events`, color: "#DC2229" },
       });
       categoryId = cat.id;
     }
@@ -275,7 +275,7 @@ export async function updateEvent(id: string, data: EventFormData) {
       const cat = await prisma.category.upsert({
         where: { slug },
         update: {},
-        create: { name, slug, icon: "🏷️", description: `${name} events`, color: "#DC2229" },
+        create: { name, slug, icon: slug, description: `${name} events`, color: "#DC2229" },
       });
       categoryId = cat.id;
     }

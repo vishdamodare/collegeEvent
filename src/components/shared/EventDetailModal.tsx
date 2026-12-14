@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Image from "next/image";
-import { ArrowLeft, Share2 } from "lucide-react";
+import { ArrowLeft, Building2, CalendarDays, MapPin, Share2, Users } from "lucide-react";
 import { toast } from "sonner";
 import { Event, CollegeInfo } from "@/types";
 import { cn } from "@/utils/cn";
@@ -107,10 +107,10 @@ export function EventDetailModal({ isOpen, onClose, event, collegeInfo, onRegist
               </h1>
 
               <div className="flex flex-wrap gap-2 mb-6 sm:mb-8">
-                <span className="meta-chip !text-[12.5px] !py-1.5 !px-3">🏫 <b>{event.college}</b></span>
-                <span className="meta-chip !text-[12.5px] !py-1.5 !px-3">📅 <b>{event.date}</b></span>
-                <span className="meta-chip !text-[12.5px] !py-1.5 !px-3">📍 <b>{event.venue}</b></span>
-                <span className="meta-chip !text-[12.5px] !py-1.5 !px-3">👥 <b>{event.participants}</b></span>
+                <span className="meta-chip !text-[12.5px] !py-1.5 !px-3"><Building2 className="w-3.5 h-3.5 text-[var(--color-lime)] shrink-0" aria-hidden /> <b>{event.college}</b></span>
+                <span className="meta-chip !text-[12.5px] !py-1.5 !px-3"><CalendarDays className="w-3.5 h-3.5 text-[var(--color-lime)] shrink-0" aria-hidden /> <b>{event.date}</b></span>
+                <span className="meta-chip !text-[12.5px] !py-1.5 !px-3"><MapPin className="w-3.5 h-3.5 text-[var(--color-lime)] shrink-0" aria-hidden /> <b>{event.venue}</b></span>
+                <span className="meta-chip !text-[12.5px] !py-1.5 !px-3"><Users className="w-3.5 h-3.5 text-[var(--color-lime)] shrink-0" aria-hidden /> <b>{event.participants}</b></span>
               </div>
 
               <EventDescription
@@ -135,8 +135,9 @@ export function EventDetailModal({ isOpen, onClose, event, collegeInfo, onRegist
                     </div>
                     <div className="min-w-0">
                       <h4 className="text-[18px] font-bold font-archivo leading-tight">{event.college}</h4>
-                      <div className="text-[13px] text-[var(--color-text-faint)] mt-1">
-                        📍 {collegeInfo.loc} · Est. {collegeInfo.founded}
+                      <div className="text-[13px] text-[var(--color-text-faint)] mt-1 flex items-center gap-1">
+                        <MapPin className="w-3.5 h-3.5 shrink-0" aria-hidden />
+                        <span>{collegeInfo.loc} · Est. {collegeInfo.founded}</span>
                       </div>
                     </div>
                   </div>

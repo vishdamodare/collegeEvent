@@ -461,19 +461,6 @@ export async function getCategoryRecommendations(personal = true) {
     }
   });
 
-  const icons: Record<string, string> = {
-    ai: "🤖",
-    technical: "💻",
-    hackathon: "🏆",
-    sports: "⚽",
-    dance: "💃",
-    music: "🎵",
-    robotics: "⚙️",
-    gaming: "🎮",
-    startup: "🚀",
-    cultural: "🎭",
-  };
-
   const list = categories.map(cat => {
     const liveEvents = cat.events.length;
 
@@ -498,7 +485,7 @@ export async function getCategoryRecommendations(personal = true) {
       id: cat.id,
       name: cat.name,
       slug: cat.slug,
-      icon: icons[cat.slug] || cat.icon || "🏷️",
+      icon: cat.slug,
       liveEvents,
       nearestCity: `Mostly in ${topCity}`,
       trending: isTrending,

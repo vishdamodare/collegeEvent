@@ -98,7 +98,7 @@ export async function HomePage({ personal }: { personal: boolean }) {
   const categories = dbCategories.map((cat) => ({
     name: cat.name,
     count: `${cat.liveEvents} event${cat.liveEvents !== 1 ? "s" : ""}`,
-    icon: cat.icon || "📌",
+    icon: cat.slug,
     glow: colorToGlow(cat.color),
     slug: cat.slug,
     nearestCity: cat.nearestCity,

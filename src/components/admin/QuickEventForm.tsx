@@ -341,8 +341,8 @@ export function QuickEventForm({ categories, initial }: { categories: Category[]
       }
       toast.success(
         editing
-          ? mode === "PUBLISHED" ? "Published! Your event is live 🎉" : "Changes saved."
-          : status === "PUBLISHED" ? "Your event is live! 🎉" : "Draft saved. Publish it whenever you're ready."
+          ? mode === "PUBLISHED" ? "Published! Your event is live." : "Changes saved."
+          : status === "PUBLISHED" ? "Your event is live." : "Draft saved. Publish it whenever you're ready."
       );
       router.push("/admin/events");
       router.refresh();

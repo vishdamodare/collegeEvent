@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Loader2 } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Clock, Loader2, ShieldAlert } from "lucide-react";
 import { AuthCard } from "@/components/auth/AuthCard";
 import { authClient } from "@/lib/auth-client";
 import { getMyApprovalStatus, type ApprovalStatus } from "@/actions/auth/approvalStatus";
@@ -51,20 +51,20 @@ export default function PendingApprovalPage() {
     };
   }, [check]);
 
-  const copy: Record<string, { icon: string; title: string; body: string }> = {
+  const copy: Record<string, { icon: React.ReactNode; title: string; body: string }> = {
     PENDING: {
-      icon: "⏳",
+      icon: <Clock className="w-7 h-7" aria-hidden />,
       title: "Pending Approval",
       body: "Your application has been received and our team is reviewing it now. Approval usually takes just a few minutes. Stay on this page: it updates by itself and takes you straight in the moment you are approved.",
     },
-    APPROVED: { icon: "✅", title: "You're approved", body: "Taking you to your dashboard…" },
+    APPROVED: { icon: <CheckCircle2 className="w-7 h-7" aria-hidden />, title: "You're approved", body: "Taking you to your dashboard…" },
     REJECTED: {
-      icon: "⚠️",
+      icon: <AlertTriangle className="w-7 h-7" aria-hidden />,
       title: "Not approved",
       body: "Your organizer application was not approved. If you think this is a mistake, please contact support.",
     },
     BLOCKED: {
-      icon: "⛔",
+      icon: <ShieldAlert className="w-7 h-7" aria-hidden />,
       title: "Account suspended",
       body: "Your organizer account has been suspended. Please contact support.",
     },
