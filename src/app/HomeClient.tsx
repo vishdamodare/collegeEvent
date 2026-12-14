@@ -1,8 +1,9 @@
 "use client";
 
 import type { ComponentProps } from "react";
-
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { HeroSection } from "@/components/home/HeroSection";
@@ -13,36 +14,79 @@ import { JoinCta } from "@/components/home/JoinCta";
 import { EventDetailModal } from "@/components/shared/EventDetailModal";
 import { AboutSection } from "@/components/home/AboutSection";
 import { ContactSection } from "@/components/home/ContactSection";
-import { Event } from "@/types";
-import { useRouter } from "next/navigation";
-import { toast } from "sonner";
+import { fuzzyRank } from "@/lib/fuzzy";
 import { authClient, signInWithGoogle } from "@/lib/auth-client";
+import type { Event, StudentPassPreview } from "@/types";
 
 interface HomeClientProps {
   events: Event[];
   categories: ComponentProps<typeof CategoryGrid>["categories"];
   colleges: ComponentProps<typeof TrendingColleges>["colleges"];
   qr: string;
+  studentContext?: {
+    firstName: string;
+    college: string | null;
+    savedIds: string[];
+    registeredIds: string[];
+    ticketCount: number;
+    nextPass: StudentPassPreview | null;
+  } | null;
 }
 
-export function HomeClient({ events, categories, colleges, qr }: HomeClientProps) {
+export function HomeClient({ events, categories, colleges, qr, studentContext }: HomeClientProps) {
   const router = useRouter();
   const [detailEventId, setDetailEventId] = useState<string | null>(null);
+
+  // Interactive discovery state (instant client-side filtering)
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState("");
+  const [onlyFree, setOnlyFree] = useState(false);
+  const [onlyTeam, setOnlyTeam] = useState(false);
+  const [onlyThisWeek, setOnlyThisWeek] = useState(false);
 
   const { data: session } = authClient.useSession();
   const isAuthenticated = !!session;
 
-  // Backstop for the cached logged-out homepage: the server (app/home-live) redirects staff, but a client-side
-  // navigation can reuse a copy of "/" cached before login. Role is a Better Auth additionalField (not in the client type).
+  // Backstop for cached logged-out homepage
   const role = (session?.user as { role?: string } | undefined)?.role;
   useEffect(() => {
     if (role === "SUPER_ADMIN") router.replace("/superadmin");
     else if (role === "ORGANIZER") router.replace("/admin");
   }, [role, router]);
 
+  const filteredEvents = useMemo(() => {
+    let pool = events.filter((ev) => {
+      if (selectedCategory && ev.categorySlug !== selectedCategory) return false;
+      if (onlyFree && !ev.isFree) return false;
+      if (onlyTeam && ev.eventType !== "TEAM") return false;
+      if (onlyThisWeek && !ev.isThisWeek) return false;
+      return true;
+    });
+
+    if (searchQuery.trim()) {
+      pool = fuzzyRank(pool, searchQuery, (ev) => [
+        { text: ev.title, weight: 2 },
+        { text: ev.cat, weight: 1.2 },
+        ev.college,
+        ev.venue,
+        ev.organizerName,
+        { text: ev.sub, weight: 0.4 },
+      ]);
+    }
+
+    return pool;
+  }, [events, selectedCategory, onlyFree, onlyTeam, onlyThisWeek, searchQuery]);
+
+  const clearAllFilters = () => {
+    setSearchQuery("");
+    setSelectedCategory("");
+    setOnlyFree(false);
+    setOnlyTeam(false);
+    setOnlyThisWeek(false);
+  };
+
   const detailEvent = detailEventId ? events.find((e) => e.id === detailEventId) || null : null;
 
-  // "View" opens the event's full page (banner, time, fee, prizes, rules, registration). The small popup is only a fallback for an event with no page address.
   const openDetails = (id: string) => {
     const slug = events.find((e) => e.id === id)?.slug;
     if (slug) router.push(`/events/${slug}`);
@@ -56,7 +100,6 @@ export function HomeClient({ events, categories, colleges, qr }: HomeClientProps
     if (isAuthenticated) {
       router.push(target);
     } else {
-      // Logged out: Google first, then straight back to this event's registration
       signInWithGoogle(target).then(({ error }) => {
         if (error) toast.error(error.message || "Couldn't reach Google sign-in. Please try again.");
       });
@@ -69,34 +112,62 @@ export function HomeClient({ events, categories, colleges, qr }: HomeClientProps
   };
 
   return (
-    <main className="min-h-screen bg-[var(--color-background)] text-[var(--color-text-main)]">
-      <Navbar
-        isAuthenticated={isAuthenticated}
-        onLogout={handleLogout}
-      />
+    <div className="min-h-screen bg-[var(--color-background)] text-[var(--color-text-main)]">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[2000] focus:rounded-xl focus:bg-[var(--color-lime)] focus:px-4 focus:py-2.5 focus:text-sm focus:font-bold focus:text-white"
+      >
+        Skip to main content
+      </a>
 
-      <HeroSection
-        events={events}
-        campuses={colleges.map((c) => c.short ?? c.name)}
-        qr={qr}
-        onOpenDetails={openDetails}
-        onOpenRegister={handleRegisterClick}
-      />
+      <Navbar isAuthenticated={isAuthenticated} onLogout={handleLogout} />
 
-      <Schedule
-        events={events}
-        onOpenDetails={openDetails}
-      />
+      <main id="main-content">
+        <HeroSection
+          events={events}
+          campusCount={colleges.length}
+          qr={qr}
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+          matchCount={filteredEvents.length}
+          studentContext={studentContext}
+          onOpenDetails={openDetails}
+          onOpenRegister={handleRegisterClick}
+        />
 
-      <CategoryGrid categories={categories} />
+        <Schedule
+          events={filteredEvents}
+          totalEventsCount={events.length}
+          categories={categories}
+          selectedCategory={selectedCategory}
+          onSelectCategory={setSelectedCategory}
+          onlyFree={onlyFree}
+          onToggleFree={() => setOnlyFree((v) => !v)}
+          onlyTeam={onlyTeam}
+          onToggleTeam={() => setOnlyTeam((v) => !v)}
+          onlyThisWeek={onlyThisWeek}
+          onToggleThisWeek={() => setOnlyThisWeek((v) => !v)}
+          searchQuery={searchQuery}
+          onClearAll={clearAllFilters}
+          isAuthenticated={isAuthenticated}
+          onOpenDetails={openDetails}
+          onOpenRegister={handleRegisterClick}
+        />
 
-      <TrendingColleges colleges={colleges} />
+        <CategoryGrid categories={categories} />
 
-      {!isAuthenticated && <JoinCta />}
+        <TrendingColleges colleges={colleges} />
 
-      <AboutSection />
+        <JoinCta
+          isAuthenticated={isAuthenticated}
+          firstName={studentContext?.firstName}
+          ticketCount={studentContext?.ticketCount}
+        />
 
-      <ContactSection />
+        <AboutSection />
+
+        <ContactSection />
+      </main>
 
       <Footer />
 
@@ -108,6 +179,6 @@ export function HomeClient({ events, categories, colleges, qr }: HomeClientProps
           if (detailEventId) handleRegisterClick(detailEventId);
         }}
       />
-    </main>
+    </div>
   );
 }

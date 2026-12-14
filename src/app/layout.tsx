@@ -3,6 +3,7 @@ import { Toaster } from "sonner";
 import "./globals.css";
 import { appUrl } from "@/lib/app-url";
 import { WhatsAppWelcome } from "@/components/shared/WhatsAppWelcome";
+import { MobileBottomNav } from "@/components/layout/MobileBottomNav";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { SAME_AS, SITE_NAME, absoluteUrl } from "@/lib/seo";
 
@@ -94,6 +95,7 @@ export default function RootLayout({
       <body className="antialiased">
         <JsonLd data={siteLd} />
         {children}
+        <MobileBottomNav />
         <WhatsAppWelcome />
         <Toaster richColors position="top-right" theme="dark" />
       </body>

@@ -1,5 +1,5 @@
 import { isUnlimited } from "@/lib/event-flags";
-import { getRecommendedEvents, getCategoryRecommendations, getDynamicColleges } from "@/actions/events";
+import { getHomeEvents, getCategoryRecommendations, getDynamicColleges, getStudentHomeContext } from "@/actions/events";
 import { HomeClient } from "./HomeClient";
 import { format } from "date-fns";
 import type { Event } from "@/types";
@@ -45,14 +45,18 @@ function colorToGlow(color: string | null): string {
  * personal=true  → app/home-live/page.tsx, per-request, student recommendations
  */
 export async function HomePage({ personal }: { personal: boolean }) {
-  const [dbEvents, dbCategories, dbColleges, qr] = await Promise.all([
-    getRecommendedEvents(personal),
+  const [dbEvents, dbCategories, dbColleges, qr, studentContext] = await Promise.all([
+    getHomeEvents(personal, 24),
     getCategoryRecommendations(personal),
     getCachedColleges(),
     siteQr,
+    personal ? getStudentHomeContext() : Promise.resolve(null),
   ]);
 
-  // Map database events to the format existing home components expect
+  const savedSet = new Set(studentContext?.savedIds ?? []);
+  const registeredSet = new Set(studentContext?.registeredIds ?? []);
+
+  // Map database events to the format home components expect
   const events: Event[] = dbEvents.map((ev) => {
     const heroImg = ev.images.find((i) => i.isHero)?.url || ev.images[0]?.url || "";
     const locationParts = ev.location.split(",");
@@ -63,6 +67,7 @@ export async function HomePage({ personal }: { personal: boolean }) {
       id: ev.id,
       title: ev.title,
       cat: ev.category.name.toUpperCase(),
+      categorySlug: ev.category.slug,
       college,
       venue,
       date: format(new Date(ev.date), "MMM d"),
@@ -73,10 +78,23 @@ export async function HomePage({ personal }: { personal: boolean }) {
       badge: badgeMap[ev.category.slug] || "b-blue",
       slug: ev.slug,
       dateISO: new Date(ev.date).toISOString(),
+      priceLabel: ev.priceLabel,
+      isFree: ev.isFree,
+      isThisWeek: ev.isThisWeek,
+      eventType: ev.eventType,
+      teamMinSize: ev.teamMinSize,
+      teamMaxSize: ev.teamMaxSize,
+      seatsLeft: ev.seatsLeft,
+      hideSeats: ev.hideSeats,
+      registrationCount: ev._count.registrations,
+      verified: ev.organizer.organizerProfile?.verificationStatus === "APPROVED",
+      organizerName: ev.organizer.organizerProfile?.college || ev.organizer.name,
+      isSaved: savedSet.has(ev.id),
+      isRegistered: registeredSet.has(ev.id),
     };
   });
 
-  // Map database categories to the format CategoryGrid expects
+  // Map database categories to the format CategoryGrid / Discovery expects
   const categories = dbCategories.map((cat) => ({
     name: cat.name,
     count: `${cat.liveEvents} event${cat.liveEvents !== 1 ? "s" : ""}`,
@@ -88,5 +106,13 @@ export async function HomePage({ personal }: { personal: boolean }) {
   }));
 
   // Organization + WebSite JSON-LD is emitted site-wide by app/layout.tsx
-  return <HomeClient events={events} categories={categories} colleges={dbColleges} qr={qr} />;
+  return (
+    <HomeClient
+      events={events}
+      categories={categories}
+      colleges={dbColleges}
+      qr={qr}
+      studentContext={studentContext}
+    />
+  );
 }

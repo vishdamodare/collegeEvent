@@ -1,12 +1,14 @@
 "use server";
 
-import { hasEnded, isEventExpired, seatsHidden } from "@/lib/event-flags";
+import { hasEnded, isEventExpired, isUnlimited, seatsHidden } from "@/lib/event-flags";
 import { prisma } from "@/lib/prisma";
 import { EventStatus, type Prisma } from "@prisma/client";
 import { fuzzyRank } from "@/lib/fuzzy";
 import { auth } from "@/lib/auth";
 import { campusFor } from "@/lib/campuses";
 import { allCampuses } from "@/lib/colleges";
+import { generateQRCodeDataUrl } from "@/lib/ticket-generator";
+import { format } from "date-fns";
 import { headers } from "next/headers";
 
 /**
@@ -213,14 +215,30 @@ function getCityFromLocation(location: string): string {
   return "Mumbai";
 }
 
-// personal=false skips the session (and headers()), so the public homepage can be cached
-export async function getRecommendedEvents(personal = true) {
-  const session = personal ? await auth.api.getSession({
-    headers: await headers(),
-  }).catch(() => null) : null;
+type PublicPricingDetails = {
+  isFree?: boolean;
+  fee?: number;
+  tickets?: Array<{ price?: number }>;
+};
+
+function computeEventPriceLabel(details: unknown): { priceLabel: string; isFree: boolean } {
+  const d = details as PublicPricingDetails | null | undefined;
+  if (!d || d.isFree) return { priceLabel: "Free", isFree: true };
+  const prices = [d.fee ?? 0, ...(d.tickets ?? []).map((t) => t.price ?? 0)].filter((p) => p > 0);
+  if (prices.length === 0) return { priceLabel: "Free", isFree: true };
+  return {
+    priceLabel: `₹${Math.min(...prices).toLocaleString("en-IN")}${prices.length > 1 ? "+" : ""}`,
+    isFree: false,
+  };
+}
+
+async function fetchRankedUpcomingEvents(personal: boolean, limit: number) {
+  const session = personal
+    ? await auth.api.getSession({ headers: await headers() }).catch(() => null)
+    : null;
 
   const user = session?.user;
-  
+
   const allEvents = (
     await prisma.event.findMany({
       omit: { details: false },
@@ -242,15 +260,10 @@ export async function getRecommendedEvents(personal = true) {
       },
       orderBy: { date: "asc" },
     })
-  )
-    .filter((e) => !e.isClosed && !hasEnded(e.date, e.details))
-    .map(({ details, ...e }) => {
-      void details;
-      return e;
-    });
+  ).filter((e) => !e.isClosed && !hasEnded(e.date, e.details));
 
   if (!user || user.role !== "STUDENT") {
-    return allEvents.slice(0, 8);
+    return allEvents.slice(0, limit);
   }
 
   const studentProfile = await prisma.studentProfile.findUnique({
@@ -258,7 +271,7 @@ export async function getRecommendedEvents(personal = true) {
   });
 
   if (!studentProfile) {
-    return allEvents.slice(0, 8);
+    return allEvents.slice(0, limit);
   }
 
   const collegeUpper = studentProfile.college.toUpperCase();
@@ -269,32 +282,22 @@ export async function getRecommendedEvents(personal = true) {
   else if (collegeUpper.includes("MUMBAI") || collegeUpper.includes("BOMBAY")) studentCity = "Mumbai";
   else if (collegeUpper.includes("PILANI")) studentCity = "Pilani";
 
-  const scored = allEvents.map(evt => {
+  const scored = allEvents.map((evt) => {
     let score = 0;
 
     const eventCity = getCityFromLocation(evt.location);
-    if (eventCity === studentCity) {
-      score += 20;
-    }
+    if (eventCity === studentCity) score += 20;
+    if (evt.organizer.organizerProfile?.college === studentProfile.college) score += 35;
 
-    if (evt.organizer.organizerProfile?.college === studentProfile.college) {
-      score += 35;
-    }
-
-    const hasInterest = studentProfile.interests.some(interest => 
-      evt.category.name.toLowerCase().includes(interest.toLowerCase()) ||
-      evt.title.toLowerCase().includes(interest.toLowerCase())
+    const hasInterest = studentProfile.interests.some(
+      (interest) =>
+        evt.category.name.toLowerCase().includes(interest.toLowerCase()) ||
+        evt.title.toLowerCase().includes(interest.toLowerCase())
     );
-    if (hasInterest) {
-      score += 15;
-    }
-
-    if (evt.organizer.organizerProfile?.verificationStatus === "APPROVED") {
-      score += 5;
-    }
+    if (hasInterest) score += 15;
+    if (evt.organizer.organizerProfile?.verificationStatus === "APPROVED") score += 5;
 
     score += Math.min(10, evt._count.registrations * 0.5);
-
     return { evt, score };
   });
 
@@ -302,9 +305,127 @@ export async function getRecommendedEvents(personal = true) {
   // The homepage schedule is "what's on in the next few days": the 3 soonest upcoming events always make the cut,
   // then personal score fills the rest (otherwise a student's own-college events push a sooner event off the list).
   const now = Date.now();
-  const soonest = allEvents.filter((e) => e.date.getTime() >= now).sort((x, y) => x.date.getTime() - y.date.getTime()).slice(0, 3);
+  const soonest = allEvents
+    .filter((e) => e.date.getTime() >= now)
+    .sort((x, y) => x.date.getTime() - y.date.getTime())
+    .slice(0, 3);
   const pinned = new Set(soonest.map((e) => e.id));
-  return [...soonest, ...scored.map((s) => s.evt).filter((e) => !pinned.has(e.id))].slice(0, 8);
+  return [...soonest, ...scored.map((s) => s.evt).filter((e) => !pinned.has(e.id))].slice(0, limit);
+}
+
+// personal=false skips the session (and headers()), so the public homepage can be cached
+export async function getRecommendedEvents(personal = true) {
+  const ranked = await fetchRankedUpcomingEvents(personal, 8);
+  return ranked.map(({ details, ...e }) => {
+    void details;
+    return e;
+  });
+}
+
+/**
+ * Enriched homepage events (up to `limit`, default 24) with safe public pricing and seat hints.
+ */
+export async function getHomeEvents(personal = true, limit = 24) {
+  const safeLimit = Math.min(32, Math.max(1, Math.trunc(limit)));
+  const ranked = await fetchRankedUpcomingEvents(personal, safeLimit);
+  const weekCutoff = Date.now() + 7 * 86_400_000;
+  return ranked.map(({ details, ...e }) => {
+    const pricing = computeEventPriceLabel(details);
+    const hideSeats = seatsHidden(details);
+    const unlimited = isUnlimited(e.capacity);
+    const seatsLeft = hideSeats || unlimited ? null : Math.max(0, e.capacity - e._count.registrations);
+    return {
+      ...e,
+      priceLabel: pricing.priceLabel,
+      isFree: pricing.isFree,
+      isThisWeek: e.date.getTime() <= weekCutoff,
+      hideSeats,
+      seatsLeft,
+    };
+  });
+}
+
+/**
+ * Per-student context for the live homepage (/home-live): saved event IDs, registered event IDs,
+ * and the student's next upcoming QR pass. Never called on the cached public homepage.
+ */
+export async function getStudentHomeContext() {
+  const session = await auth.api.getSession({ headers: await headers() }).catch(() => null);
+  const user = session?.user;
+  if (!user || user.role !== "STUDENT") return null;
+
+  const studentProfile = await prisma.studentProfile.findUnique({
+    where: { userId: user.id },
+    select: { id: true, college: true },
+  });
+
+  const [savedRows, regRows, ticketRows] = await Promise.all([
+    prisma.savedEvent.findMany({ where: { userId: user.id }, select: { eventId: true } }),
+    studentProfile
+      ? prisma.registration.findMany({
+          where: { studentId: studentProfile.id, status: { not: "CANCELLED" } },
+          select: { eventId: true },
+        })
+      : Promise.resolve([]),
+    studentProfile
+      ? prisma.ticket.findMany({
+          where: {
+            studentId: studentProfile.id,
+            status: { in: ["ACTIVE", "USED"] },
+            event: { status: EventStatus.PUBLISHED, isClosed: false },
+          },
+          orderBy: { event: { date: "asc" } },
+          take: 5,
+          select: {
+            id: true,
+            ticketNumber: true,
+            verificationToken: true,
+            status: true,
+            event: {
+              select: {
+                id: true,
+                title: true,
+                slug: true,
+                date: true,
+                location: true,
+                details: true,
+                images: { orderBy: { isHero: "desc" }, take: 1, select: { url: true } },
+              },
+            },
+          },
+        })
+      : Promise.resolve([]),
+  ]);
+
+  const upcomingTicket = ticketRows.find((t) => !hasEnded(t.event.date, t.event.details)) ?? ticketRows[0] ?? null;
+  let nextPass = null;
+  if (upcomingTicket) {
+    const qr = await generateQRCodeDataUrl(upcomingTicket.id, upcomingTicket.verificationToken);
+    const parts = upcomingTicket.event.location.split(",");
+    const venue = parts[0]?.trim() || upcomingTicket.event.location;
+    const college = parts.length > 1 ? parts.slice(1).join(",").trim() : "Campus";
+    nextPass = {
+      ticketId: upcomingTicket.id,
+      ticketNumber: upcomingTicket.ticketNumber,
+      status: upcomingTicket.status,
+      qr,
+      eventTitle: upcomingTicket.event.title,
+      eventSlug: upcomingTicket.event.slug,
+      eventDate: format(new Date(upcomingTicket.event.date), "MMM d"),
+      venue,
+      college,
+      img: upcomingTicket.event.images[0]?.url || "",
+    };
+  }
+
+  return {
+    firstName: user.name?.split(" ")[0] || "Student",
+    college: studentProfile?.college ?? null,
+    savedIds: savedRows.map((r) => r.eventId),
+    registeredIds: regRows.map((r) => r.eventId),
+    ticketCount: ticketRows.length,
+    nextPass,
+  };
 }
 
 export async function getCategoryRecommendations(personal = true) {

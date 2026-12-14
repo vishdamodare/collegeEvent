@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { CheckCircle2, GraduationCap, Sparkles, Star } from "lucide-react";
+import { ArrowRight, CheckCircle2, ChevronRight, GraduationCap, Sparkles, Star } from "lucide-react";
+import { motion, useReducedMotion } from "framer-motion";
 
 export interface College {
   name: string;
@@ -28,95 +29,107 @@ interface TrendingCollegesProps {
 
 export function CollegeCard({ college }: { college: College }) {
   const accent = college.accent ?? "#2B5BD7";
-  const live = Number(college.events) > 0;
+  const eventCount = Number(college.events);
+  const regCount = Number(college.registrations);
+  const live = eventCount > 0;
+  const hasStats = live || regCount > 0;
+
   return (
     <Link
       href={`/colleges/${college.slug}`}
       style={{ "--cc": accent } as React.CSSProperties}
-      className="rounded-2xl overflow-hidden bg-[var(--color-card)] border border-[var(--color-border)] relative cursor-pointer group flex flex-col justify-between transition-all duration-300 hover:-translate-y-1.5 hover:border-[var(--cc)] hover:shadow-[0_18px_44px_-14px_var(--cc)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--cc)]"
+      className="h-full rounded-2xl overflow-hidden bg-[var(--color-card)] border border-[var(--color-border)] relative cursor-pointer group flex flex-col transition-all duration-300 hover:-translate-y-1 hover:border-[var(--cc)] hover:shadow-[0_18px_40px_-14px_var(--cc)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--cc)]"
     >
       {/* brand-coloured top edge */}
       <span aria-hidden className="absolute inset-x-0 top-0 h-1 z-[3] bg-[var(--cc)]" />
-      <div>
-        <div className="h-[210px] relative overflow-hidden">
-          {college.img ? (
-            <Image
-              src={college.img}
-              alt={college.name}
-              fill
-              className="object-cover transition-transform duration-800 ease-[var(--ease-custom)] group-hover:scale-110"
-              sizes="(max-width: 768px) 100vw, 350px"
-            />
-          ) : (
-            // No photo yet: a neutral placeholder rather than a stock image of some other campus
-            <div className="absolute inset-0 bg-gradient-to-br from-[var(--cc)]/35 via-[var(--color-card-hover)] to-[var(--color-card)] flex items-center justify-center">
-              <GraduationCap className="w-14 h-14 text-[var(--color-text-faint)] opacity-60" aria-hidden />
-            </div>
-          )}
-          <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
-          <div aria-hidden className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-300 bg-[var(--cc)]/15 mix-blend-multiply" />
 
-          <div className="absolute top-3 left-3 right-3 z-[2] flex flex-wrap gap-2">
-            {live && (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-black/55 backdrop-blur px-2.5 py-1 text-[11px] font-bold text-white">
-                <span className="relative flex w-2 h-2"><span className="absolute inline-flex w-full h-full rounded-full bg-emerald-400 opacity-75 animate-ping" /><span className="relative inline-flex w-2 h-2 rounded-full bg-emerald-400" /></span>
-                {college.events} live
-              </span>
-            )}
-            {college.tag && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-[#F3D77A] via-[#FFF4D6] to-[#E8B923] px-2.5 py-1 text-[11px] font-extrabold text-[#7C282F] shadow-md">
-                <Sparkles className="w-3 h-3" aria-hidden /> {college.tag}
-              </span>
-            )}
+      <div className="h-[164px] relative overflow-hidden shrink-0">
+        {college.img ? (
+          <Image
+            src={college.img}
+            alt={college.name}
+            fill
+            className="object-cover transition-transform duration-700 ease-[var(--ease-custom)] group-hover:scale-105"
+            sizes="(max-width: 768px) 90vw, 360px"
+          />
+        ) : (
+          <div className="absolute inset-0 bg-gradient-to-br from-[var(--cc)]/35 via-[var(--color-card-hover)] to-[var(--color-card)] flex items-center justify-center">
+            <GraduationCap className="w-12 h-12 text-[var(--color-text-faint)] opacity-60" aria-hidden />
           </div>
+        )}
+        <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent" />
 
-          {college.logo && (
-            <span className="absolute bottom-3 left-4 z-[2] w-14 h-14 rounded-xl bg-white p-1 shadow-[0_6px_18px_rgba(0,0,0,.35)] ring-2 ring-white/80 transition-transform group-hover:scale-110 group-hover:-rotate-3">
-              <span className="relative block w-full h-full">
-                <Image src={college.logo} alt="" fill className="object-contain" sizes="56px" />
+        <div className="absolute top-3 left-3 right-3 z-[2] flex flex-wrap gap-1.5">
+          {live && (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-black/60 backdrop-blur px-2.5 py-1 text-[11px] font-bold text-white">
+              <span className="relative flex w-2 h-2">
+                <span className="absolute inline-flex w-full h-full rounded-full bg-emerald-400 opacity-75 animate-ping" />
+                <span className="relative inline-flex w-2 h-2 rounded-full bg-emerald-400" />
               </span>
+              {college.events} live
             </span>
           )}
-          {college.credit && (
-            <span className="absolute bottom-2 right-3 z-[2] text-[9px] text-white/80 [text-shadow:0_1px_2px_rgba(0,0,0,.8)] pointer-events-none">
-              {college.credit.text}
+          {college.tag && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-[#F3D77A] via-[#FFF4D6] to-[#E8B923] px-2.5 py-1 text-[11px] font-extrabold text-[#7C282F] shadow-md">
+              <Sparkles className="w-3 h-3" aria-hidden /> {college.tag}
             </span>
           )}
         </div>
-        <div className="p-[22px] px-[24px]">
-          <div className="flex items-start justify-between gap-3 mb-[6px]">
-            <h4 className="text-[20px] font-archivo font-bold leading-tight group-hover:text-[var(--cc)] transition-colors">
-              {college.name}
-              {college.verified && (
-                <CheckCircle2 className="inline-block w-[17px] h-[17px] ml-1.5 -mt-0.5 text-emerald-500" aria-label="Verified campus" />
-              )}
-            </h4>
-            {college.rating && (
-              <span className="flex items-center gap-1 text-xs font-bold text-amber-400 shrink-0 mt-1" aria-label={`Rated ${college.rating} out of 5`}>
-                <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" aria-hidden />
-                {college.rating}
-              </span>
-            )}
-          </div>
-          <div className="text-[13px] text-[var(--color-text-faint)] mb-4">{college.loc}</div>
 
-          {college.categories && (
-            <div className="text-[14px] text-[var(--color-text-muted)] mb-4">{college.categories}</div>
-          )}
-        </div>
+        {college.logo && (
+          <span className="absolute bottom-2.5 left-3.5 z-[2] w-11 h-11 rounded-xl bg-white p-1 shadow-[0_6px_18px_rgba(0,0,0,.35)] ring-2 ring-white/80 transition-transform group-hover:scale-105">
+            <span className="relative block w-full h-full">
+              <Image src={college.logo} alt="" fill className="object-contain" sizes="44px" />
+            </span>
+          </span>
+        )}
+        {college.credit && (
+          <span className="absolute bottom-2 right-3 z-[2] text-[9px] text-white/80 [text-shadow:0_1px_2px_rgba(0,0,0,.8)] pointer-events-none">
+            {college.credit.text}
+          </span>
+        )}
       </div>
 
-      <div className="p-[22px] px-[24px] pt-0 border-t border-[var(--color-border)] mt-4">
-        <div className="flex items-center gap-[18px] pt-4">
-          <div className="text-[12px] text-[var(--color-text-muted)] flex flex-col gap-[3px]">
-            <span className="text-[var(--color-text-main)] text-[14px] font-bold leading-none">{college.events}</span>
-            <span>{college.events === "1" ? "live event" : "live events"}</span>
-          </div>
-          <div className="text-[12px] text-[var(--color-text-muted)] flex flex-col gap-[3px]">
-            <span className="text-[var(--color-text-main)] text-[14px] font-bold leading-none">{college.registrations}</span>
-            <span>registrations</span>
-          </div>
-          <span className="ml-auto text-[13px] font-bold text-[var(--cc)] opacity-80 group-hover:opacity-100 transition-all group-hover:translate-x-1">Explore →</span>
+      <div className="p-4 flex-1 flex flex-col">
+        <div className="flex items-start justify-between gap-2.5">
+          <h3 className="text-[17.5px] font-archivo font-bold leading-snug line-clamp-2 group-hover:text-[var(--cc)] transition-colors">
+            {college.name}
+            {college.verified && (
+              <CheckCircle2 className="inline-block w-[15px] h-[15px] ml-1.5 -mt-0.5 text-emerald-500" aria-label="Verified campus" />
+            )}
+          </h3>
+          {college.rating && (
+            <span className="flex items-center gap-1 text-xs font-bold text-amber-500 shrink-0 mt-0.5" aria-label={`Rated ${college.rating} out of 5`}>
+              <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" aria-hidden />
+              {college.rating}
+            </span>
+          )}
+        </div>
+
+        <div className="mt-1 text-[13px] text-[var(--color-text-faint)] truncate">{college.loc}</div>
+
+        {college.categories && (
+          <div className="mt-2 text-[13px] text-[var(--color-text-muted)] line-clamp-1">{college.categories}</div>
+        )}
+
+        <div className="mt-auto pt-3 mt-3 border-t border-[var(--color-border)] flex items-center justify-between gap-3">
+          {hasStats ? (
+            <div className="flex items-center gap-3 text-[12.5px] text-[var(--color-text-muted)]">
+              <span>
+                <strong className="text-[var(--color-text-main)]">{college.events}</strong>{" "}
+                {college.events === "1" ? "live" : "live"}
+              </span>
+              <span aria-hidden className="text-[var(--color-border-bright)]">·</span>
+              <span>
+                <strong className="text-[var(--color-text-main)]">{college.registrations}</strong> reg.
+              </span>
+            </div>
+          ) : (
+            <span className="text-[12.5px] text-[var(--color-text-faint)]">Campus hub</span>
+          )}
+          <span className="ml-auto text-[13px] font-bold text-[var(--cc)] opacity-85 group-hover:opacity-100 transition-all group-hover:translate-x-1">
+            Explore →
+          </span>
         </div>
       </div>
     </Link>
@@ -124,51 +137,169 @@ export function CollegeCard({ college }: { college: College }) {
 }
 
 export function TrendingColleges({ colleges }: TrendingCollegesProps) {
-  const sectionRef = useRef<HTMLDivElement>(null);
+  const [onlyLive, setOnlyLive] = useState(false);
+  const reduce = useReducedMotion();
 
-  useEffect(() => {
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((e) => {
-          if (e.isIntersecting) {
-            e.target.classList.add("in");
-            observer.unobserve(e.target);
-          }
-        });
-      },
-      { threshold: 0.15 }
-    );
-    const els = sectionRef.current?.querySelectorAll(".reveal, .stagger");
-    els?.forEach((el) => observer.observe(el));
-    return () => observer.disconnect();
-  }, []);
+  const filtered = onlyLive ? colleges.filter((c) => Number(c.events) > 0) : colleges;
+  const visible = filtered.slice(0, 6);
 
   return (
-    <section 
-      id="colleges" 
-      className="py-16 sm:py-24 bg-[var(--color-bg-elevated)] border-y border-[var(--color-border)]"
-      ref={sectionRef}
+    <section
+      id="colleges"
+      className="py-10 sm:py-16 bg-[var(--color-bg-elevated)] border-y border-[var(--color-border)]"
     >
-      <div className="max-w-[1360px] mx-auto px-5 sm:px-10">
-        <div className="mb-8 sm:mb-10">
-          <h2 className="text-[clamp(28px,3.6vw,40px)]">Trending campuses</h2>
-          <p className="mt-2 text-[var(--color-text-muted)] text-[17px] leading-[1.6]">
-            Where the events are happening this season.
-          </p>
+      <div className="max-w-[1360px] mx-auto px-4 sm:px-10">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3.5 mb-5 sm:mb-7">
+          <div>
+            <h2 className="text-[clamp(22px,3.6vw,38px)] leading-tight">Explore campuses</h2>
+            <p className="mt-1 text-[14.5px] sm:text-[16.5px] text-[var(--color-text-muted)]">
+              Tap any campus to see their fests, venues, and upcoming schedule.
+            </p>
+          </div>
+
+          <div className="flex items-center justify-between sm:justify-end gap-3 w-full sm:w-auto">
+            <div className="inline-flex rounded-full border border-[var(--color-border)] bg-[var(--color-background)] p-0.5">
+              <button
+                type="button"
+                onClick={() => setOnlyLive(false)}
+                aria-pressed={!onlyLive}
+                className={`px-3 py-1 rounded-full text-[12.5px] sm:text-[13px] font-semibold transition-colors cursor-pointer touch-manipulation ${
+                  !onlyLive ? "bg-[var(--color-lime)] text-[#0B0B08]" : "text-[var(--color-text-muted)] hover:text-[var(--color-text-main)]"
+                }`}
+              >
+                Featured
+              </button>
+              <button
+                type="button"
+                onClick={() => setOnlyLive(true)}
+                aria-pressed={onlyLive}
+                className={`px-3 py-1 rounded-full text-[12.5px] sm:text-[13px] font-semibold transition-colors cursor-pointer touch-manipulation ${
+                  onlyLive ? "bg-[var(--color-lime)] text-[#0B0B08]" : "text-[var(--color-text-muted)] hover:text-[var(--color-text-main)]"
+                }`}
+              >
+                Live now
+              </button>
+            </div>
+
+            <Link
+              href="/colleges"
+              className="inline-flex items-center gap-1 text-[13.5px] sm:text-[14.5px] font-semibold text-[var(--color-lime)] hover:underline underline-offset-4 shrink-0"
+            >
+              All {colleges.length} <ArrowRight className="w-3.5 h-3.5" aria-hidden />
+            </Link>
+          </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {colleges.map((college, idx) => (
-            <CollegeCard key={idx} college={college} />
-          ))}
-        </div>
+        {visible.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-[var(--color-border-bright)] bg-[var(--color-card)] p-8 text-center">
+            <p className="text-[15px] text-[var(--color-text-muted)]">No campuses have live events right now.</p>
+            <button
+              type="button"
+              onClick={() => setOnlyLive(false)}
+              className="mt-3 text-[14px] font-semibold text-[var(--color-lime)] hover:underline cursor-pointer"
+            >
+              Show featured campuses
+            </button>
+          </div>
+        ) : (
+          <>
+            {/* MOBILE GOOGLE-INSPIRED COMPACT CAMPUS LIST (< md): zero dead whitespace */}
+            <div className="md:hidden space-y-2.5">
+              {visible.map((college) => {
+                const accent = college.accent ?? "#2B5BD7";
+                const live = Number(college.events) > 0;
+                return (
+                  <motion.div
+                    key={college.slug}
+                    whileHover={reduce ? undefined : { y: -3, scale: 1.012 }}
+                    whileTap={reduce ? undefined : { scale: 0.985 }}
+                    transition={{ type: "spring", stiffness: 380, damping: 24 }}
+                  >
+                    <Link
+                      href={`/colleges/${college.slug}`}
+                      style={{ "--cc": accent } as React.CSSProperties}
+                      className="group flex items-center gap-3.5 rounded-2xl border border-[var(--color-border)] bg-[var(--color-card)] p-3 hover:border-[var(--cc)] hover:!shadow-[0_14px_30px_-14px_var(--cc)] transition-colors"
+                    >
+                      <div className="relative w-[72px] h-[72px] rounded-xl overflow-hidden bg-[var(--color-bg-elevated)] shrink-0 border border-[var(--color-border)]">
+                        {college.img ? (
+                          <Image
+                            src={college.img}
+                            alt={college.name}
+                            fill
+                            sizes="72px"
+                            className="object-cover transition-transform duration-300 group-hover:scale-105"
+                          />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center">
+                            <GraduationCap className="w-6 h-6 text-[var(--color-text-faint)]" aria-hidden />
+                          </div>
+                        )}
+                        {college.logo && (
+                          <span className="absolute bottom-1 left-1 w-6 h-6 rounded-md bg-white p-0.5 shadow">
+                            <span className="relative block w-full h-full">
+                              <Image src={college.logo} alt="" fill sizes="24px" className="object-contain" />
+                            </span>
+                          </span>
+                        )}
+                      </div>
 
-        <div className="text-center mt-[50px] reveal">
-          <Link 
-            href="/events" 
-            className="btn-glass px-[28px] py-[15px] rounded-full font-semibold transition-all hover:bg-[var(--color-card-hover)] hover:border-[var(--color-border-bright)] hover:-translate-y-[3px] inline-block text-sm"
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5">
+                          <h3 className="text-[15.5px] font-bold leading-snug truncate group-hover:text-[var(--cc)] transition-colors">
+                            {college.name}
+                          </h3>
+                          {college.verified && (
+                            <CheckCircle2 className="w-3.5 h-3.5 shrink-0 text-emerald-500" aria-label="Verified campus" />
+                          )}
+                        </div>
+
+                        <p className="mt-0.5 text-[12.5px] text-[var(--color-text-faint)] truncate">{college.loc}</p>
+
+                        <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[12px]">
+                          {college.rating && (
+                            <span className="inline-flex items-center gap-1 font-bold text-amber-500">
+                              <Star className="w-3 h-3 fill-amber-400 text-amber-400" aria-hidden />
+                              {college.rating}
+                            </span>
+                          )}
+                          {live ? (
+                            <span className="inline-flex items-center gap-1 font-semibold text-emerald-500">
+                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" aria-hidden />
+                              {college.events} live
+                            </span>
+                          ) : college.tag ? (
+                            <span className="inline-flex items-center gap-1 font-semibold text-[var(--color-text-muted)] truncate">
+                              <Sparkles className="w-3 h-3 text-amber-500 shrink-0" aria-hidden />
+                              <span className="truncate">{college.tag}</span>
+                            </span>
+                          ) : (
+                            <span className="text-[var(--color-text-faint)]">Campus hub</span>
+                          )}
+                        </div>
+                      </div>
+
+                      <ChevronRight className="w-4 h-4 shrink-0 text-[var(--color-text-faint)] group-hover:text-[var(--cc)] group-hover:translate-x-0.5 transition-all" aria-hidden />
+                    </Link>
+                  </motion.div>
+                );
+              })}
+            </div>
+
+            {/* TABLET & DESKTOP GRID (md+) */}
+            <div className="hidden md:grid md:grid-cols-2 lg:grid-cols-3 gap-5">
+              {visible.map((college) => (
+                <CollegeCard key={college.slug} college={college} />
+              ))}
+            </div>
+          </>
+        )}
+
+        <div className="mt-6 sm:mt-8 flex justify-center">
+          <Link
+            href="/colleges"
+            className="btn btn-glass !rounded-full !px-7 !py-3 !text-[14px] w-full sm:w-auto"
           >
-            Explore all fests
+            View all {colleges.length} campuses <ArrowRight className="w-4 h-4" aria-hidden />
           </Link>
         </div>
       </div>

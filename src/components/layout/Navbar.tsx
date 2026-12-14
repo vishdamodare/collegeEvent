@@ -85,10 +85,10 @@ export function Navbar({ isAuthenticated: propIsAuthenticated, onLogout: propOnL
             : "py-[22px] border-transparent"
         )}
       >
-        <div className="max-w-[1360px] mx-auto px-5 sm:px-10">
-          <nav className="flex items-center justify-between">
-            <Link href="/" className="flex items-center gap-[10px] font-archivo font-bold text-[19px]">
-              <Image src="/logo-mark.png" alt="CollegeEvent logo" width={34} height={34} className="logo-mark w-[34px] h-[34px]" priority />
+        <div className="max-w-[1360px] mx-auto px-4 sm:px-10">
+          <nav className="flex items-center justify-between gap-2">
+            <Link href="/" className="flex items-center gap-2 sm:gap-[10px] font-archivo font-bold text-[17px] sm:text-[19px] shrink-0">
+              <Image src="/logo-mark.png" alt="CollegeEvent logo" width={34} height={34} className="logo-mark w-[30px] h-[30px] sm:w-[34px] sm:h-[34px]" priority />
               CollegeEvent
             </Link>
 
@@ -111,7 +111,7 @@ export function Navbar({ isAuthenticated: propIsAuthenticated, onLogout: propOnL
               ))}
             </div>
 
-            <div className="flex items-center gap-[24px]">
+            <div className="flex items-center gap-2.5 sm:gap-[24px] shrink-0">
               <ThemeToggle />
               {isAuthenticated ? (
                 <div className="hidden md:flex items-center gap-4">

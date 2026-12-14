@@ -8,6 +8,7 @@ export interface Event {
   id: string;
   title: string;
   cat: string;
+  categorySlug?: string;
   college: string;
   venue: string;
   date: string;
@@ -20,6 +21,33 @@ export interface Event {
   /** ISO date, for sorting and grouping (date above is the display string) */
   dateISO?: string;
   timeline?: TimelineNode[];
+  /** Enriched discovery fields for the app-style front page */
+  priceLabel?: string;
+  isFree?: boolean;
+  isThisWeek?: boolean;
+  eventType?: "INDIVIDUAL" | "TEAM" | string;
+  teamMinSize?: number;
+  teamMaxSize?: number;
+  seatsLeft?: number | null;
+  hideSeats?: boolean;
+  registrationCount?: number;
+  verified?: boolean;
+  organizerName?: string;
+  isSaved?: boolean;
+  isRegistered?: boolean;
+}
+
+export interface StudentPassPreview {
+  ticketId: string;
+  ticketNumber: string;
+  status: string;
+  qr: string;
+  eventTitle: string;
+  eventSlug: string;
+  eventDate: string;
+  venue: string;
+  college: string;
+  img: string;
 }
 
 export interface Category {

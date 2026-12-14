@@ -5,7 +5,7 @@ import { WhatsAppCard } from "@/components/shared/WhatsAppCard";
 export function Footer() {
   return (
     <footer id="footer" className="border-t border-[var(--color-border)] pt-14 sm:pt-[80px] pb-[30px]">
-      <div className="max-w-[1360px] mx-auto px-5 sm:px-10">
+      <div className="max-w-[1360px] mx-auto px-4 sm:px-10">
         <WhatsAppCard className="mb-12 sm:mb-[60px]" />
 
         <div className="grid grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr] gap-x-6 gap-y-10 mb-10 sm:mb-[60px]">
