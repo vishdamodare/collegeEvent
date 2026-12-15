@@ -424,12 +424,12 @@ export function StudentMilestoneCelebration({
                 </a>
               </motion.div>
 
-              {/* Subtle secondary dismiss link + confetti hint */}
+              {/* Subtle secondary dismiss link */}
               <motion.div
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 transition={{ delay: 1, duration: 0.45 }}
-                className="mt-5 flex flex-col items-center gap-2"
+                className="mt-5 flex justify-center"
               >
                 <button
                   type="button"
@@ -439,7 +439,6 @@ export function StudentMilestoneCelebration({
                   <span>{isPublic ? "Continue to CollegeEvent" : "Back to Users"}</span>
                   <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
                 </button>
-                <span className="text-[11.5px] text-white/40">Tap 100+ anytime for confetti</span>
               </motion.div>
             </div>
           </motion.div>
