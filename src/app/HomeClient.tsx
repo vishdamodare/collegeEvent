@@ -14,6 +14,7 @@ import { JoinCta } from "@/components/home/JoinCta";
 import { EventDetailModal } from "@/components/shared/EventDetailModal";
 import { AboutSection } from "@/components/home/AboutSection";
 import { ContactSection } from "@/components/home/ContactSection";
+import { StudentMilestoneCelebration } from "@/components/superadmin/StudentMilestoneCelebration";
 import { fuzzyRank } from "@/lib/fuzzy";
 import { authClient, signInWithGoogle } from "@/lib/auth-client";
 import type { Event, StudentPassPreview } from "@/types";
@@ -23,6 +24,7 @@ interface HomeClientProps {
   categories: ComponentProps<typeof CategoryGrid>["categories"];
   colleges: ComponentProps<typeof TrendingColleges>["colleges"];
   qr: string;
+  studentCount?: number;
   studentContext?: {
     firstName: string;
     college: string | null;
@@ -33,7 +35,7 @@ interface HomeClientProps {
   } | null;
 }
 
-export function HomeClient({ events, categories, colleges, qr, studentContext }: HomeClientProps) {
+export function HomeClient({ events, categories, colleges, qr, studentCount = 0, studentContext }: HomeClientProps) {
   const router = useRouter();
   const [detailEventId, setDetailEventId] = useState<string | null>(null);
 
@@ -134,6 +136,8 @@ export function HomeClient({ events, categories, colleges, qr, studentContext }:
           onOpenDetails={openDetails}
           onOpenRegister={handleRegisterClick}
         />
+
+        <StudentMilestoneCelebration studentCount={studentCount} variant="public" />
 
         <Schedule
           events={filteredEvents}

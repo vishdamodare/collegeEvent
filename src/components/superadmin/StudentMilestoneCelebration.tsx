@@ -122,12 +122,19 @@ function useCountUp(to: number, ms: number, active: boolean) {
   return n;
 }
 
-export function StudentMilestoneCelebration({ studentCount }: { studentCount: number }) {
+export function StudentMilestoneCelebration({
+  studentCount,
+  variant = "admin",
+}: {
+  studentCount: number;
+  variant?: "public" | "admin";
+}) {
   const reached = studentCount >= 100;
   const [open, setOpen] = useState(reached);
   const { ref, fire } = useConfetti();
   const dlg = useRef<HTMLDivElement>(null);
   const displayCount = useCountUp(studentCount, 1200, reached && open);
+  const isPublic = variant === "public";
 
   useEffect(() => {
     if (!reached || !open) return;
@@ -156,30 +163,42 @@ export function StudentMilestoneCelebration({ studentCount }: { studentCount: nu
 
   return (
     <>
-      <canvas ref={ref} className="pointer-events-none fixed inset-0 z-[70] w-full h-full" aria-hidden="true" />
+      <canvas ref={ref} className="pointer-events-none fixed inset-0 z-[1110] w-full h-full" aria-hidden="true" />
 
-      {/* Persistent milestone strip on /superadmin/users once 100+ students is reached */}
-      <div className="rounded-2xl border border-[#F5C542]/40 bg-gradient-to-r from-[#F5C542]/15 via-[var(--color-lime)]/10 to-[#F5C542]/15 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3 min-w-0">
-          <span className="w-9 h-9 rounded-xl bg-[#F5C542] text-[#0B0B08] flex items-center justify-center shrink-0">
-            <Trophy className="w-4.5 h-4.5" aria-hidden="true" />
-          </span>
-          <div className="min-w-0">
-            <p className="text-[13.5px] font-bold text-sa-fg">
-              100 Students Milestone Reached ({studentCount} signed up)
-            </p>
-            <p className="text-[12px] text-sa-fg/65">
-              CollegeEvent crossed 100 registered student accounts.
-            </p>
+      {/* Persistent milestone strip once 100+ students is reached */}
+      <div
+        className={
+          isPublic
+            ? "max-w-[1360px] mx-auto px-4 sm:px-10 mb-4"
+            : ""
+        }
+      >
+        <div className="rounded-2xl border border-[#F5C542]/40 bg-gradient-to-r from-[#F5C542]/15 via-[var(--color-lime)]/10 to-[#F5C542]/15 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="w-9 h-9 rounded-xl bg-[#F5C542] text-[#0B0B08] flex items-center justify-center shrink-0">
+              <Trophy className="w-4.5 h-4.5" aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <p className={isPublic ? "text-[13.5px] font-bold text-[var(--color-text-main)]" : "text-[13.5px] font-bold text-sa-fg"}>
+                {isPublic
+                  ? `100+ Students Milestone · ${studentCount} students on CollegeEvent`
+                  : `100 Students Milestone Reached (${studentCount} signed up)`}
+              </p>
+              <p className={isPublic ? "text-[12px] text-[var(--color-text-muted)]" : "text-[12px] text-sa-fg/65"}>
+                {isPublic
+                  ? "Thank you for being part of our growing campus community."
+                  : "CollegeEvent crossed 100 registered student accounts."}
+              </p>
+            </div>
           </div>
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            className="px-3.5 py-1.5 rounded-full bg-[#F5C542] text-[#0B0B08] text-[12.5px] font-bold hover:brightness-95 transition cursor-pointer shrink-0"
+          >
+            Celebrate
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={() => setOpen(true)}
-          className="px-3.5 py-1.5 rounded-full bg-[#F5C542] text-[#0B0B08] text-[12.5px] font-bold hover:brightness-95 transition cursor-pointer shrink-0"
-        >
-          Celebrate
-        </button>
       </div>
 
       <AnimatePresence>
@@ -190,7 +209,7 @@ export function StudentMilestoneCelebration({ studentCount }: { studentCount: nu
             role="dialog"
             aria-modal="true"
             aria-label={`Celebrating ${studentCount} students on CollegeEvent`}
-            className="fixed inset-0 z-[60] outline-none flex items-center justify-center p-5 bg-[#070914]/92 backdrop-blur-md"
+            className="fixed inset-0 z-[1100] outline-none flex items-center justify-center p-5 bg-[#070914]/92 backdrop-blur-md"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0, scale: 1.03 }}
@@ -228,10 +247,12 @@ export function StudentMilestoneCelebration({ studentCount }: { studentCount: nu
               </button>
 
               <h2 className="mt-2 font-anton text-[28px] sm:text-[34px] text-white tracking-tight">
-                {studentCount >= 100 ? "100+ Students on CollegeEvent" : `${studentCount} Students`}
+                100+ Students on CollegeEvent
               </h2>
               <p className="mt-2 text-[14.5px] text-white/70 max-w-sm mx-auto leading-relaxed">
-                You just crossed the 100-student mark. Every visit here celebrates hitting triple digits.
+                {isPublic
+                  ? "We just crossed 100 registered students across campuses. Thank you for celebrating this milestone with us."
+                  : "You just crossed the 100-student mark. Every visit celebrates hitting triple digits."}
               </p>
 
               <div className="mt-6 flex flex-col sm:flex-row gap-2.5 justify-center">
@@ -247,7 +268,7 @@ export function StudentMilestoneCelebration({ studentCount }: { studentCount: nu
                   onClick={() => setOpen(false)}
                   className="px-6 py-3 rounded-full border border-white/20 text-white text-[14px] font-semibold hover:bg-white/10 transition cursor-pointer"
                 >
-                  View users list
+                  {isPublic ? "Explore events" : "View users list"}
                 </button>
               </div>
               <p className="mt-3 text-[11.5px] text-white/45">Tap the number anytime for more confetti</p>
