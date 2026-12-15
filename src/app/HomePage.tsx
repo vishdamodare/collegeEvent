@@ -5,7 +5,6 @@ import { format } from "date-fns";
 import type { Event } from "@/types";
 import { unstable_cache } from "next/cache";
 import { appUrl } from "@/lib/app-url";
-import { prisma } from "@/lib/prisma";
 import QRCode from "qrcode";
 
 // The QR in the hero's phone mock links to the site itself. Computed once per server instance.
@@ -46,12 +45,11 @@ function colorToGlow(color: string | null): string {
  * personal=true  → app/home-live/page.tsx, per-request, student recommendations
  */
 export async function HomePage({ personal }: { personal: boolean }) {
-  const [dbEvents, dbCategories, dbColleges, qr, studentCount, studentContext] = await Promise.all([
+  const [dbEvents, dbCategories, dbColleges, qr, studentContext] = await Promise.all([
     getHomeEvents(personal, 24),
     getCategoryRecommendations(personal),
     getCachedColleges(),
     siteQr,
-    prisma.user.count({ where: { role: "STUDENT" } }),
     personal ? getStudentHomeContext() : Promise.resolve(null),
   ]);
 
@@ -114,7 +112,6 @@ export async function HomePage({ personal }: { personal: boolean }) {
       categories={categories}
       colleges={dbColleges}
       qr={qr}
-      studentCount={studentCount}
       studentContext={studentContext}
     />
   );
