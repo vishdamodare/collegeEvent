@@ -138,6 +138,7 @@ const StarSpark = ({ s }: { s: number }) => (
 );
 
 const SEEN_KEY = "ce_100_students_celebration_seen_v1";
+const AUTO_CLOSE_MS = 6500;
 
 export function StudentMilestoneCelebration({
   studentCount,
@@ -150,6 +151,7 @@ export function StudentMilestoneCelebration({
   const reached = studentCount >= 100 || preview;
   const shownCount = preview && studentCount < 100 ? 100 : studentCount;
   const [open, setOpen] = useState(false);
+  const [autoClose, setAutoClose] = useState(false);
   const { ref, fire } = useConfetti();
   const dlg = useRef<HTMLDivElement>(null);
   const displayCount = useCountUp(shownCount, 1300, 260, reached && open);
@@ -161,6 +163,7 @@ export function StudentMilestoneCelebration({
     if (isPreview) {
       const id = requestAnimationFrame(() => {
         setPreview(true);
+        setAutoClose(true);
         setOpen(true);
       });
       return () => cancelAnimationFrame(id);
@@ -174,7 +177,10 @@ export function StudentMilestoneCelebration({
       // Ignore storage access errors in restricted browsing modes
     }
     if (!alreadySeen) {
-      const id = requestAnimationFrame(() => setOpen(true));
+      const id = requestAnimationFrame(() => {
+        setAutoClose(true);
+        setOpen(true);
+      });
       return () => cancelAnimationFrame(id);
     }
   }, [studentCount]);
@@ -188,6 +194,13 @@ export function StudentMilestoneCelebration({
       clearTimeout(t2);
     };
   }, [reached, open, fire]);
+
+  // Automatically close the initial celebration cleanly into the homepage so it never blocks browsing
+  useEffect(() => {
+    if (!reached || !open || !autoClose) return;
+    const timer = setTimeout(() => setOpen(false), AUTO_CLOSE_MS);
+    return () => clearTimeout(timer);
+  }, [reached, open, autoClose]);
 
   useEffect(() => {
     if (!reached || !open) return;
@@ -244,7 +257,10 @@ export function StudentMilestoneCelebration({
             </a>
             <button
               type="button"
-              onClick={() => setOpen(true)}
+              onClick={() => {
+                setAutoClose(false);
+                setOpen(true);
+              }}
               className="px-3 py-1.5 rounded-full bg-[#F5C542] text-[#0B0B08] text-[12px] font-extrabold hover:brightness-95 transition cursor-pointer whitespace-nowrap"
             >
               Celebrate
@@ -272,6 +288,17 @@ export function StudentMilestoneCelebration({
             exit={{ opacity: 0, scale: 1.02 }}
             transition={{ duration: 0.4 }}
           >
+            {/* Subtle auto-advance hairline when opening homepage automatically */}
+            {autoClose && (
+              <motion.span
+                aria-hidden="true"
+                initial={{ scaleX: 1 }}
+                animate={{ scaleX: 0 }}
+                transition={{ duration: AUTO_CLOSE_MS / 1000, ease: "linear" }}
+                className="fixed top-0 inset-x-0 h-[2px] origin-left bg-gradient-to-r from-[#F5C542] via-[#FFE9A0] to-[#25D366] z-30"
+              />
+            )}
+
             {/* Outer corner glints only */}
             {CORNER_GLINTS.map(([l, t, s, d], i) => (
               <span
@@ -311,7 +338,10 @@ export function StudentMilestoneCelebration({
               {/* Centerpiece numeral with light burst centered directly behind 100 */}
               <button
                 type="button"
-                onClick={() => fire(true)}
+                onClick={() => {
+                  setAutoClose(false);
+                  fire(true);
+                }}
                 aria-label="Fire more confetti"
                 className="relative mx-auto mt-6 mb-2 block cursor-pointer select-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#F5C542] rounded-3xl"
               >
