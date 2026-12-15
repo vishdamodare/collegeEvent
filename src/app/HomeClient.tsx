@@ -137,8 +137,6 @@ export function HomeClient({ events, categories, colleges, qr, studentCount = 0,
           onOpenRegister={handleRegisterClick}
         />
 
-        <StudentMilestoneCelebration studentCount={studentCount} variant="public" />
-
         <Schedule
           events={filteredEvents}
           totalEventsCount={events.length}
@@ -161,6 +159,8 @@ export function HomeClient({ events, categories, colleges, qr, studentCount = 0,
         <CategoryGrid categories={categories} />
 
         <TrendingColleges colleges={colleges} />
+
+        <StudentMilestoneCelebration studentCount={studentCount} variant="public" />
 
         <JoinCta
           isAuthenticated={isAuthenticated}
