@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Image from "next/image";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 
-const LINES = ["Find the fest.", "Register in a minute.", "Walk in with a QR."];
+const LINES = ["Find the fest.", "Register in a minute.", "Never miss the opportunity."];
 
 /** Fills the phone ticket's photo area when the event has no photo. Sits bottom-left, clear of the "Checked in" badge. */
 export function TicketWelcome() {

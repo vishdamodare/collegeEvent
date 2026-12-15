@@ -123,7 +123,7 @@ export function HeroSection({
 
             <h1 className="text-[25px] sm:text-[32px] lg:text-[clamp(42px,4vw,58px)] font-bold leading-[1.1] tracking-[-0.025em]">
               Find the fest.{" "}
-              <span className="text-[var(--color-lime)] lg:block">Walk in with a QR.</span>
+              <span className="text-[var(--color-lime)] lg:block">Never miss the opportunity.</span>
             </h1>
 
             <p className="hidden sm:block mt-2.5 text-[15.5px] lg:text-[17px] leading-[1.5] text-[var(--color-text-muted)] max-w-[48ch]">
