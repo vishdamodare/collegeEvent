@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, CheckCircle2, ChevronRight, GraduationCap, Star } from "lucide-react";
+import { ArrowRight, CheckCircle2, ChevronRight, GraduationCap } from "lucide-react";
 import { motion, useReducedMotion } from "framer-motion";
 
 export interface College {
@@ -95,12 +95,6 @@ export function CollegeCard({ college }: { college: College }) {
               <CheckCircle2 className="inline-block w-[15px] h-[15px] ml-1.5 -mt-0.5 text-emerald-500" aria-label="Verified campus" />
             )}
           </h3>
-          {college.rating && (
-            <span className="flex items-center gap-1 text-xs font-bold text-amber-500 shrink-0 mt-0.5" aria-label={`Rated ${college.rating} out of 5`}>
-              <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" aria-hidden />
-              {college.rating}
-            </span>
-          )}
         </div>
 
         <div className="mt-1 text-[13px] text-[var(--color-text-faint)] truncate">{college.loc}</div>
@@ -253,12 +247,6 @@ export function TrendingColleges({ colleges }: TrendingCollegesProps) {
                         <p className="mt-0.5 text-[12.5px] text-[var(--color-text-faint)] truncate">{college.loc}</p>
 
                         <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[12px]">
-                          {college.rating && (
-                            <span className="inline-flex items-center gap-1 font-bold text-amber-500">
-                              <Star className="w-3 h-3 fill-amber-400 text-amber-400" aria-hidden />
-                              {college.rating}
-                            </span>
-                          )}
                           {live ? (
                             <span className="inline-flex items-center gap-1 font-semibold text-emerald-500">
                               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" aria-hidden />
