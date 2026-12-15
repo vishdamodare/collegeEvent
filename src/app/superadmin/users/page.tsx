@@ -4,6 +4,8 @@ import { prisma } from "@/lib/prisma";
 import { requireSuperAdmin } from "@/lib/superadmin";
 import { fuzzyRank } from "@/lib/fuzzy";
 import { Monogram, StatusBadge } from "@/components/superadmin/Controls";
+import { StudentMilestoneCelebration } from "@/components/superadmin/StudentMilestoneCelebration";
+import { Trophy } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -27,10 +29,13 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
   const users = fuzzyRank(found, query, (u) => [{ text: u.name, weight: 2 }, u.email]).slice(0, 100);
   const counts = new Map(grouped.map((g) => [g.role, g._count]));
   const total = grouped.reduce((n, g) => n + g._count, 0);
+  const studentCount = counts.get("STUDENT" as UserRole) ?? 0;
+  const milestone100 = studentCount >= 100;
   const href = (f: string) => `/superadmin/users?${new URLSearchParams({ ...(f !== "ALL" ? { role: f } : {}), ...(query ? { q: query } : {}) })}`;
 
   return (
     <div className="space-y-6">
+      <StudentMilestoneCelebration studentCount={studentCount} />
       <header className="flex flex-col sm:flex-row sm:items-end gap-4 justify-between">
         <div>
           <h1 className="font-anton text-[34px] uppercase tracking-wide leading-none">Users</h1>
@@ -52,19 +57,29 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
       </header>
 
       <nav aria-label="Filter users" className="flex gap-2 overflow-x-auto pb-1">
-        {FILTERS.map((f) => (
-          <Link
-            key={f}
-            href={href(f)}
-            aria-current={active === f ? "page" : undefined}
-            className={`px-4 py-2 rounded-full text-[13px] font-semibold whitespace-nowrap border transition ${
-              active === f ? "bg-[var(--color-lime)] border-transparent text-white" : "border-sa-fg/15 text-sa-fg/60 hover:text-sa-fg hover:bg-sa-fg/5"
-            }`}
-          >
-            {f === "ALL" ? "All" : f === "SUPER_ADMIN" ? "Super admins" : f[0] + f.slice(1).toLowerCase() + "s"}{" "}
-            <span className="opacity-70">({f === "ALL" ? total : counts.get(f as UserRole) ?? 0})</span>
-          </Link>
-        ))}
+        {FILTERS.map((f) => {
+          const isStudentMilestone = f === "STUDENT" && milestone100;
+          return (
+            <Link
+              key={f}
+              href={href(f)}
+              aria-current={active === f ? "page" : undefined}
+              className={`px-4 py-2 rounded-full text-[13px] font-semibold whitespace-nowrap border transition inline-flex items-center gap-1.5 ${
+                active === f
+                  ? isStudentMilestone
+                    ? "bg-gradient-to-r from-[#DC2229] to-[#F59E0B] border-[#F5C542]/60 text-white shadow-[0_6px_20px_-6px_rgba(245,197,66,0.5)]"
+                    : "bg-[var(--color-lime)] border-transparent text-white"
+                  : isStudentMilestone
+                    ? "border-[#F5C542]/50 text-[#F5C542] bg-[#F5C542]/10 hover:bg-[#F5C542]/15"
+                    : "border-sa-fg/15 text-sa-fg/60 hover:text-sa-fg hover:bg-sa-fg/5"
+              }`}
+            >
+              {isStudentMilestone && <Trophy className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
+              <span>{f === "ALL" ? "All" : f === "SUPER_ADMIN" ? "Super admins" : f[0] + f.slice(1).toLowerCase() + "s"}</span>
+              <span className="opacity-70">({f === "ALL" ? total : counts.get(f as UserRole) ?? 0})</span>
+            </Link>
+          );
+        })}
       </nav>
 
       {users.length === 0 ? (
