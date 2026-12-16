@@ -380,6 +380,23 @@ export const CAMPUSES: Campus[] = [
     brand: { accent: "#059669", deep: "#047857", light: "#34D399", credentials: [] },
     match: /\bdevnovate\b/i,
   },
+  {
+    slug: "sibm-pune",
+    name: "Symbiosis Institute of Business Management (SIBM), Pune",
+    short: "SIBM Pune",
+    area: "Lavale, Pune",
+    city: "Pune",
+    state: "Maharashtra",
+    img: "/campuses/sibm-pune.jpg",
+    logo: "/campuses/sibm-pune-logo.png",
+    site: "https://www.sibm.edu",
+    credit: {
+      text: "Photo: Atulswaroop, CC BY-SA 3.0",
+      url: "https://commons.wikimedia.org/wiki/File:Symbiosis_lavale.jpg",
+    },
+    brand: { accent: "#B91C1C", deep: "#991B1B", light: "#F87171", credentials: [] },
+    match: /\bsibm\s*pune\b|symbiosis\s+institute\s+of\s+business/i,
+  },
   // Hidden for now (uncomment to list VESIT again):
   // {
   //   slug: "vesit",
