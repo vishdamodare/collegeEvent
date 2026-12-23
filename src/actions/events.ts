@@ -239,6 +239,38 @@ export async function getEventsByOrganizer(organizerId: string, excludeEventId?:
 }
 
 /**
+ * Fetch live upcoming events similar to a given category (falling back to any
+ * upcoming published events) for expired / unavailable event pages.
+ */
+export async function getSimilarUpcomingEvents(categoryId?: string, excludeEventId?: string, limit = 3) {
+  const candidates = await prisma.event.findMany({
+    omit: { details: false },
+    where: {
+      status: EventStatus.PUBLISHED,
+      isClosed: false,
+      ...(excludeEventId ? { id: { not: excludeEventId } } : {}),
+    },
+    include: {
+      category: true,
+      images: { orderBy: { createdAt: "asc" }, take: 1 },
+      organizer: { select: { id: true, name: true, image: true } },
+      _count: { select: { registrations: { where: { status: { not: "CANCELLED" } } }, savedBy: true } },
+    },
+    orderBy: { date: "asc" },
+    take: 24,
+  });
+
+  const live = candidates.filter((e) => !hasEnded(e.date, e.details));
+  const sameCategory = categoryId ? live.filter((e) => e.categoryId === categoryId) : [];
+  const others = categoryId ? live.filter((e) => e.categoryId !== categoryId) : live;
+
+  return [...sameCategory, ...others].slice(0, limit).map(({ details, ...e }) => ({
+    ...e,
+    hideSeats: !!(details as { registration?: { hideSeats?: boolean } } | null)?.registration?.hideSeats,
+  }));
+}
+
+/**
  * Fetch homepage stats (counts).
  */
 export async function getHomepageStats() {

@@ -1,16 +1,16 @@
 import { getAdminUser } from "@/lib/admin-auth";
 import type { ComponentProps } from "react";
 import type { AdminEvent } from "@/types/admin";
-import { appUrl } from "@/lib/app-url";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { getEventBySlug, getEventsByOrganizer } from "@/actions/events";
+import { getEventBySlug, getEventsByOrganizer, getSimilarUpcomingEvents } from "@/actions/events";
 import { EventDetailClient } from "./EventDetailClient";
+import { ExpiredEventView } from "@/components/events/ExpiredEventView";
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import type { PublicEventDetails } from "@/components/events/EventExtraDetails";
-import { hasEnded } from "@/lib/event-flags";
+import { hasEnded, isEventExpired } from "@/lib/event-flags";
 import { cache } from "react";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { absoluteUrl, breadcrumbLd, clip, istDate } from "@/lib/seo";
@@ -79,10 +79,10 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
   ]);
   const user = session?.user;
 
-  // Drafts/archived/cancelled events are only visible to their organizer (preview) or a super admin
-  const isPublic = event.status === "PUBLISHED" || event.status === "COMPLETED";
+  // Drafts are organizer-only previews; published/completed/archived/cancelled show publicly (expired UI when ended/archived/cancelled)
+  const isPublic = event.status !== "DRAFT";
   let teamPreview = false;
-  if (!isPublic && user && user.id !== event.organizerId && user.role !== "SUPER_ADMIN") {
+  if (event.status === "DRAFT" && user && user.id !== event.organizerId && user.role !== "SUPER_ADMIN") {
     // Only now (rare) look up team membership: public views stay as cheap as before
     teamPreview = (await getAdminUser()).access?.ownerId === event.organizerId;
   }
@@ -128,6 +128,31 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
   }
 
   const details = toPublicDetails(row?.details, isRegistered);
+
+  const isStaffOwner = user?.id === event.organizerId || user?.role === "SUPER_ADMIN" || teamPreview;
+  const expired =
+    event.status === "ARCHIVED" ||
+    isEventExpired(event, { schedule: { end: details?.endsAt || undefined } });
+
+  if (expired && !isStaffOwner) {
+    const similarEvents = await getSimilarUpcomingEvents(event.categoryId, event.id, 6);
+    const college = campusFor(event.organizer.organizerProfile?.college)?.name ?? event.organizer.organizerProfile?.college;
+    return (
+      <ExpiredEventView
+        event={{
+          title: event.title,
+          date: event.date,
+          location: event.location,
+          college,
+          categoryName: event.category.name,
+          categorySlug: event.category.slug,
+          status: event.status,
+        }}
+        isRegistered={isRegistered}
+        similarEvents={similarEvents}
+      />
+    );
+  }
 
   const jsonLd = eventJsonLd(event, row?.details ?? null);
 
