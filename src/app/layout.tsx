@@ -1,9 +1,15 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { Toaster } from "sonner";
 import "./globals.css";
 import { appUrl } from "@/lib/app-url";
 import { WhatsAppWelcome } from "@/components/shared/WhatsAppWelcome";
+import { ActivityTracker } from "@/components/shared/ActivityTracker";
+import { OfflineMonitor } from "@/components/shared/OfflineMonitor";
+import { RouteTransitionLoader } from "@/components/shared/RouteTransitionLoader";
 import { MobileBottomNav } from "@/components/layout/MobileBottomNav";
+import { ChristmasAtmosphere } from "@/components/shared/ChristmasAtmosphere";
+import { CHRISTMAS_THEME_ENABLED } from "@/lib/seasonal-theme";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { SAME_AS, SITE_NAME, absoluteUrl } from "@/lib/seo";
 
@@ -65,8 +71,13 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    // data-palette="spidey" is the Spider-Man trial; delete it to restore the lime theme
-    <html lang="en-IN" data-palette="spidey" data-scroll-behavior="smooth" suppressHydrationWarning>
+    // data-palette="christmas" activates the removable Winter Wonderland seasonal layer
+    <html
+      lang="en-IN"
+      data-palette={CHRISTMAS_THEME_ENABLED ? "christmas" : undefined}
+      data-scroll-behavior="smooth"
+      suppressHydrationWarning
+    >
       <head>
         <meta name="color-scheme" content="dark light" />
         <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-KJFFZVSS" />
@@ -94,11 +105,17 @@ export default function RootLayout({
           }}
         />
       </head>
-      <body className="antialiased">
+      <body className="antialiased bg-[var(--color-background)] text-[var(--color-text-main)]">
         <JsonLd data={siteLd} />
-        {children}
+        <ChristmasAtmosphere />
+        <div className="relative z-[2]">{children}</div>
         <MobileBottomNav />
         <WhatsAppWelcome />
+        <ActivityTracker />
+        <Suspense fallback={null}>
+          <RouteTransitionLoader />
+        </Suspense>
+        <OfflineMonitor />
         <Toaster richColors position="top-right" theme="dark" />
       </body>
     </html>

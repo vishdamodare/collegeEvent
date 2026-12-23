@@ -266,6 +266,7 @@ export const CAMPUSES: Campus[] = [
     state: "Maharashtra",
     img: "/campuses/weschool.jpg",
     logo: "/campuses/weschool-logo.svg",
+    tag: "WeBiz 2027 · 11–12 Feb",
     site: "https://www.welingkar.org",
     brand: { accent: "#B45309", deep: "#92400E", light: "#FBBF24", credentials: [] },
     match: /welingkar|\bweschool\b/i,
@@ -389,6 +390,7 @@ export const CAMPUSES: Campus[] = [
     state: "Maharashtra",
     img: "/campuses/sibm-pune.jpg",
     logo: "/campuses/sibm-pune-logo.png",
+    tag: "Transcend 2027 · 15–17 Jan",
     site: "https://www.sibm.edu",
     credit: {
       text: "Photo: Atulswaroop, CC BY-SA 3.0",

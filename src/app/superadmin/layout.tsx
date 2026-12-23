@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
 import { requireSuperAdmin } from "@/lib/superadmin";
-import { SuperNav, SuperTheme } from "@/components/superadmin/Controls";
+import { SuperMobileBottomNav, SuperNav, SuperTheme } from "@/components/superadmin/Controls";
 
 export const metadata: Metadata = { title: "Super Admin — CollegeEvent", robots: { index: false } };
 
@@ -14,10 +14,11 @@ export default async function SuperAdminLayout({ children }: { children: React.R
 
   return (
     // Dark by default; <SuperTheme /> pins the site theme to dark and applies this area's own saved light/dark choice
-    <div id="sa-root" className="min-h-screen bg-sa-bg text-sa-fg font-archivo lg:flex">
+    <div id="sa-root" className="min-h-screen bg-sa-bg text-sa-fg font-archivo lg:flex overflow-x-clip">
       <SuperTheme />
       <SuperNav pending={pending} newInquiries={newInquiries} name={me.name} />
-      <main className="flex-1 min-w-0 w-full max-w-6xl mx-auto px-4 sm:px-8 py-8 lg:py-10">{children}</main>
+      <main className="flex-1 min-w-0 w-full max-w-6xl mx-auto px-4 sm:px-8 pt-8 pb-24 md:pb-8 lg:py-10">{children}</main>
+      <SuperMobileBottomNav pending={pending} />
     </div>
   );
 }

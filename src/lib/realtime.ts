@@ -1,6 +1,8 @@
 import { createRealtime, rawSql } from "@neon/realtime/server";
 
 export type CheckInRow = { id: string; checkedIn: boolean; checkedInAt: Date | string | null };
+export type OnlineUserRow = { id: string; isOnlineNow: boolean; lastVisitAt: Date | string | null };
+export type CountRow = { total: number };
 
 let cachedRealtime: ReturnType<typeof createRealtime> | null = null;
 
@@ -27,3 +29,20 @@ export const ticketCheckInQuery = (ticketId: string, userId: string) =>
      WHERE t.id = $1 AND s."userId" = $2`,
     [ticketId, userId]
   );
+
+/** Live list of currently online users for the Super Admin presence dashboard. */
+export const onlineUsersQuery = () =>
+  rawSql<OnlineUserRow>(
+    `SELECT id, "isOnlineNow", "lastVisitAt" FROM "User" WHERE "isOnlineNow" = true`
+  );
+
+/** Live total registered user count for Super Admin dashboards. */
+export const userCountQuery = () => rawSql<CountRow>(`SELECT COUNT(*)::int AS total FROM "User"`);
+
+/** Live total non-cancelled registration count for Super Admin dashboards. */
+export const registrationCountQuery = () =>
+  rawSql<CountRow>(`SELECT COUNT(*)::int AS total FROM "Registration" WHERE status <> 'CANCELLED'`);
+
+/** Live checked-in registration count for Super Admin dashboards. */
+export const checkedInCountQuery = () =>
+  rawSql<CountRow>(`SELECT COUNT(*)::int AS total FROM "Registration" WHERE "checkedIn" = true`);

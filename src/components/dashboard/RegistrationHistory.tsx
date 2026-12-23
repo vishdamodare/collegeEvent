@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { format } from "date-fns";
-import { Calendar, QrCode, ClipboardList, CheckSquare, XCircle, ArrowRight } from "lucide-react";
+import { Calendar, QrCode, ClipboardList, ArrowRight, Bookmark } from "lucide-react";
 import { RegistrationStatusBadge } from "@/components/shared/RegistrationStatusBadge";
 
 interface RegistrationHistoryProps {
+  savedCount?: number;
   registrations: Array<{
     id: string;
     status: string;
@@ -22,100 +23,135 @@ interface RegistrationHistoryProps {
   }>;
 }
 
-export function RegistrationHistory({ registrations }: RegistrationHistoryProps) {
+export function RegistrationHistory({
+  savedCount = 0,
+  registrations,
+}: RegistrationHistoryProps) {
   const now = new Date();
 
-  // Statistics
-  const total = registrations.length;
   const upcoming = registrations.filter(
     (r) => r.status !== "CANCELLED" && new Date(r.event.date) >= now
   ).length;
   const completed = registrations.filter(
     (r) => r.status !== "CANCELLED" && new Date(r.event.date) < now
   ).length;
-  const cancelled = registrations.filter((r) => r.status === "CANCELLED").length;
 
   return (
-    <div className="space-y-6">
-      {/* Section Header */}
-      <div>
-        <h2 className="text-lg font-bold font-[family-name:var(--font-archivo)] text-text-main flex items-center gap-2">
-          <ClipboardList className="w-5 h-5 text-lime" />
-          Event Registrations
-        </h2>
-        <p className="text-xs text-text-faint mt-1">Summary of your event ticket bookings.</p>
+    <section className="rounded-2xl border border-border bg-card p-5 sm:p-6 space-y-5">
+      <div className="flex items-start justify-between gap-2 border-b border-border/70 pb-4">
+        <div>
+          <h2 className="text-[16px] font-bold font-[family-name:var(--font-archivo)] text-text-main flex items-center gap-2">
+            <ClipboardList className="w-4.5 h-4.5 text-[var(--color-lime)]" />
+            Activity &amp; Tickets
+          </h2>
+          <p className="text-xs text-text-faint mt-0.5">
+            Your event bookings and instant QR passes.
+          </p>
+        </div>
+        {registrations.length > 0 && (
+          <Link
+            href="/dashboard/tickets"
+            className="text-xs font-semibold text-[var(--color-lime)] hover:underline shrink-0"
+          >
+            All tickets
+          </Link>
+        )}
       </div>
 
-      {/* Stats Cards */}
-      <div className="grid grid-cols-2 gap-3">
-        <div className="bg-card-hover border border-border p-3.5 rounded-2xl flex flex-col justify-between">
-          <span className="text-[10px] uppercase font-bold tracking-wider text-text-faint">
+      {/* Activity KPIs */}
+      <div className="grid grid-cols-3 gap-2.5">
+        <Link
+          href="/dashboard/events"
+          className="rounded-xl border border-border bg-bg-elevated p-3 hover:border-border-bright transition-colors"
+        >
+          <span className="text-[10px] uppercase font-bold tracking-wider text-text-faint block">
             Upcoming
           </span>
-          <span className="text-2xl font-bold text-lime mt-1">{upcoming}</span>
-        </div>
-        
-        <div className="bg-card-hover border border-border p-3.5 rounded-2xl flex flex-col justify-between">
-          <span className="text-[10px] uppercase font-bold tracking-wider text-text-faint">
-            Completed
+          <span className="text-xl font-bold text-text-main mt-1 block tabular-nums">
+            {upcoming}
           </span>
-          <span className="text-2xl font-bold text-cobalt mt-1">{completed}</span>
-        </div>
+        </Link>
+
+        <Link
+          href="/dashboard/events"
+          className="rounded-xl border border-border bg-bg-elevated p-3 hover:border-border-bright transition-colors"
+        >
+          <span className="text-[10px] uppercase font-bold tracking-wider text-text-faint block">
+            Attended
+          </span>
+          <span className="text-xl font-bold text-text-main mt-1 block tabular-nums">
+            {completed}
+          </span>
+        </Link>
+
+        <Link
+          href="/dashboard/saved"
+          className="rounded-xl border border-border bg-bg-elevated p-3 hover:border-border-bright transition-colors"
+        >
+          <span className="text-[10px] uppercase font-bold tracking-wider text-text-faint flex items-center gap-1">
+            <Bookmark className="w-2.5 h-2.5" /> Saved
+          </span>
+          <span className="text-xl font-bold text-text-main mt-1 block tabular-nums">
+            {savedCount}
+          </span>
+        </Link>
       </div>
 
-      {/* Recent Bookings List */}
-      <div className="space-y-3">
+      {/* Recent Bookings */}
+      <div className="space-y-2.5">
         <div className="flex items-center justify-between">
-          <h3 className="text-xs uppercase font-bold tracking-wider text-text-faint">
-            Recent Tickets
+          <h3 className="text-[11px] uppercase font-bold tracking-wider text-text-faint">
+            Recent Passes
           </h3>
-          {registrations.length > 5 && (
+          {registrations.length > 4 && (
             <Link
               href="/dashboard/events"
-              className="text-[11px] text-lime hover:underline flex items-center gap-1"
+              className="text-[11.5px] font-semibold text-[var(--color-lime)] hover:underline inline-flex items-center gap-1"
             >
-              See all <ArrowRight className="w-3 h-3" />
+              See all ({registrations.length}) <ArrowRight className="w-3 h-3" />
             </Link>
           )}
         </div>
 
         {registrations.length === 0 ? (
-          <div className="text-center p-6 border border-dashed border-border rounded-2xl text-text-faint space-y-2">
-            <Calendar className="w-8 h-8 mx-auto text-text-faint opacity-50" />
-            <p className="text-xs">No registered events yet.</p>
-            <Link href="/events" className="text-xs text-lime hover:underline font-semibold block">
-              Browse events to register
+          <div className="text-center p-6 border border-dashed border-border rounded-2xl text-text-faint space-y-2.5 bg-bg-elevated/50">
+            <Calendar className="w-8 h-8 mx-auto text-text-faint opacity-60" />
+            <p className="text-xs text-text-muted">No event registrations yet.</p>
+            <Link
+              href="/events"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--color-lime)] px-3.5 py-2 text-xs font-bold text-[#0B0B08] hover:brightness-95 transition"
+            >
+              Explore events <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
         ) : (
-          <div className="space-y-2 max-h-[380px] overflow-y-auto pr-1">
-            {registrations.slice(0, 5).map((reg) => {
+          <div className="space-y-2.5">
+            {registrations.slice(0, 4).map((reg) => {
               const eDate = new Date(reg.event.date);
-              const isPast = eDate < now;
               return (
                 <div
                   key={reg.id}
-                  className="bg-card-hover border border-border p-3.5 rounded-xl hover:border-border-bright transition-all space-y-2.5"
+                  className="bg-bg-elevated border border-border p-3.5 rounded-xl hover:border-border-bright transition-colors space-y-2.5"
                 >
                   <div className="flex justify-between items-start gap-2">
                     <Link
                       href={`/events/${reg.event.slug}`}
-                      className="text-xs font-semibold text-text-main hover:text-lime transition-colors line-clamp-1 flex-1"
+                      className="text-[13px] font-semibold text-text-main hover:text-[var(--color-lime)] transition-colors line-clamp-2 flex-1 leading-snug"
                     >
                       {reg.event.title}
                     </Link>
                     <RegistrationStatusBadge status={reg.status} />
                   </div>
 
-                  <div className="flex items-center justify-between text-[11px] text-text-faint">
-                    <span>{format(eDate, "MMM d, yyyy")}</span>
+                  <div className="flex items-center justify-between text-[11.5px] text-text-faint">
+                    <span>{format(eDate, "EEE, MMM d, yyyy")}</span>
                     {reg.ticket && reg.status !== "CANCELLED" && (
                       <Link
                         href={`/dashboard/tickets/${reg.ticket.id}`}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-lime/10 border border-lime/20 text-lime font-semibold hover:bg-lime/20 transition-all text-[10px]"
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--color-lime)] text-[#0B0B08] font-bold hover:brightness-95 transition text-[11px]"
                       >
                         <QrCode className="w-3 h-3" />
-                        Ticket
+                        Open QR
                       </Link>
                     )}
                   </div>
@@ -125,6 +161,6 @@ export function RegistrationHistory({ registrations }: RegistrationHistoryProps)
           </div>
         )}
       </div>
-    </div>
+    </section>
   );
 }

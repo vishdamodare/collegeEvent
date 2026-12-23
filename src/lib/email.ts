@@ -6,6 +6,7 @@ interface SendEmailArgs {
   subject: string;
   html: string;
   text?: string;
+  from?: string;
   attachments?: { filename: string; content: Buffer }[];
 }
 
@@ -20,9 +21,9 @@ function parseSender(from: string) {
  * Needs BREVO_API_KEY and EMAIL_FROM (a sender/domain verified in Brevo); EMAIL_REPLY_TO is optional.
  * Never throws: callers get { success } so a mail problem can't break registration or sign-up.
  */
-export async function sendEmail({ to, subject, html, text, attachments }: SendEmailArgs) {
+export async function sendEmail({ to, subject, html, text, from: customFrom, attachments }: SendEmailArgs) {
   const apiKey = process.env.BREVO_API_KEY;
-  const from = process.env.EMAIL_FROM;
+  const from = customFrom || process.env.EMAIL_FROM;
   const replyTo = process.env.EMAIL_REPLY_TO; // optional: where a student's reply should land (the From address has no inbox of its own)
 
   if (!apiKey || !from) {
@@ -233,7 +234,96 @@ export async function sendPasswordResetEmail(to: string, url: string) {
   });
 }
 
-const firstName = (name: string) => name.trim().split(/\s+/)[0] || "there";
+const firstName = (name?: string | null) => (name ?? "").trim().split(/\s+/)[0] || "there";
+
+const WELCOME_SUBJECT = "You're in! Welcome to CollegeEvent 🎉";
+const COLLEGEEVENT_URL = "https://collegeevent.in/";
+const WHATSAPP_COMMUNITY_URL = "https://chat.whatsapp.com/E0tj3teiSa078GAKG4ZldF";
+const INSTAGRAM_URL = "https://www.instagram.com/college.event.in?jplx=d3psZjB4azY4MXMx";
+
+/** Builds the welcome email using the existing CollegeEvent emailWrapper (logo, header, footer) with the updated body. */
+export function buildWelcomeEmail(name?: string | null, college?: string | null) {
+  const rawFirst = firstName(name);
+  const first = esc(rawFirst);
+
+  const content = `
+    <p style="margin:0 0 14px;">Welcome to <strong>CollegeEvent!</strong> We're super happy to have you here.</p>
+    <p style="margin:0 0 14px;">College life is full of opportunities, and we don't want you to miss any of them!</p>
+    <p style="margin:0 0 24px;">From exciting fests and hackathons to workshops and competitions, your next experience is just a click away.</p>
+
+    <div style="background:#FFFFFF;border:1px solid #E2E6F3;border-radius:14px;padding:20px 22px;margin:0 auto 24px;text-align:left;max-width:460px;">
+      <p style="margin:0 0 12px;font-size:15px;font-weight:700;color:#0A1024;">Here's what you can do:</p>
+      <table role="presentation" cellpadding="0" cellspacing="0" width="100%">
+        <tr><td style="padding:5px 0;font-size:15px;line-height:1.5;color:#0A1024;">🔍 Discover exciting college events.</td></tr>
+        <tr><td style="padding:5px 0;font-size:15px;line-height:1.5;color:#0A1024;">🎟️ Register and get your QR tickets.</td></tr>
+        <tr><td style="padding:5px 0;font-size:15px;line-height:1.5;color:#0A1024;">🚀 Explore opportunities and grow.</td></tr>
+      </table>
+    </div>
+
+    <div style="margin:0 0 28px;">
+      <a href="${COLLEGEEVENT_URL}" class="btn" style="color:#FFFFFF;">EXPLORE EVENTS</a>
+    </div>
+
+    <div style="background:#FFFFFF;border:1px solid #E2E6F3;border-radius:14px;padding:20px 22px;margin:0 auto 16px;text-align:left;max-width:460px;">
+      <p style="margin:0 0 6px;font-size:15px;font-weight:800;color:#0A1024;">💬 Let's stay connected!</p>
+      <p style="margin:0 0 14px;font-size:14px;line-height:1.55;color:#3A4262;">Join our WhatsApp Community for the latest event updates, exciting opportunities and announcements.</p>
+      <a href="${WHATSAPP_COMMUNITY_URL}" style="display:inline-block;background:#25D366;color:#052E16;font-size:13.5px;font-weight:800;text-decoration:none;padding:11px 18px;border-radius:10px;">👉 JOIN OUR WHATSAPP COMMUNITY</a>
+    </div>
+
+    <div style="background:#FFFFFF;border:1px solid #E2E6F3;border-radius:14px;padding:20px 22px;margin:0 auto 26px;text-align:left;max-width:460px;">
+      <p style="margin:0 0 6px;font-size:15px;font-weight:800;color:#0A1024;">📸 Follow us on Instagram</p>
+      <p style="margin:0 0 14px;font-size:14px;line-height:1.55;color:#3A4262;">Get event updates, exciting announcements and a glimpse of what's happening in the student community.</p>
+      <a href="${INSTAGRAM_URL}" style="display:inline-block;background:#DC2229;color:#FFFFFF;font-size:13.5px;font-weight:800;text-decoration:none;padding:11px 18px;border-radius:10px;">👉 FOLLOW @college.event.in</a>
+    </div>
+
+    <p style="margin:0 0 12px;font-size:14.5px;color:#3A4262;">Know a friend who shouldn't miss out? Share CollegeEvent with them too!</p>
+    <p style="margin:0 0 18px;font-size:15px;font-weight:600;color:#0A1024;">We're just getting started. Let's make college life more exciting, together. ❤️</p>
+    <p style="margin:0;font-size:15px;line-height:1.6;color:#0A1024;">
+      <strong>Team CollegeEvent</strong><br>
+      🌐 <a href="${COLLEGEEVENT_URL}" style="color:#DC2229;font-weight:600;text-decoration:none;">${COLLEGEEVENT_URL}</a>
+    </p>
+  `;
+
+  const text = [
+    `Hey ${rawFirst}!`,
+    "",
+    "Welcome to CollegeEvent! We're super happy to have you here.",
+    "",
+    "College life is full of opportunities, and we don't want you to miss any of them!",
+    "",
+    "From exciting fests and hackathons to workshops and competitions, your next experience is just a click away.",
+    "",
+    "Here's what you can do:",
+    "- Discover exciting college events.",
+    "- Register and get your QR tickets.",
+    "- Explore opportunities and grow.",
+    "",
+    `EXPLORE EVENTS: ${COLLEGEEVENT_URL}`,
+    "",
+    "Let's stay connected!",
+    "Join our WhatsApp Community for the latest event updates, exciting opportunities and announcements.",
+    `JOIN OUR WHATSAPP COMMUNITY: ${WHATSAPP_COMMUNITY_URL}`,
+    "",
+    "Follow us on Instagram",
+    "Get event updates, exciting announcements and a glimpse of what's happening in the student community.",
+    `FOLLOW @college.event.in: ${INSTAGRAM_URL}`,
+    "",
+    "Know a friend who shouldn't miss out? Share CollegeEvent with them too!",
+    "",
+    "We're just getting started. Let's make college life more exciting, together.",
+    "",
+    "Team CollegeEvent",
+    COLLEGEEVENT_URL,
+    "",
+    "© 2026 CollegeEvent. All rights reserved.",
+  ].join("\n");
+
+  return {
+    subject: WELCOME_SUBJECT,
+    html: emailWrapper(`Hey ${first}!`, content, college),
+    text,
+  };
+}
 
 /** Numbered how-it-works list (a real sequence), inline-styled for email clients. */
 const steps = (items: string[]) =>
@@ -246,26 +336,15 @@ const steps = (items: string[]) =>
     )
     .join("")}</table>`;
 
-/** Welcome for a new student: personal greeting, their college's page if we list it, and what to do first. */
-export async function sendWelcomeEmail(to: string, name: string, college?: string | null) {
-  const first = esc(firstName(name));
-  const campus = campusFor(college);
-  const where = college?.trim() ? ` from <strong>${esc(college.trim())}</strong>` : "";
-  const content = `
-    <p style="margin-bottom:22px;">Thank you for joining CollegeEvent, ${first}. Your student account${where} is ready, and every fest, hackathon and workshop near you is one tap away.</p>
-    ${steps([
-      "<strong>Find an event.</strong> Browse fests, hackathons, workshops and competitions.",
-      "<strong>Register in seconds.</strong> It's free, and teams can add their members.",
-      "<strong>Get your QR ticket.</strong> We email it the moment you register. Show it at the gate.",
-    ])}
-    <a href="${appUrl}/events" class="btn" style="color: #FFFFFF;">Explore events</a>
-    ${campus ? `<p style="margin:26px 0 0;font-size:14px;">Or see what's on at <a href="${appUrl}/colleges/${campus.slug}" style="color:#DC2229;font-weight:600;">${esc(campus.name)}</a>.</p>` : ""}
-  `;
+/** Welcome email for newly registered users (Google OAuth & student sign-up). */
+export async function sendWelcomeEmail(to: string, name?: string | null, college?: string | null) {
+  const { subject, html, text } = buildWelcomeEmail(name, college);
   return sendEmail({
     to,
-    subject: `Welcome to CollegeEvent, ${firstName(name)}!`,
-    html: emailWrapper(`Welcome aboard, ${first}!`, content, college),
-    text: `Welcome to CollegeEvent, ${firstName(name)}!\n\nYour student account is ready. Browse events: ${appUrl}/events\nRegister for free and we'll email your QR ticket instantly.`,
+    subject,
+    html,
+    text,
+    from: process.env.WELCOME_EMAIL_FROM || process.env.EMAIL_FROM,
   });
 }
 

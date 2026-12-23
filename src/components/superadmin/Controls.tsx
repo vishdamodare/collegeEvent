@@ -5,8 +5,9 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { toast } from "sonner";
-import { Building2, CalendarDays, ClipboardList, ExternalLink, Inbox, LayoutDashboard, Moon, ShieldCheck, Sun, Users } from "lucide-react";
+import { Building2, CalendarDays, ClipboardList, ExternalLink, Inbox, KeyRound, LayoutDashboard, Moon, ShieldCheck, Sun, Users } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
+import { FloatingMobileNavPill } from "@/components/layout/FloatingMobileNavPill";
 import { NeuclerButton } from "@/components/superadmin/NeuclerButton";
 import { registerCollege, deleteCollege, deleteOrganizer, renameCollege, deleteEventAsSuperAdmin, deleteInquiryAsSuperAdmin, replyToInquiry, setEventStatus, setInquiryStatus, setOrganizerStatus } from "@/actions/superadmin";
 
@@ -108,6 +109,22 @@ export function SuperNav({ pending, newInquiries = 0, name }: { pending: number;
           );
         })}
         <NeuclerButton />
+        {(() => {
+          const active = pathname === "/superadmin/credentials" || pathname.startsWith("/superadmin/credentials/");
+          return (
+            <Link
+              href="/superadmin/credentials"
+              aria-current={active ? "page" : undefined}
+              className={`relative flex items-center gap-3 px-3 py-2.5 rounded-xl text-[14px] font-semibold whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-[var(--color-lime)] ${
+                active ? "bg-sa-fg/[0.07] text-sa-fg" : "text-sa-fg/55 hover:text-sa-fg hover:bg-sa-fg/[0.04]"
+              }`}
+            >
+              {active && <span aria-hidden className="hidden lg:block absolute left-0 top-2 bottom-2 w-[3px] rounded-full bg-[var(--color-lime)]" />}
+              <KeyRound aria-hidden className={`size-[18px] ${active ? "text-[var(--color-lime)]" : ""}`} />
+              Credentials
+            </Link>
+          );
+        })()}
         {/* Desktop keeps these in the sidebar footer; on phones they trail the tab row */}
         <Link href="/admin" className="lg:hidden flex items-center px-3 py-2.5 rounded-xl text-[14px] font-semibold whitespace-nowrap text-sa-fg/55 hover:text-sa-fg">
           Organizer console
@@ -141,6 +158,29 @@ function LogoutButton({ className = "" }: { className?: string }) {
     >
       Log out
     </button>
+  );
+}
+
+/**
+ * Super Admin mobile bottom pill following Super Admin's sidebar feature order
+ * (Overview -> Organizers -> Events -> Users -> Creds).
+ */
+export function SuperMobileBottomNav({ pending }: { pending: number }) {
+  const pathname = usePathname() || "/superadmin";
+  return (
+    <FloatingMobileNavPill
+      ariaLabel="Super admin mobile navigation"
+      navClassName="border-sa-fg/20 bg-sa-side/95"
+      activeClassName="bg-sa-fg/[0.12] ring-1 ring-sa-fg/20 text-sa-fg font-bold"
+      inactiveClassName="text-sa-fg/60 hover:text-sa-fg font-medium"
+      items={[
+        { label: "Overview", href: "/superadmin", icon: LayoutDashboard, active: pathname === "/superadmin" },
+        { label: "Organizers", href: "/superadmin/organizers", icon: ShieldCheck, active: pathname.startsWith("/superadmin/organizers"), badge: pending },
+        { label: "Events", href: "/superadmin/events", icon: CalendarDays, active: pathname.startsWith("/superadmin/events") },
+        { label: "Users", href: "/superadmin/users", icon: Users, active: pathname.startsWith("/superadmin/users") },
+        { label: "Creds", href: "/superadmin/credentials", icon: KeyRound, active: pathname.startsWith("/superadmin/credentials") },
+      ]}
+    />
   );
 }
 

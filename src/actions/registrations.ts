@@ -3,10 +3,9 @@
 import { hasEnded } from "@/lib/event-flags";
 
 import { prisma } from "@/lib/prisma";
-import { auth } from "@/lib/auth";
 import { getAdminUser } from "@/lib/admin-auth";
 import { can } from "@/lib/teamAccess";
-import { headers } from "next/headers";
+import { getRequestSession } from "@/lib/session-cache";
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { RegistrationStatus, type Prisma } from "@prisma/client";
@@ -31,9 +30,7 @@ function publicError(e: unknown, fallback: string) {
  * Gets the current authenticated user session
  */
 async function getCurrentUser() {
-  const session = await auth.api.getSession({
-    headers: await headers(),
-  });
+  const session = await getRequestSession();
   return session?.user ?? null;
 }
 
@@ -1238,7 +1235,7 @@ export async function getCheckInStatus(ticketId: string) {
  * Login is required; a repeat tap within 10 seconds (double click) isn't counted twice.
  */
 export async function trackExternalRegistration(eventId: string) {
-  const session = await auth.api.getSession({ headers: await headers() }).catch(() => null);
+  const session = await getRequestSession().catch(() => null);
   if (!session?.user) return { error: "Please log in to register." };
 
   const ev = await prisma.event.findFirst({ where: { id: eventId, status: "PUBLISHED" }, select: { id: true, details: true } });

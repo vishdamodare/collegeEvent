@@ -5,6 +5,7 @@ import { format } from "date-fns";
 import type { Event } from "@/types";
 import { unstable_cache } from "next/cache";
 import { appUrl } from "@/lib/app-url";
+import { campusFor } from "@/lib/campuses";
 import QRCode from "qrcode";
 
 // The QR in the hero's phone mock links to the site itself. Computed once per server instance.
@@ -59,9 +60,13 @@ export async function HomePage({ personal }: { personal: boolean }) {
   // Map database events to the format home components expect
   const events: Event[] = dbEvents.map((ev) => {
     const heroImg = ev.images.find((i) => i.isHero)?.url || ev.images[0]?.url || "";
+    const campus = campusFor(ev.organizer.organizerProfile?.college);
     const locationParts = ev.location.split(",");
-    const venue = locationParts[0]?.trim() || ev.location;
-    const college = locationParts.length > 1 ? locationParts.slice(1).join(",").trim() : "Campus";
+    const college =
+      campus?.short ??
+      ev.organizer.organizerProfile?.college ??
+      (locationParts.length > 1 ? locationParts.slice(1).join(",").trim() : "Campus");
+    const venue = ev.location;
 
     return {
       id: ev.id,

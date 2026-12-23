@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import type { Event } from "@/types";
 import { SaveButton } from "@/components/shared/SaveButton";
 import { CategoryIcon } from "@/components/shared/CategoryIcon";
+import { AdaptiveEventImage } from "@/components/events/AdaptiveEventImage";
 
 export interface DiscoveryCategory {
   name: string;
@@ -382,7 +383,7 @@ export function Schedule({
                     whileHover={reduce ? undefined : { y: -4, scale: 1.015 }}
                     whileTap={reduce ? undefined : { scale: 0.985 }}
                     transition={{ type: "spring", stiffness: 380, damping: 24 }}
-                    className="group relative rounded-2xl border border-[var(--color-border)] bg-[var(--color-card)] p-3.5 transition-colors hover:border-[var(--color-lime)]/55 hover:bg-[var(--color-card-hover)] hover:!shadow-[0_18px_40px_-14px_rgba(var(--lime-rgb),0.22),0_12px_28px_-14px_rgba(10,16,36,0.22)] active:bg-[var(--color-card-hover)]"
+                    className="xmas-card-accent group relative rounded-2xl border border-[var(--color-border)] bg-[var(--color-card)] p-3.5 transition-colors hover:border-[var(--color-lime)]/55 hover:bg-[var(--color-card-hover)] hover:!shadow-[0_18px_40px_-14px_rgba(var(--lime-rgb),0.22),0_12px_28px_-14px_rgba(10,16,36,0.22)] active:bg-[var(--color-card-hover)]"
                   >
                     {/* Google-style Source Line (College + Date) */}
                     <div className="flex items-center justify-between gap-2 mb-2">
@@ -447,12 +448,11 @@ export function Schedule({
 
                       <div className="relative w-[84px] h-[84px] rounded-xl overflow-hidden bg-[var(--color-bg-elevated)] shrink-0 border border-[var(--color-border)]">
                         {event.img ? (
-                          <Image
+                          <AdaptiveEventImage
                             src={event.img}
                             alt={event.title}
-                            fill
                             sizes="84px"
-                            className="object-cover transition-transform duration-300 group-hover:scale-105"
+                            coverClassName="transition-transform duration-300 group-hover:scale-105"
                           />
                         ) : (
                           <div className="w-full h-full flex items-center justify-center">
@@ -487,17 +487,16 @@ export function Schedule({
                     whileHover={reduce ? undefined : { y: -5, scale: 1.015 }}
                     whileTap={reduce ? undefined : { scale: 0.99 }}
                     transition={{ type: "spring", stiffness: 360, damping: 24 }}
-                    className="group relative flex flex-col rounded-2xl border border-[var(--color-border)] bg-[var(--color-card)] overflow-hidden hover:border-[var(--color-lime)]/55 hover:bg-[var(--color-card-hover)] hover:!shadow-[0_22px_48px_-16px_rgba(var(--lime-rgb),0.22),0_14px_32px_-16px_rgba(10,16,36,0.28)] transition-colors"
+                    className="xmas-card-accent group relative flex flex-col rounded-2xl border border-[var(--color-border)] bg-[var(--color-card)] overflow-hidden hover:border-[var(--color-lime)]/55 hover:bg-[var(--color-card-hover)] hover:!shadow-[0_22px_48px_-16px_rgba(var(--lime-rgb),0.22),0_14px_32px_-16px_rgba(10,16,36,0.28)] transition-colors"
                   >
                     <div className="relative aspect-[16/9] bg-[var(--color-bg-elevated)] overflow-hidden">
                       {event.img ? (
-                        <Image
+                        <AdaptiveEventImage
                           src={event.img}
                           alt={event.title}
-                          fill
                           priority={idx < 3}
                           sizes="(max-width: 1024px) 50vw, 33vw"
-                          className="object-cover transition-transform duration-500 group-hover:scale-105"
+                          coverClassName="transition-transform duration-500 group-hover:scale-105"
                         />
                       ) : (
                         <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-[var(--color-coral)]/20 to-[var(--color-lime)]/15">

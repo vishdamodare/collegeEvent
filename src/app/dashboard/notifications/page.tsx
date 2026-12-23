@@ -1,12 +1,9 @@
 import { prisma } from "@/lib/prisma";
-import { auth } from "@/lib/auth";
-import { headers } from "next/headers";
+import { getRequestSession } from "@/lib/session-cache";
 import { NotificationsClient } from "@/components/dashboard/NotificationsClient";
 
 export default async function NotificationsPage() {
-  const session = await auth.api.getSession({
-    headers: await headers(),
-  });
+  const session = await getRequestSession();
 
   const notifications = session?.user?.id
     ? await prisma.notification.findMany({

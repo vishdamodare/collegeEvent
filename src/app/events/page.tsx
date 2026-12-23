@@ -29,6 +29,8 @@ export default async function EventsPage({ searchParams }: EventsPageProps) {
   const sort = params.sort ?? "date";
   const search = params.q ?? "";
   const categorySlug = params.category ?? "";
+  const statusFilter = params.status ?? "";
+  const timeframe = params.time ?? "";
 
   const [{ events, total }, categories] = await Promise.all([
     getPublishedEvents({
@@ -37,6 +39,8 @@ export default async function EventsPage({ searchParams }: EventsPageProps) {
       search: search || undefined,
       categorySlug: categorySlug || undefined,
       sortBy: sort as "date" | "newest" | "oldest" | "alphabetical",
+      statusFilter: statusFilter || undefined,
+      timeframe: timeframe || undefined,
     }),
     getCategories(),
   ]);
@@ -54,8 +58,8 @@ export default async function EventsPage({ searchParams }: EventsPageProps) {
       currentSort={sort}
       currentSearch={search}
       currentCategory={categorySlug}
-      currentStatus={params.status ?? ""}
-      currentTimeframe={params.time ?? ""}
+      currentStatus={statusFilter}
+      currentTimeframe={timeframe}
     />
   );
 }

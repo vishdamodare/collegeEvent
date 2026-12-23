@@ -1,6 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { auth } from "@/lib/auth";
-import { headers } from "next/headers";
+import { getRequestSession } from "@/lib/session-cache";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
@@ -17,9 +16,7 @@ const STATUS: Record<string, { label: string; className: string }> = {
 };
 
 export default async function StudentTicketsPage() {
-  const session = await auth.api.getSession({
-    headers: await headers(),
-  });
+  const session = await getRequestSession();
 
   if (!session?.user) {
     redirect("/login?callbackUrl=/dashboard/tickets");

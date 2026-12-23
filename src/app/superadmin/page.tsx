@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { capText } from "@/lib/event-flags";
+import { ACTIVE_NOW_WINDOW_MS } from "@/lib/activity";
 import { prisma } from "@/lib/prisma";
 import { requireSuperAdmin } from "@/lib/superadmin";
 import { InquiryActions, OrganizerActions, StatusBadge } from "@/components/superadmin/Controls";
 import { AreaChart, BarList, Donut } from "@/components/superadmin/Charts";
+import { LiveOverviewKpis } from "@/components/superadmin/LiveOverviewKpis";
 
 export const dynamic = "force-dynamic";
 
@@ -15,17 +17,6 @@ const RED = "#FF4B50";
 const BLUE = "#60A5FA";
 const STATUS_COLORS: Record<string, string> = { PUBLISHED: "#22C55E", DRAFT: "#9CA3AF", COMPLETED: BLUE, ARCHIVED: "#6B7280", CANCELLED: "#F87171" };
 const ROLE_COLORS: Record<string, string> = { STUDENT: BLUE, ORGANIZER: RED, SUPER_ADMIN: "#FBBF24" };
-
-function Stat({ label, value, sub, href }: { label: string; value: number | string; sub?: string; href?: string }) {
-  const body = (
-    <div className="rounded-2xl border border-sa-fg/10 bg-gradient-to-b from-sa-fg/[0.05] to-transparent p-5 h-full hover:border-sa-fg/25 focus-visible:outline-2 transition">
-      <p className="text-[13.5px] font-medium text-sa-fg/60">{label}</p>
-      <p className="font-anton text-[44px] leading-none mt-3 tabular-nums">{value}</p>
-      {sub && <p className="text-[12.5px] text-sa-fg/50 mt-2">{sub}</p>}
-    </div>
-  );
-  return href ? <Link href={href} className="block rounded-2xl focus-visible:outline-2 focus-visible:outline-[var(--color-lime)]">{body}</Link> : body;
-}
 
 function Card({ title, sub, children, className = "" }: { title: string; sub?: string; children: React.ReactNode; className?: string }) {
   return (
@@ -43,14 +34,16 @@ export default async function SuperAdminOverview() {
   const now = new Date();
   const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
   const since = new Date(now.getTime() - DAYS * 24 * 60 * 60 * 1000);
+  const activeNowCutoff = new Date(now.getTime() - ACTIVE_NOW_WINDOW_MS);
 
-  const [roles, orgStatus, eventStatus, regs, checkedIn, newUsers, upcoming, pendingOrganizers, recentInquiries, recentRegs, recentUsers, categories, topEvents] = await Promise.all([
+  const [roles, orgStatus, eventStatus, regs, checkedIn, newUsers, activeNowUsers, upcoming, pendingOrganizers, recentInquiries, recentRegs, recentUsers, categories, topEvents] = await Promise.all([
     prisma.user.groupBy({ by: ["role"], _count: true }),
     prisma.organizerProfile.groupBy({ by: ["verificationStatus"], _count: true }),
     prisma.event.groupBy({ by: ["status"], _count: true }),
     prisma.registration.count({ where: { status: { not: "CANCELLED" } } }),
     prisma.registration.count({ where: { checkedIn: true } }),
     prisma.user.count({ where: { createdAt: { gte: weekAgo } } }),
+    prisma.user.count({ where: { isOnlineNow: true, lastVisitAt: { gte: activeNowCutoff } } }),
     prisma.event.count({ where: { status: "PUBLISHED", date: { gte: now } } }),
     prisma.organizerProfile.findMany({
       where: { verificationStatus: "PENDING" },
@@ -96,17 +89,21 @@ export default async function SuperAdminOverview() {
 
   return (
     <div className="space-y-8">
-      <header>
-        <h1 className="font-anton text-[34px] sm:text-[40px] uppercase tracking-wide leading-none">Platform overview</h1>
-        <p className="text-sa-fg/50 text-[14px] mt-2">Welcome, {me.name}. Here&apos;s how CollegeEvent is doing right now.</p>
-      </header>
-
-      <section aria-label="Key numbers" className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <Stat label="Users" value={totalUsers} sub={`${newUsers} new in the last 7 days`} href="/superadmin/users" />
-        <Stat label="Organizers" value={approved} sub={pending ? `${pending} waiting for approval` : "None waiting"} href="/superadmin/organizers" />
-        <Stat label="Events" value={totalEvents} sub={`${published} published · ${upcoming} upcoming`} href="/superadmin/events" />
-        <Stat label="Registrations" value={regs} sub={`${checkedIn} checked in`} />
-      </section>
+      <LiveOverviewKpis
+        adminName={me.name}
+        initial={{
+          activeNowUsers,
+          totalUsers,
+          newUsers7d: newUsers,
+          approvedOrganizers: approved,
+          pendingOrganizers: pending,
+          totalEvents,
+          publishedEvents: published,
+          upcomingEvents: upcoming,
+          registrations: regs,
+          checkedIn,
+        }}
+      />
 
       {pendingOrganizers.length > 0 && (
         <section aria-label="Needs attention" className="rounded-2xl border border-amber-400/30 bg-amber-400/[0.04] p-5 sm:p-6">

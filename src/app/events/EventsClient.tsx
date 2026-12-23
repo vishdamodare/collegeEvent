@@ -5,11 +5,13 @@ import { useCallback } from "react";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { EventGridCard } from "@/components/events/EventGridCard";
+import { ScrollStackGrid } from "@/components/shared/ScrollStackGrid";
 import { FilterPanel } from "@/components/events/FilterPanel";
 import { SearchBar } from "@/components/shared/SearchBar";
 import { SortDropdown } from "@/components/shared/SortDropdown";
 import { Pagination } from "@/components/shared/Pagination";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { SectionFestiveMark } from "@/components/shared/FestiveOrnaments";
 import { authClient } from "@/lib/auth-client";
 
 const SORT_OPTIONS = [
@@ -103,13 +105,16 @@ export function EventsClient({
   }));
 
   return (
-    <main className="min-h-screen bg-background text-text-main">
+    <main className="min-h-screen text-text-main">
       <Navbar isAuthenticated={!!session} onLogout={handleLogout} />
 
       <div className="max-w-[1360px] mx-auto px-5 sm:px-10 pt-28 pb-20">
         {/* Header */}
         <div className="mb-10">
-          <h1 className="text-4xl md:text-5xl mb-3">Events</h1>
+          <h1 className="text-4xl md:text-5xl mb-3">
+            Events
+            <SectionFestiveMark />
+          </h1>
           <p className="text-text-muted text-lg max-w-xl">
             Hackathons, cultural nights, sports meets and more at colleges across Mumbai.
           </p>
@@ -159,10 +164,11 @@ export function EventsClient({
         {/* Event grid */}
         {events.length > 0 ? (
           <>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-              {events.map((event, i) => (
+            <ScrollStackGrid
+              items={events}
+              keyFor={(event) => event.id}
+              renderCard={(event, i) => (
                 <EventGridCard
-                  key={event.id}
                   id={event.id}
                   slug={event.slug}
                   title={event.title}
@@ -181,8 +187,8 @@ export function EventsClient({
                   savedCount={event._count.savedBy}
                   index={i}
                 />
-              ))}
-            </div>
+              )}
+            />
 
             {/* Pagination */}
             <Pagination
@@ -203,7 +209,7 @@ export function EventsClient({
                 : "There are no published events matching your criteria."
             }
             action={
-              currentSearch || currentCategory
+              currentSearch || currentCategory || currentStatus || currentTimeframe
                 ? {
                     label: "Clear filters",
                     onClick: () => router.push("/events"),

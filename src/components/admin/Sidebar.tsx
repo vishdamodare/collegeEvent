@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
@@ -37,18 +38,25 @@ export function Sidebar({ isOpen, setIsOpen, profile, level }: SidebarProps) {
     .map((w) => w[0]!.toUpperCase())
     .join("");
 
+  const [loggingOut, setLoggingOut] = useState(false);
+
   const handleLogout = async () => {
-    await authClient.signOut();
-    window.location.replace("/login"); // hard nav: router.push keeps cached protected pages after logout
+    if (loggingOut) return;
+    setLoggingOut(true);
+    try {
+      await authClient.signOut();
+    } finally {
+      window.location.replace("/login"); // hard nav: router.push keeps cached protected pages after logout
+    }
   };
 
   return (
     <>
-      {isOpen && <div className="fixed inset-0 z-40 bg-black/60 lg:hidden" onClick={() => setIsOpen(false)} aria-hidden />}
+      {isOpen && <div className="fixed inset-0 z-[55] bg-black/60 lg:hidden" onClick={() => setIsOpen(false)} aria-hidden />}
 
       <aside
         aria-label="Organizer navigation"
-        className={`fixed inset-y-0 left-0 z-50 w-[300px] max-w-[86vw] lg:w-60 flex flex-col bg-[var(--desk)] border-r border-[var(--desk-line)] transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-[60] w-[300px] max-w-[86vw] lg:w-60 flex flex-col bg-[var(--desk)] border-r border-[var(--desk-line)] transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] lg:translate-x-0 ${
           isOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
@@ -112,10 +120,12 @@ export function Sidebar({ isOpen, setIsOpen, profile, level }: SidebarProps) {
               </span>
             </Link>
             <button
+              type="button"
+              disabled={loggingOut}
               onClick={handleLogout}
-              className="w-full flex items-center gap-3 h-11 lg:h-10 px-3 rounded-lg text-[15px] lg:text-[14px] font-medium text-[var(--ink-2)] hover:text-red-400 hover:bg-red-500/10 cursor-pointer transition-colors"
+              className="w-full flex items-center gap-3 h-11 lg:h-10 px-3 rounded-lg text-[15px] lg:text-[14px] font-medium text-[var(--ink-2)] hover:text-red-400 hover:bg-red-500/10 cursor-pointer transition-colors disabled:opacity-60"
             >
-              <LogOut className="w-[18px] h-[18px]" aria-hidden="true" /> Log out
+              <LogOut className="w-[18px] h-[18px]" aria-hidden="true" /> {loggingOut ? "Logging out..." : "Log out"}
             </button>
           </div>
         </div>

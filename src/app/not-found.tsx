@@ -1,15 +1,37 @@
 import Link from "next/link";
+import { ArrowRight, Home } from "lucide-react";
+import { ConnectionStateCard } from "@/components/shared/ConnectionStateCard";
 
-export const metadata = { title: "Page not found — CollegeEvent" };
+export const metadata = {
+  title: "404 — Page Not Found | CollegeEvent",
+};
 
 export default function NotFound() {
   return (
-    <main className="min-h-[60vh] flex flex-col items-center justify-center text-center px-4">
-      <h1 className="text-2xl font-bold mb-2">Page not found</h1>
-      <p className="text-sm opacity-70 mb-6">The page you&apos;re looking for doesn&apos;t exist.</p>
-      <Link href="/events" className="px-5 py-2.5 rounded-xl border border-current font-semibold text-sm">
-        Browse events
-      </Link>
-    </main>
+    <ConnectionStateCard
+      badge="ROUTE · 404"
+      stamp="UNLISTED"
+      code="404"
+      title="This pass isn't on the lineup."
+      description="The fest link, campus page, or route you opened doesn't exist or may have wrapped up."
+      actions={
+        <>
+          <Link
+            href="/events"
+            className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-[#DC2229] px-4 py-2.5 text-[13.5px] font-bold text-white transition hover:brightness-95"
+          >
+            Browse events
+            <ArrowRight className="w-4 h-4" />
+          </Link>
+          <Link
+            href="/"
+            className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#0A1024]/18 bg-white px-4 py-2.5 text-[13.5px] font-semibold text-[#0A1024] transition hover:bg-[#E8ECF7]"
+          >
+            <Home className="w-4 h-4" />
+            Home
+          </Link>
+        </>
+      }
+    />
   );
 }

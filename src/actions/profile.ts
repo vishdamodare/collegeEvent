@@ -3,12 +3,11 @@
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
+import { getRequestSession } from "@/lib/session-cache";
 import { z } from "zod";
 
 async function getCurrentUser() {
-  const session = await auth.api.getSession({
-    headers: await headers(),
-  });
+  const session = await getRequestSession();
   return session?.user ?? null;
 }
 
@@ -38,7 +37,15 @@ export async function getStudentProfile() {
     where: { userId: user.id },
     include: {
       user: {
-        select: { id: true, name: true, email: true, image: true, role: true },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          emailVerified: true,
+          image: true,
+          role: true,
+          _count: { select: { savedEvents: true } },
+        },
       },
       registrations: {
         include: {

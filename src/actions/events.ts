@@ -1,6 +1,7 @@
 "use server";
 
 import { hasEnded, isEventExpired, isUnlimited, seatsHidden } from "@/lib/event-flags";
+import { matchesExploreFilters, orderEventsForExplore, partitionExpiredLast } from "@/lib/event-order";
 import { prisma } from "@/lib/prisma";
 import { EventStatus, type Prisma } from "@prisma/client";
 import { fuzzyRank } from "@/lib/fuzzy";
@@ -57,14 +58,22 @@ export async function getPublishedEvents(options?: {
   categorySlug?: string;
   search?: string;
   sortBy?: "date" | "newest" | "oldest" | "alphabetical";
+  statusFilter?: string;
+  timeframe?: string;
 }) {
-  const { categorySlug, search, sortBy = "date" } = options ?? {};
+  const { categorySlug, search, sortBy = "date", statusFilter, timeframe } = options ?? {};
   // Public action: never trust caller-supplied paging
   const take = Math.min(100, Math.max(1, Math.trunc(Number(options?.take ?? 12)) || 12));
   const skip = Math.max(0, Math.trunc(Number(options?.skip ?? 0)) || 0);
+  const now = Date.now();
 
   const where: Record<string, unknown> = {
-    status: EventStatus.PUBLISHED,
+    status:
+      statusFilter === "cancelled"
+        ? EventStatus.CANCELLED
+        : statusFilter === "completed"
+          ? { in: [EventStatus.PUBLISHED, EventStatus.COMPLETED] }
+          : EventStatus.PUBLISHED,
   };
 
   if (categorySlug) {
@@ -90,25 +99,67 @@ export async function getPublishedEvents(options?: {
 
   if (search?.trim()) {
     // Typo-tolerant search: rank the published events in memory (lower case, misspellings, partial words, "tech fest" = "techfest"),
-    // best match first, then page the result. The list is small (published events only), so this stays fast.
-    const all = await prisma.event.findMany({ where, include, orderBy, take: 1000, omit: { details: false } });
-    const ranked = fuzzyRank(all, search, (e) => [
-      { text: e.title, weight: 2 },
-      { text: e.category.name, weight: 1.2 },
-      e.location,
-      e.organizer.organizerProfile?.college,
-      e.organizer.name,
-      { text: e.description, weight: 0.5 },
-    ]);
+    // keeping active/upcoming matches above expired ones, then page the result.
+    const raw = await prisma.event.findMany({ where, include, orderBy, take: 1000, omit: { details: false } });
+    const candidates = statusFilter || timeframe
+      ? raw.filter((e) => matchesExploreFilters(e, { status: statusFilter, timeframe, now }))
+      : raw;
+    const preOrdered = orderEventsForExplore(candidates, sortBy, now);
+    const ranked = partitionExpiredLast(
+      fuzzyRank(preOrdered, search, (e) => [
+        { text: e.title, weight: 2 },
+        { text: e.category.name, weight: 1.2 },
+        e.location,
+        e.organizer.organizerProfile?.college,
+        e.organizer.name,
+        { text: e.description, weight: 0.5 },
+      ]),
+      now,
+    );
     return { events: ranked.slice(skip, skip + take).map(flagSeats), total: ranked.length, hasMore: skip + take < ranked.length };
   }
 
-  const [events, total] = await Promise.all([
-    prisma.event.findMany({ where, include, orderBy, take, skip, omit: { details: false } }),
-    prisma.event.count({ where }),
-  ]);
+  // Fetch only the lightweight fields needed to evaluate expiry (including details.schedule.end) and global sort order,
+  // then hydrate full relations solely for the requested page.
+  const allCandidates = await prisma.event.findMany({
+    where,
+    select: {
+      id: true,
+      status: true,
+      isClosed: true,
+      date: true,
+      createdAt: true,
+      title: true,
+      details: true,
+    },
+    take: 1000,
+  });
 
-  return { events: events.map(flagSeats), total, hasMore: skip + take < total };
+  const filtered = statusFilter || timeframe
+    ? allCandidates.filter((e) => matchesExploreFilters(e, { status: statusFilter, timeframe, now }))
+    : allCandidates;
+
+  const ordered = orderEventsForExplore(filtered, sortBy, now);
+  const total = ordered.length;
+  const pageIds = ordered.slice(skip, skip + take).map((e) => e.id);
+
+  if (pageIds.length === 0) {
+    return { events: [], total, hasMore: false };
+  }
+
+  const pageRows = await prisma.event.findMany({
+    where: { id: { in: pageIds } },
+    include,
+    omit: { details: false },
+  });
+
+  const byId = new Map(pageRows.map((row) => [row.id, row]));
+  const events = pageIds
+    .map((id) => byId.get(id))
+    .filter((row): row is NonNullable<typeof row> => Boolean(row))
+    .map(flagSeats);
+
+  return { events, total, hasMore: skip + take < total };
 }
 
 /**
@@ -500,7 +551,7 @@ export async function getCategoryRecommendations(personal = true) {
  * Trending Campuses: the listed campuses (src/lib/campuses.ts) with real counts from published events and
  * non-cancelled registrations. Every listed campus always appears, even before its first event.
  */
-const FEATURED_CAMPUSES = ["atharva-university", "atharva-college-of-engineering", "iit-bombay"];
+const FEATURED_CAMPUSES = ["atharva-university", "atharva-college-of-engineering", "iit-bombay", "sibm-pune"];
 const featuredRank = (slug: string) => { const i = FEATURED_CAMPUSES.indexOf(slug); return i < 0 ? FEATURED_CAMPUSES.length : i; };
 
 export async function getDynamicColleges() {

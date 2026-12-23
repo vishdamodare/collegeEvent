@@ -78,7 +78,7 @@ export default async function TopicPage({ params }: Props) {
   ];
 
   return (
-    <div className="min-h-screen flex flex-col bg-background text-text-main">
+    <div className="min-h-screen flex flex-col text-text-main">
       <JsonLd data={ld} />
       <Navbar />
       <main className="flex-1 w-full max-w-[1360px] mx-auto px-5 sm:px-10 pt-[110px] sm:pt-32 pb-16 space-y-12">

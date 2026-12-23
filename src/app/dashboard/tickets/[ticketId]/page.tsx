@@ -1,8 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { getTicket } from "@/actions/registrations";
 import { getEventsByOrganizer } from "@/actions/events";
-import { auth } from "@/lib/auth";
-import { headers } from "next/headers";
+import { getRequestSession } from "@/lib/session-cache";
 import { TicketDetailClient } from "@/components/dashboard/TicketDetailClient";
 
 interface TicketPageProps {
@@ -12,9 +11,7 @@ interface TicketPageProps {
 export default async function TicketPage({ params }: TicketPageProps) {
   const { ticketId } = await params;
 
-  const session = await auth.api.getSession({
-    headers: await headers(),
-  });
+  const session = await getRequestSession();
   if (!session) {
     redirect("/login?callbackUrl=/dashboard");
   }

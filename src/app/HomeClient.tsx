@@ -1,7 +1,7 @@
 "use client";
 
 import type { ComponentProps } from "react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Navbar } from "@/components/layout/Navbar";
@@ -17,6 +17,8 @@ import { ContactSection } from "@/components/home/ContactSection";
 import { fuzzyRank } from "@/lib/fuzzy";
 import { authClient, signInWithGoogle } from "@/lib/auth-client";
 import type { Event, StudentPassPreview } from "@/types";
+
+const subscribeNoop = () => () => {};
 
 interface HomeClientProps {
   events: Event[];
@@ -44,8 +46,9 @@ export function HomeClient({ events, categories, colleges, qr, studentContext }:
   const [onlyTeam, setOnlyTeam] = useState(false);
   const [onlyThisWeek, setOnlyThisWeek] = useState(false);
 
+  const mounted = useSyncExternalStore(subscribeNoop, () => true, () => false);
   const { data: session } = authClient.useSession();
-  const isAuthenticated = !!session;
+  const isAuthenticated = mounted && !!session;
 
   // Backstop for cached logged-out homepage
   const role = (session?.user as { role?: string } | undefined)?.role;
@@ -112,7 +115,7 @@ export function HomeClient({ events, categories, colleges, qr, studentContext }:
   };
 
   return (
-    <div className="min-h-screen bg-[var(--color-background)] text-[var(--color-text-main)]">
+    <div className="min-h-screen text-[var(--color-text-main)]">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[2000] focus:rounded-xl focus:bg-[var(--color-lime)] focus:px-4 focus:py-2.5 focus:text-sm focus:font-bold focus:text-white"

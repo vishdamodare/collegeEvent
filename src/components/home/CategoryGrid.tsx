@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { ArrowUpRight, Flame } from "lucide-react";
 import { CategoryIcon } from "@/components/shared/CategoryIcon";
+import { SectionFestiveMark } from "@/components/shared/FestiveOrnaments";
 
 interface Category {
   name: string;
@@ -28,7 +29,10 @@ export function CategoryGrid({ categories }: CategoryGridProps) {
       <div className="max-w-[1360px] mx-auto px-4 sm:px-10">
         <div className="flex items-end justify-between gap-4 mb-5">
           <div>
-            <h2 className="text-[clamp(24px,3.4vw,38px)]">Browse by category</h2>
+            <h2 className="text-[clamp(24px,3.4vw,38px)]">
+              Browse by category
+              <SectionFestiveMark />
+            </h2>
             <p className="mt-1.5 text-[15px] sm:text-[15.5px] text-[var(--color-text-muted)]">
               Filter upcoming fests and competitions by track.
             </p>
@@ -43,7 +47,7 @@ export function CategoryGrid({ categories }: CategoryGridProps) {
             <Link
               key={cat.slug}
               href={`/events?category=${cat.slug}`}
-              className="group shrink-0 snap-start w-[216px] sm:w-auto rounded-2xl border border-[var(--color-border)] bg-[var(--color-card)] p-3.5 sm:p-4 hover:-translate-y-0.5 hover:border-[var(--color-lime)]/50 hover:bg-[var(--color-card-hover)] hover:shadow-[0_12px_28px_-14px_rgba(var(--lime-rgb),0.25)] transition-all flex items-center gap-3.5"
+              className="xmas-card-accent group shrink-0 snap-start w-[216px] sm:w-auto rounded-2xl border border-[var(--color-border)] bg-[var(--color-card)] p-3.5 sm:p-4 hover:-translate-y-0.5 hover:border-[var(--color-lime)]/50 hover:bg-[var(--color-card-hover)] hover:shadow-[0_12px_28px_-14px_rgba(var(--lime-rgb),0.25)] transition-all flex items-center gap-3.5"
             >
               <span
                 className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0 bg-[var(--color-bg-elevated)] border border-[var(--color-border)] text-[var(--color-lime)]"

@@ -4,6 +4,7 @@ import { isEventExpired, isUnlimited } from "@/lib/event-flags";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { EventDescription } from "@/components/events/EventDescription";
 import { EventExtraDetails, priceLabel, type PublicEventDetails } from "@/components/events/EventExtraDetails";
+import { AdaptiveEventImage } from "@/components/events/AdaptiveEventImage";
 import Image from "next/image";
 import Link from "next/link";
 import { campusFor } from "@/lib/campuses";
@@ -155,6 +156,7 @@ export function EventDetailClient({
   const searchParams = useSearchParams();
   const { data: session } = authClient.useSession();
   const [heroFailed, setHeroFailed] = useState(false);
+  const [isWideBanner, setIsWideBanner] = useState(false);
   const [registered, setRegistered] = useState(initialIsRegistered);
   const [regDetails, setRegDetails] = useState(initialRegDetails);
   const [isPending, startTransition] = useTransition();
@@ -200,6 +202,17 @@ export function EventDetailClient({
   // Outside-registration events (Google Form, fest portal): login to CollegeEvent first, count the click, then go there.
   // Back from login (?register=true) there is no click to open a tab from, so continue in this tab.
   const continued = useRef(false);
+  useEffect(() => {
+    try {
+      const key = `ce:viewed:${event.id}`;
+      if (sessionStorage.getItem(key)) return;
+      sessionStorage.setItem(key, "1");
+    } catch {
+      // sessionStorage unavailable
+    }
+    void fetch(`/api/events/${event.id}/click`, { method: "POST", keepalive: true }).catch(() => {});
+  }, [event.id]);
+
   useEffect(() => {
     if (!externalUrl || !session || continued.current || searchParams.get("register") !== "true") return;
     continued.current = true;
@@ -259,7 +272,7 @@ export function EventDetailClient({
           }
         />
       )}
-    <main className="min-h-screen bg-background text-text-main">
+    <main className="min-h-screen text-text-main">
       <Navbar isAuthenticated={!!session} onLogout={handleLogout} />
 
       {/* Mobile / tablet: photo up top, then title, host and key facts as an icon list */}
@@ -385,47 +398,70 @@ export function EventDetailClient({
 
       {/* Desktop hero: photo with the title on a dark scrim (works in light and dark), then a ticket-stub fact bar */}
       <div className="hidden lg:block max-w-6xl mx-auto px-5 pt-28">
-        <div className="relative w-full min-h-[320px] sm:min-h-[400px] rounded-[22px] sm:rounded-[28px] overflow-hidden border border-border bg-card">
+        <div
+          className={cn(
+            "relative w-full rounded-[22px] sm:rounded-[28px] overflow-hidden border border-border bg-card",
+            isWideBanner ? "aspect-[16/5] min-h-[300px]" : "min-h-[320px] sm:min-h-[400px]"
+          )}
+        >
           {heroImage && !heroFailed ? (
-            <Image
-              onError={() => setHeroFailed(true)}
+            <AdaptiveEventImage
               src={heroImage}
-              alt=""
-              fill
-              className="object-cover"
+              alt={event.title}
               priority
               sizes="(max-width: 1152px) 100vw, 1152px"
+              onWideDetect={setIsWideBanner}
+              onError={() => setHeroFailed(true)}
             />
           ) : (
             <div className="absolute inset-0 bg-gradient-to-br from-cobalt/30 to-card" />
           )}
-          <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" aria-hidden />
+          {!isWideBanner && (
+            <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" aria-hidden />
+          )}
 
           <Link
             href="/events"
-            className="absolute top-4 left-4 inline-flex items-center gap-1.5 rounded-full bg-black/45 backdrop-blur px-3.5 py-1.5 text-sm text-white/90 hover:bg-black/65 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            className="absolute top-4 left-4 inline-flex items-center gap-1.5 rounded-full bg-black/55 backdrop-blur px-3.5 py-1.5 text-sm text-white/95 hover:bg-black/75 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
           >
             <ArrowLeft className="w-4 h-4" aria-hidden="true" />
             All events
           </Link>
 
-          <motion.div
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="absolute bottom-0 inset-x-0 p-5 sm:p-9 pb-12 sm:pb-14"
-          >
-            <div className="flex flex-wrap items-center gap-2.5 mb-4">
-              <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-sm font-semibold bg-white/15 backdrop-blur text-white">
+          {!isWideBanner && (
+            <motion.div
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="absolute bottom-0 inset-x-0 p-5 sm:p-9 pb-12 sm:pb-14"
+            >
+              <div className="flex flex-wrap items-center gap-2.5 mb-4">
+                <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-sm font-semibold bg-white/15 backdrop-blur text-white">
+                  <span className="w-2 h-2 rounded-full" style={{ backgroundColor: event.category.color || "var(--color-lime)" }} />
+                  {event.category.name}
+                </span>
+                <StatusBadge status={displayStatus} />
+              </div>
+              <h1 className="text-3xl sm:text-5xl font-anton tracking-tight text-white leading-[1.05] max-w-3xl text-balance">
+                {event.title}
+              </h1>
+            </motion.div>
+          )}
+        </div>
+
+        {isWideBanner && (
+          <div className="mt-6 mb-10 px-1">
+            <div className="flex flex-wrap items-center gap-2.5 mb-3">
+              <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-sm font-semibold border border-border bg-card text-text-main">
                 <span className="w-2 h-2 rounded-full" style={{ backgroundColor: event.category.color || "var(--color-lime)" }} />
                 {event.category.name}
               </span>
               <StatusBadge status={displayStatus} />
             </div>
-            <h1 className="text-3xl sm:text-5xl font-anton tracking-tight text-white leading-[1.05] max-w-3xl text-balance">
+            <h1 className="text-3xl sm:text-4xl font-anton tracking-tight text-text-main leading-[1.08] max-w-4xl text-balance">
               {event.title}
             </h1>
-          </motion.div>
-        </div>
+          </div>
+        )}
 
         {/* Fact bar: the four things a student checks first. It overlaps the hero like a ticket stub. */}
         <dl className="relative z-10 -mt-7 mx-3 sm:mx-8 grid grid-cols-2 lg:grid-cols-4 rounded-2xl border border-border bg-[color-mix(in_srgb,var(--color-text-main)_6%,var(--color-background))] shadow-[0_18px_40px_-20px_rgba(0,0,0,.5)] overflow-hidden">

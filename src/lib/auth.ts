@@ -2,6 +2,13 @@ import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { prisma } from "@/lib/prisma";
 import { sendVerificationEmail, sendPasswordResetEmail } from "@/lib/email";
+import {
+  consumeNewlyCreatedUser,
+  handleNewGoogleAccountWelcomeEmail,
+  markUserNewlyCreated,
+  scheduleWelcomeEmailTask,
+} from "@/lib/welcome-email";
+import { markUserOffline, recordUserVisit } from "@/lib/activity";
 import { nextCookies } from "better-auth/next-js";
 import { appUrl } from "@/lib/app-url";
 
@@ -86,13 +93,42 @@ export const auth = betterAuth({
     },
   },
   databaseHooks: {
+    user: {
+      create: {
+        after: async (user) => {
+          markUserNewlyCreated(user.id);
+        },
+      },
+    },
+    session: {
+      create: {
+        after: async (session) => {
+          scheduleWelcomeEmailTask(async () => {
+            await recordUserVisit(session.userId, { source: "login" });
+          });
+        },
+      },
+      delete: {
+        after: async (session) => {
+          scheduleWelcomeEmailTask(async () => {
+            await markUserOffline(session.userId);
+          });
+        },
+      },
+    },
     account: {
       create: {
         after: async (account) => {
+          const wasCreatedInThisFlow = consumeNewlyCreatedUser(account.userId);
           if (account.providerId === "credentials" && account.password) {
             await prisma.user.update({
               where: { id: account.userId },
               data: { passwordHash: account.password },
+            });
+          }
+          if (account.providerId === "google") {
+            scheduleWelcomeEmailTask(async () => {
+              await handleNewGoogleAccountWelcomeEmail(account, wasCreatedInThisFlow);
             });
           }
         },

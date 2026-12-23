@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import Image from "next/image";
+import { usePathname, useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   LayoutDashboard,
   User,
@@ -40,26 +41,47 @@ interface DashboardShellProps {
 }
 
 export function DashboardShell({ user, children }: DashboardShellProps) {
-  const pathname = usePathname();
+  const pathname = usePathname() || "/dashboard";
+  const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [pendingNav, setPendingNav] = useState<{ href: string; from: string } | null>(null);
+
+  useEffect(() => {
+    for (const item of NAV_ITEMS) {
+      router.prefetch(item.href);
+    }
+  }, [router]);
+
+  const activePendingHref =
+    pendingNav && pendingNav.from === pathname && pendingNav.href !== pathname
+      ? pendingNav.href
+      : null;
 
   const handleLogout = async () => {
     await authClient.signOut();
-    window.location.replace("/"); // hard nav: router.push keeps cached protected pages after logout
+    window.location.replace("/");
   };
 
   return (
-    <div className="min-h-screen bg-background text-text-main">
+    <div className="min-h-screen text-text-main">
       {/* Mobile header */}
       <header className="lg:hidden fixed top-0 inset-x-0 z-50 h-16 bg-bg-elevated/80 backdrop-blur-xl border-b border-border flex items-center justify-between px-4">
-        <button onClick={() => setMobileOpen(true)} className="p-2 text-text-faint hover:text-text-main transition-colors">
+        <button
+          onClick={() => setMobileOpen(true)}
+          aria-label="Open navigation menu"
+          className="p-2 text-text-faint hover:text-text-main transition-colors cursor-pointer"
+        >
           <Menu className="w-5 h-5" />
         </button>
         <Link href="/" className="font-[family-name:var(--font-archivo)] font-bold text-lg text-lime">
           CollegeEvent
         </Link>
-        <div className="w-9 h-9 rounded-full bg-card border border-border flex items-center justify-center text-sm font-semibold text-text-main">
-          {user.name.charAt(0)}
+        <div className="relative w-9 h-9 rounded-full overflow-hidden bg-card border border-border flex items-center justify-center text-sm font-semibold text-text-main">
+          {user.image ? (
+            <Image src={user.image} alt={user.name} fill sizes="36px" className="object-cover" />
+          ) : (
+            user.name.charAt(0).toUpperCase()
+          )}
         </div>
       </header>
 
@@ -71,7 +93,7 @@ export function DashboardShell({ user, children }: DashboardShellProps) {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="fixed inset-0 bg-black/60 z-50 lg:hidden"
+              className="fixed inset-0 bg-black/60 z-[55] lg:hidden"
               onClick={() => setMobileOpen(false)}
             />
             <motion.aside
@@ -79,17 +101,26 @@ export function DashboardShell({ user, children }: DashboardShellProps) {
               animate={{ x: 0 }}
               exit={{ x: -280 }}
               transition={{ type: "spring", damping: 25, stiffness: 300 }}
-              className="fixed top-0 left-0 bottom-0 w-[280px] bg-bg-elevated z-50 border-r border-border p-5 flex flex-col lg:hidden"
+              className="fixed top-0 left-0 bottom-0 w-[280px] bg-bg-elevated z-[60] border-r border-border p-5 flex flex-col lg:hidden"
             >
               <div className="flex items-center justify-between mb-8">
                 <Link href="/" className="font-[family-name:var(--font-archivo)] font-bold text-lg text-lime">
                   CollegeEvent
                 </Link>
-                <button onClick={() => setMobileOpen(false)} className="p-1 text-text-faint">
+                <button
+                  onClick={() => setMobileOpen(false)}
+                  aria-label="Close navigation menu"
+                  className="p-1 text-text-faint cursor-pointer"
+                >
                   <X className="w-5 h-5" />
                 </button>
               </div>
-              <SidebarNav pathname={pathname} onItemClick={() => setMobileOpen(false)} />
+              <SidebarNav
+                pathname={pathname}
+                pendingHref={activePendingHref}
+                onSelect={(href) => setPendingNav({ href, from: pathname })}
+                onItemClick={() => setMobileOpen(false)}
+              />
               <div className="mt-auto pt-4 border-t border-border">
                 <UserInfo user={user} onLogout={handleLogout} />
               </div>
@@ -109,7 +140,11 @@ export function DashboardShell({ user, children }: DashboardShellProps) {
             CollegeEvent
           </Link>
         </div>
-        <SidebarNav pathname={pathname} />
+        <SidebarNav
+          pathname={pathname}
+          pendingHref={activePendingHref}
+          onSelect={(href) => setPendingNav({ href, from: pathname })}
+        />
         <div className="mt-auto pt-4 border-t border-border">
           <UserInfo user={user} onLogout={handleLogout} />
         </div>
@@ -117,7 +152,7 @@ export function DashboardShell({ user, children }: DashboardShellProps) {
 
       {/* Main content */}
       <div className="lg:ml-[260px] pt-16 lg:pt-0 min-h-screen">
-        <div className="max-w-5xl mx-auto p-6 lg:p-10">
+        <div className="max-w-5xl mx-auto p-4 sm:p-6 lg:p-10 pb-24 lg:pb-10">
           {children}
         </div>
       </div>
@@ -125,17 +160,36 @@ export function DashboardShell({ user, children }: DashboardShellProps) {
   );
 }
 
-function SidebarNav({ pathname, onItemClick }: { pathname: string; onItemClick?: () => void }) {
+function SidebarNav({
+  pathname,
+  pendingHref,
+  onSelect,
+  onItemClick,
+}: {
+  pathname: string;
+  pendingHref: string | null;
+  onSelect: (href: string) => void;
+  onItemClick?: () => void;
+}) {
   return (
-    <nav className="space-y-1 flex-1">
+    <nav className="space-y-1 flex-1" aria-label="Dashboard sections">
       {NAV_ITEMS.map((item) => {
-        const isActive = item.href === "/dashboard" ? pathname === "/dashboard" : pathname.startsWith(item.href);
+        const isCurrentRoute =
+          item.href === "/dashboard" ? pathname === "/dashboard" : pathname.startsWith(item.href);
+        const isActive = pendingHref ? pendingHref === item.href : isCurrentRoute;
         return (
           <Link
             key={item.href}
             href={item.href}
-            onClick={onItemClick}
-            className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all cursor-pointer ${
+            prefetch
+            onPointerDown={() => {
+              if (!isCurrentRoute) onSelect(item.href);
+            }}
+            onClick={() => {
+              if (!isCurrentRoute) onSelect(item.href);
+              onItemClick?.();
+            }}
+            className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 cursor-pointer active:scale-[0.98] touch-manipulation ${
               isActive
                 ? "bg-lime/10 text-lime font-bold shadow-sm"
                 : "text-text-faint hover:text-text-main hover:bg-card"
@@ -158,18 +212,18 @@ function SidebarNav({ pathname, onItemClick }: { pathname: string; onItemClick?:
 function UserInfo({ user, onLogout }: { user: { name: string; email: string }; onLogout: () => void }) {
   return (
     <div className="space-y-3">
-      <div className="flex items-center gap-3">
-        <div className="w-9 h-9 rounded-full bg-lime/15 border border-lime/20 flex items-center justify-center text-sm font-bold text-lime">
-          {user.name.charAt(0)}
+      <div className="flex items-center gap-3 px-2">
+        <div className="w-9 h-9 rounded-full bg-card border border-border flex items-center justify-center text-sm font-semibold text-lime shrink-0">
+          {user.name.charAt(0).toUpperCase()}
         </div>
         <div className="min-w-0">
-          <p className="text-sm font-medium text-text-main truncate">{user.name}</p>
+          <p className="text-sm font-semibold text-text-main truncate">{user.name}</p>
           <p className="text-xs text-text-faint truncate">{user.email}</p>
         </div>
       </div>
       <button
         onClick={onLogout}
-        className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-sm text-text-faint hover:text-red-400 hover:bg-red-500/10 transition-all"
+        className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-text-faint hover:text-red-400 hover:bg-red-500/10 transition-all cursor-pointer"
       >
         <LogOut className="w-4 h-4" />
         Sign out

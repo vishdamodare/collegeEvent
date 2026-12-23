@@ -1,12 +1,12 @@
 "use client";
 import { isUnlimited } from "@/lib/event-flags";
 
-import Image from "next/image";
 import Link from "next/link";
 import { Calendar } from "lucide-react";
 import { format } from "date-fns";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { SaveButton } from "@/components/shared/SaveButton";
+import { AdaptiveEventImage } from "@/components/events/AdaptiveEventImage";
 
 interface EventGridCardProps {
   id: string;
@@ -57,16 +57,15 @@ export function EventGridCard({
   return (
     <Link
       href={`/events/${slug}`}
-      className="group flex flex-col h-full rounded-2xl border border-border bg-card overflow-hidden hover:border-border-bright transition-colors"
+      className="xmas-card-accent group flex flex-col h-full rounded-2xl border border-border bg-[var(--color-bg-elevated)] [[data-theme=light]_&]:bg-white overflow-hidden hover:border-border-bright transition-colors"
     >
       <div className="relative aspect-[16/10] overflow-hidden bg-card-hover">
         {imageUrl ? (
-          <Image
+          <AdaptiveEventImage
             src={imageUrl}
             alt={title}
-            fill
             priority={index < 3} // first row is above the fold on desktop
-            className="object-cover"
+            eager={index < 12} // preload current Explore page so fast scrolling never hits blank image frames
             sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
           />
         ) : (
@@ -77,7 +76,7 @@ export function EventGridCard({
 
         <div className="absolute top-3 left-3">
           <span
-            className="px-2.5 py-1 rounded-lg text-[13px] font-semibold backdrop-blur-md bg-black/55 text-white"
+            className="px-2.5 py-1 rounded-lg text-[13px] font-semibold bg-[#0B0F1E]/85 border border-white/10 text-white"
             style={categoryColor ? { color: categoryColor } : undefined}
           >
             {categoryName}
@@ -85,7 +84,7 @@ export function EventGridCard({
         </div>
 
         <div className="absolute top-3 right-3">
-          <SaveButton eventId={id} initialSaved={isSaved} size="sm" />
+          <SaveButton eventId={id} initialSaved={isSaved} size="sm" disableBlur />
         </div>
 
         {displayStatus !== "PUBLISHED" && (

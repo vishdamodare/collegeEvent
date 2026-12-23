@@ -13,9 +13,11 @@ interface SaveButtonProps {
   className?: string;
   /** Show "Save"/"Saved" next to the icon (for wide buttons) */
   showLabel?: boolean;
+  /** Disable backdrop-filter inside scroll-animated sticky decks to prevent Chromium layer blanking. */
+  disableBlur?: boolean;
 }
 
-export function SaveButton({ eventId, initialSaved = false, size = "md", className, showLabel = false }: SaveButtonProps) {
+export function SaveButton({ eventId, initialSaved = false, size = "md", className, showLabel = false, disableBlur = false }: SaveButtonProps) {
   const [saved, setSaved] = useState(initialSaved);
   const [isPending, startTransition] = useTransition();
 
@@ -43,10 +45,13 @@ export function SaveButton({ eventId, initialSaved = false, size = "md", classNa
       }}
       disabled={isPending}
       className={cn(
-        "group inline-flex items-center justify-center gap-2 rounded-full border backdrop-blur-sm transition-all",
+        "group inline-flex items-center justify-center gap-2 rounded-full border transition-all",
+        !disableBlur && "backdrop-blur-sm",
         saved
           ? "bg-lime/15 border-lime/30 text-lime"
-          : "bg-card/80 border-border text-text-faint hover:text-lime hover:border-lime/30",
+          : disableBlur
+            ? "bg-[#0B0F1E]/85 border-white/15 text-white/85 hover:text-lime hover:border-lime/30"
+            : "bg-card/80 border-border text-text-faint hover:text-lime hover:border-lime/30",
         size === "sm" ? "p-1.5" : "p-2",
         isPending && "opacity-50",
         className

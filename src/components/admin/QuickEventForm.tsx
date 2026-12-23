@@ -1,10 +1,10 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { uploadImage } from "@/lib/uploadImage";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { CalendarClock, ChevronDown, ImagePlus, Loader2, MapPin, Plus, Trash2, Users, X } from "lucide-react";
+import { CalendarClock, ChevronDown, Clock, ImagePlus, Loader2, MapPin, Plus, Trash2, Users, X } from "lucide-react";
 import { createEvent, updateEvent } from "@/actions/admin";
 import { isImageUrl } from "@/utils/imageUrl";
 import { RegistrationFormBuilder } from "@/components/admin/RegistrationFormBuilder";
@@ -48,7 +48,11 @@ const toLocalInput = (iso?: unknown) => {
   if (isNaN(d.getTime())) return "";
   return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 };
-const toIso = (local: string) => (local ? new Date(local).toISOString() : "");
+const toIso = (local: string) => {
+  if (!local) return "";
+  const d = new Date(local);
+  return isNaN(d.getTime()) ? "" : d.toISOString();
+};
 const str = (v: unknown) => (typeof v === "string" ? v : "");
 
 const uploadBanner = (file: File) => uploadImage(file, "events");
@@ -105,24 +109,46 @@ const addDays = (n: number) => {
   d.setDate(d.getDate() + n);
   return ymd(d);
 };
-// 6:00 AM … 11:30 PM in 30-minute steps
-const TIMES = Array.from({ length: 36 }, (_, i) => {
-  const h = 6 + Math.floor(i / 2);
-  const m = i % 2 ? 30 : 0;
-  return { value: `${pad(h)}:${pad(m)}`, label: `${h % 12 || 12}:${pad(m)} ${h < 12 ? "AM" : "PM"}` };
-});
 const chip = (on: boolean) =>
   `px-3 py-1.5 rounded-full text-[12.5px] font-semibold border transition cursor-pointer ${
     on ? "bg-[var(--color-lime)] border-transparent text-white" : "border-white/15 text-white/70 hover:text-white hover:bg-white/5"
   }`;
 
+const isCompleteDateTime = (v: string) => /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(v) && !isNaN(new Date(v).getTime());
+
 /**
- * Date + time picker: quick-date chips, a calendar that opens on click anywhere in the box,
- * and a friendly time dropdown. Value is a local "YYYY-MM-DDTHH:mm" string (same as datetime-local).
+ * Date + time picker supporting manual keyboard entry (DD/MM/YYYY + exact HH:MM AM/PM)
+ * as well as native calendar/clock pickers and quick-date chips.
+ * Uses refs so partial keystrokes are never overwritten mid-typing.
+ * Value is a local "YYYY-MM-DDTHH:mm" string (same as datetime-local), or "YYYY-MM-DDT" / "THH:mm" while one field is being filled.
  */
 function DateTimePicker({ id, value, onChange, defaultTime = "10:00", quick, clearable }: { id: string; value: string; onChange: (v: string) => void; defaultTime?: string; quick?: boolean; clearable?: boolean }) {
   const [datePart = "", timePart = ""] = value ? value.split("T") : [];
-  const set = (dp: string, tp: string) => onChange(dp ? `${dp}T${tp || defaultTime}` : "");
+  const dateRef = useRef<HTMLInputElement>(null);
+  const timeRef = useRef<HTMLInputElement>(null);
+  const lastEmittedRef = useRef(value);
+
+  useEffect(() => {
+    if (value === lastEmittedRef.current) return;
+    lastEmittedRef.current = value;
+    const [nextDate = "", nextTime = ""] = value ? value.split("T") : [];
+    if (dateRef.current && dateRef.current.value !== nextDate) dateRef.current.value = nextDate;
+    if (timeRef.current && timeRef.current.value !== nextTime) timeRef.current.value = nextTime;
+  }, [value]);
+
+  const emit = (dp: string, tp: string) => {
+    const next = !dp && !tp ? "" : `${dp}T${tp}`;
+    lastEmittedRef.current = next;
+    onChange(next);
+  };
+
+  const applyQuickDate = (dp: string) => {
+    const currentTime = timeRef.current?.value || timePart || defaultTime;
+    if (dateRef.current) dateRef.current.value = dp;
+    if (timeRef.current && !timeRef.current.value) timeRef.current.value = currentTime;
+    emit(dp, currentTime);
+  };
+
   const sat = (() => {
     const d = new Date();
     return (6 - d.getDay() + 7) % 7 || 7; // days until the coming Saturday
@@ -133,45 +159,79 @@ function DateTimePicker({ id, value, onChange, defaultTime = "10:00", quick, cle
     { label: "This Sat", value: addDays(sat) },
     { label: "Next week", value: addDays(7) },
   ];
-  const times = timePart && !TIMES.some((t) => t.value === timePart) ? [{ value: timePart, label: timePart }, ...TIMES] : TIMES;
 
   return (
     <div className="space-y-2">
       {quick && (
         <div className="flex flex-wrap gap-2" aria-label="Quick dates">
           {quickDates.map((q) => (
-            <button key={q.label} type="button" className={chip(datePart === q.value)} onClick={() => set(q.value, timePart)}>
+            <button key={q.label} type="button" className={chip(datePart === q.value)} onClick={() => applyQuickDate(q.value)}>
               {q.label}
             </button>
           ))}
         </div>
       )}
-      <div className="grid grid-cols-[1.3fr_1fr] gap-2">
+      <div className="grid grid-cols-1 sm:grid-cols-[1.3fr_1fr] gap-2">
         <div className="relative">
-          <CalendarClock className="w-4 h-4 text-white/40 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <button
+            type="button"
+            tabIndex={-1}
+            aria-label="Open calendar"
+            onClick={() => { try { dateRef.current?.showPicker?.(); } catch { dateRef.current?.focus(); } }}
+            className="absolute left-3 top-1/2 -translate-y-1/2 p-0.5 text-white/45 hover:text-white cursor-pointer"
+          >
+            <CalendarClock className="w-4 h-4" />
+          </button>
           <input
+            ref={dateRef}
             id={id}
             type="date"
-            min={addDays(0)}
-            value={datePart}
-            onChange={(e) => set(e.target.value, timePart)}
-            // Open the calendar from anywhere in the box instead of only the tiny icon
-            onClick={(e) => { try { e.currentTarget.showPicker?.(); } catch {} }}
-           
-            className={`${input} pl-10 cursor-pointer`}
+            defaultValue={datePart}
+            onChange={(e) => {
+              const dp = e.target.value;
+              let tp = timeRef.current?.value ?? timePart;
+              if (dp && !tp && !timePart) {
+                tp = defaultTime;
+                if (timeRef.current) timeRef.current.value = tp;
+              }
+              emit(dp, tp);
+            }}
+            className={`${input} pl-10 [color-scheme:dark]`}
           />
         </div>
-        <select aria-label="Time" value={timePart} onChange={(e) => set(datePart || addDays(0), e.target.value)} className={`${input} cursor-pointer`}>
-          <option value="">Time…</option>
-          {times.map((t) => (
-            <option key={t.value} value={t.value}>
-              {t.label}
-            </option>
-          ))}
-        </select>
+        <div className="relative">
+          <button
+            type="button"
+            tabIndex={-1}
+            aria-label="Open time picker"
+            onClick={() => { try { timeRef.current?.showPicker?.(); } catch { timeRef.current?.focus(); } }}
+            className="absolute left-3 top-1/2 -translate-y-1/2 p-0.5 text-white/45 hover:text-white cursor-pointer"
+          >
+            <Clock className="w-4 h-4" />
+          </button>
+          <input
+            ref={timeRef}
+            type="time"
+            aria-label="Time"
+            defaultValue={timePart}
+            onChange={(e) => {
+              const dp = dateRef.current?.value ?? datePart;
+              emit(dp, e.target.value);
+            }}
+            className={`${input} pl-10 [color-scheme:dark]`}
+          />
+        </div>
       </div>
       {clearable && value && (
-        <button type="button" onClick={() => onChange("")} className="text-[12px] text-white/50 hover:text-white underline underline-offset-2 cursor-pointer">
+        <button
+          type="button"
+          onClick={() => {
+            if (dateRef.current) dateRef.current.value = "";
+            if (timeRef.current) timeRef.current.value = "";
+            emit("", "");
+          }}
+          className="text-[12px] text-white/50 hover:text-white underline underline-offset-2 cursor-pointer"
+        >
           Clear
         </button>
       )}
@@ -242,7 +302,7 @@ export function QuickEventForm({ categories, initial }: { categories: Category[]
     if (!categoryId) e.categoryId = "Pick a category.";
     else if (categoryId === OTHER && otherCategory.trim().length < 2) e.otherCategory = "Type the category name.";
     if (description.trim().length < 10) e.description = "Add a short description (at least 10 characters).";
-    if (!date) e.date = "Choose a date and start time.";
+    if (!date || !isCompleteDateTime(date)) e.date = "Enter a valid start date and time.";
     // Editing a past event is fine as long as the date isn't being moved into the past
     else if (new Date(date).getTime() < Date.now() && (!editing || date !== toLocalInput(initial?.date))) e.date = "The start time must be in the future.";
     if (location.trim().length < 3 && !mapsLink.trim()) e.location = "Add the address or a Google Maps link.";
@@ -251,8 +311,14 @@ export function QuickEventForm({ categories, initial }: { categories: Category[]
     if (outside && !/^https:\/\/\S+\.\S+/.test(regLink.trim())) e.link = "Paste the full registration link, starting with https://";
     if (eventType === "TEAM" && !(Number(teamMin) >= 1 && Number(teamMax) >= Number(teamMin))) e.team = "Max team size must be at least the minimum.";
     if (banner && !isImageUrl(banner)) e.banner = "That doesn't look like a direct image link (https…jpg/png/webp).";
-    if (end && date && new Date(end) <= new Date(date)) e.end = "The end time must be after the start time.";
-    if (closes && date && new Date(closes) > new Date(date)) e.closes = "Registration should close before the event starts.";
+    if (end) {
+      if (!isCompleteDateTime(end)) e.end = "Enter both a valid end date and time.";
+      else if (isCompleteDateTime(date) && new Date(end) <= new Date(date)) e.end = "The end time must be after the start time.";
+    }
+    if (closes) {
+      if (!isCompleteDateTime(closes)) e.closes = "Enter both a valid closing date and time.";
+      else if (isCompleteDateTime(date) && new Date(closes) > new Date(date)) e.closes = "Registration should close before the event starts.";
+    }
     return e;
   };
 

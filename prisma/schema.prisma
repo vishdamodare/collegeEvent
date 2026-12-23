@@ -46,10 +46,17 @@ model User {
   updatedAt     DateTime  @updatedAt
 
   // Custom Application Fields
-  role         UserRole @default(STUDENT)
-  passwordHash String?
-  provider     String?
-  providerId   String?
+  role               UserRole  @default(STUDENT)
+  passwordHash       String?
+  provider           String?
+  providerId         String?
+  welcomeEmailStatus String?   // PENDING | SENT | FAILED
+  welcomeEmailSentAt DateTime?
+  welcomeEmailError  String?
+  totalVisits        Int       @default(0)
+  firstVisitAt       DateTime?
+  lastVisitAt        DateTime?
+  isOnlineNow        Boolean   @default(false)
 
   sessions         Session[]
   accounts         Account[]
@@ -62,9 +69,14 @@ model User {
   savedEvents SavedEvent[]
   teamMembers OrganizerTeamMember[]
   externalClicks ExternalRegistrationClick[]
+  visits UserVisit[]
+  organizerCredential OrganizerCredential?
 
   @@index([email])
   @@index([role])
+  @@index([lastVisitAt])
+  @@index([totalVisits])
+  @@index([isOnlineNow, lastVisitAt])
 }
 
 model Session {
@@ -202,6 +214,7 @@ model Event {
   date                DateTime
   location            String
   capacity            Int
+  clickCount          Int         @default(0)
   isClosed            Boolean     @default(false)
   status              EventStatus @default(DRAFT)
   eventType           String      @default("INDIVIDUAL") // INDIVIDUAL | TEAM
@@ -395,4 +408,34 @@ model ExternalRegistrationClick {
 
   @@index([eventId, createdAt])
   @@index([userId])
+}
+
+/// Deduplicated user visit sessions (a new row is recorded only after >= 30 min of inactivity).
+model UserVisit {
+  id         String   @id @default(uuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  visitedAt  DateTime @default(now())
+  lastSeenAt DateTime @default(now())
+  dayKey     String   // IST calendar day (YYYY-MM-DD) for fast active-day counts
+  path       String?
+  source     String   @default("session") // "login" | "session"
+
+  @@index([userId, visitedAt(sort: Desc)])
+  @@index([userId, dayKey])
+  @@index([visitedAt])
+}
+
+/// Encrypted login credentials vault for organizations so Super Admins can view ID/password
+/// or sign in directly to manage an organization.
+model OrganizerCredential {
+  id                String   @id @default(uuid())
+  userId            String   @unique
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  loginEmail        String
+  encryptedPassword String
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@index([loginEmail])
 }

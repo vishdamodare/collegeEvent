@@ -27,3 +27,15 @@ export async function requireSuperAdmin(mode: "redirect" | "throw" = "redirect")
   }
   return user;
 }
+
+/** API-route guard returning explicit 401/403 JSON responses without redirecting. */
+export async function requireSuperAdminApi() {
+  const { session, user } = await loadUser();
+  if (!session?.user || !user) {
+    return { ok: false as const, status: 401 as const, error: "Unauthorized" };
+  }
+  if (user.role !== "SUPER_ADMIN") {
+    return { ok: false as const, status: 403 as const, error: "Forbidden" };
+  }
+  return { ok: true as const, user };
+}

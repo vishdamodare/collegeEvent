@@ -225,7 +225,19 @@ export function EventExtraDetails({ details: d }: { details: PublicEventDetails 
           <div className={`${card} text-[14px] space-y-1`}>
             {d.contact.name && <p className="font-semibold text-text-main break-words">{d.contact.name}</p>}
             {d.contact.email && <a href={`mailto:${d.contact.email}`} className="block text-lime break-all hover:underline">{d.contact.email}</a>}
-            {d.contact.phone && <a href={`tel:${d.contact.phone}`} className="block text-text-muted">{d.contact.phone}</a>}
+            {d.contact.phone && (
+              <div className="flex flex-wrap gap-x-3 gap-y-1">
+                {d.contact.phone
+                  .split(/[\/,]/)
+                  .map((p) => p.trim())
+                  .filter(Boolean)
+                  .map((phone) => (
+                    <a key={phone} href={`tel:${phone.replace(/\s+/g, "")}`} className="text-text-muted hover:text-text-main hover:underline">
+                      {phone}
+                    </a>
+                  ))}
+              </div>
+            )}
           </div>
         </section>
       )}

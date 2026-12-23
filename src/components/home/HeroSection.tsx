@@ -12,11 +12,14 @@ import {
   MapPin,
   QrCode,
   Search,
+  Snowflake,
   X,
 } from "lucide-react";
 import { useReducedMotion } from "framer-motion";
 import type { Event, StudentPassPreview } from "@/types";
 import { TicketWelcome } from "./TicketWelcome";
+import { FestiveOrnaments } from "@/components/shared/FestiveOrnaments";
+import { CHRISTMAS_THEME_ENABLED } from "@/lib/seasonal-theme";
 
 interface HeroSectionProps {
   events: Event[];
@@ -86,12 +89,11 @@ export function HeroSection({
   };
 
   return (
-    <section id="home" className="relative pt-[76px] sm:pt-[104px] pb-2 lg:pb-10">
-
-      <div className="max-w-[1360px] mx-auto px-4 sm:px-10 grid grid-cols-1 lg:grid-cols-[1.15fr_0.85fr] gap-4 lg:gap-10 items-center">
-        {/* LEFT: Google-Search-Inspired Clean Mobile Top & Desktop Command Center */}
+    <section id="home" className="relative pt-[76px] sm:pt-[104px] pb-2 lg:pb-10 overflow-x-clip">
+      <FestiveOrnaments />
+      <div className="relative z-[1] max-w-[1360px] mx-auto px-4 sm:px-10 grid grid-cols-1 lg:grid-cols-[1.15fr_0.85fr] gap-4 lg:gap-10 items-center">
+        {/* LEFT: Clean Mobile Top & Desktop Command Center */}
         <div className="min-w-0">
-          {/* Mobile: ultra-clean Google-style centered wordmark/prompt; Desktop: status + bold headline */}
           <div className="flex flex-col items-center text-center lg:items-start lg:text-left">
             {studentContext ? (
               <Link
@@ -110,14 +112,23 @@ export function HeroSection({
                 <ArrowRight className="w-3 h-3 shrink-0 text-[var(--color-lime)]" aria-hidden />
               </Link>
             ) : (
-              <span className="mb-2 hidden lg:inline-flex items-center gap-2 text-[13px] font-medium text-[var(--color-text-muted)]">
+              <span className="mb-2.5 inline-flex items-center gap-2 rounded-full border border-[#D6B875]/40 bg-[#D6B875]/10 px-3 py-1 text-[12px] sm:text-[12.5px] font-semibold text-[var(--color-text-main)] shadow-[0_4px_18px_-8px_rgba(214,184,117,0.35)]">
+                {CHRISTMAS_THEME_ENABLED && (
+                  <>
+                    <Snowflake className="w-3.5 h-3.5 text-[var(--color-lime)] shrink-0" aria-hidden />
+                    <span>Winter Fest ’26</span>
+                    <span className="text-[var(--color-text-faint)]">·</span>
+                  </>
+                )}
                 <span className="relative flex w-2 h-2 shrink-0" aria-hidden>
                   <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75 animate-ping" />
                   <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
                 </span>
-                {events.length > 0
-                  ? `${events.length} live events across ${campusCount || 10} campuses`
-                  : "Campus fests & instant QR passes"}
+                <span className="text-[var(--color-text-muted)] font-medium">
+                  {events.length > 0
+                    ? `${events.length} live events`
+                    : "Holiday Edition"}
+                </span>
               </span>
             )}
 
@@ -131,14 +142,14 @@ export function HeroSection({
             </p>
           </div>
 
-          {/* Google-Search-Inspired Pill Search Bar */}
+          {/* Pill Search Bar */}
           <form
             onSubmit={handleSearchSubmit}
             role="search"
             aria-label="Search campus events"
             className="mt-3.5 sm:mt-5 max-w-[560px] mx-auto lg:mx-0"
           >
-            <div className="relative flex items-center h-[48px] sm:h-[52px] rounded-full border border-[var(--color-border-bright)] bg-[var(--search-surface)] pl-4 pr-1.5 shadow-[0_6px_24px_-10px_rgba(0,0,0,0.35)] focus-within:border-[var(--color-lime)] focus-within:ring-2 focus-within:ring-[var(--color-lime)]/20 transition-all overflow-hidden">
+            <div className="relative flex items-center h-[48px] sm:h-[52px] rounded-full border border-[var(--color-border-bright)] bg-[var(--search-surface)] pl-4 pr-1.5 shadow-[0_6px_24px_-10px_rgba(0,0,0,0.22)] focus-within:border-[var(--color-lime)] focus-within:ring-2 focus-within:ring-[var(--color-lime)]/20 transition-all overflow-hidden">
               <Search className="w-[18px] h-[18px] text-[var(--color-text-faint)] shrink-0 pointer-events-none" aria-hidden />
               <label htmlFor="hero-event-search" className="sr-only">
                 Search events, hackathons, or colleges
@@ -168,7 +179,7 @@ export function HeroSection({
               <button
                 type="submit"
                 aria-label={searchQuery.trim() ? "View matching events" : "Search events"}
-                className="w-9 h-9 sm:w-auto sm:h-10 sm:px-4 rounded-full bg-[var(--color-lime)] text-[#0B0B08] flex items-center justify-center gap-1.5 font-bold text-[13.5px] shrink-0 hover:bg-[var(--color-butter)] transition-colors cursor-pointer touch-manipulation"
+                className="w-9 h-9 sm:w-auto sm:h-10 sm:px-4 rounded-full bg-[var(--color-lime)] text-[#0B0B08] flex items-center justify-center gap-1.5 font-bold text-[13.5px] shrink-0 hover:bg-[#B91C1C] transition-colors cursor-pointer touch-manipulation"
               >
                 <Search className="w-4 h-4 sm:hidden" aria-hidden />
                 <span className="hidden sm:inline">{searchQuery.trim() ? `${matchCount} found` : "Search"}</span>
@@ -200,7 +211,7 @@ export function HeroSection({
             )}
           </form>
 
-          {/* Mobile Google-OneBox style "Your Next Pass" banner (when signed in with a ticket) */}
+          {/* Mobile "Your Next Pass" banner */}
           {studentContext?.nextPass && (
             <Link
               href={`/dashboard/tickets/${studentContext.nextPass.ticketId}`}
@@ -324,11 +335,12 @@ export function HeroSection({
                   role="region"
                   aria-roledescription="carousel"
                   aria-label="Featured campus events"
-                  className="rounded-[24px] bg-[var(--color-ticket)] text-[var(--color-ticket-ink)] border border-[var(--color-border-bright)] overflow-hidden shadow-[0_24px_56px_-22px_rgba(0,0,0,0.48)]"
+                  className="xmas-card-accent rounded-[24px] bg-[var(--color-ticket)] text-[var(--color-ticket-ink)] border border-[var(--color-border-bright)] overflow-hidden shadow-[0_24px_56px_-22px_rgba(0,0,0,0.48)]"
                 >
                   <div className="px-4 pt-3 pb-2.5 flex items-center justify-between gap-2 border-b border-[#0A1024]/8">
-                    <span className="text-[12px] font-bold uppercase tracking-wider text-[var(--color-ticket-muted)]">
-                      Featured event
+                    <span className="inline-flex items-center gap-1.5 text-[11.5px] font-bold uppercase tracking-wider text-[var(--color-ticket-muted)]">
+                      {CHRISTMAS_THEME_ENABLED && <Snowflake className="w-3.5 h-3.5 text-[#E62935]" aria-hidden />}
+                      {CHRISTMAS_THEME_ENABLED ? "Holiday Pick" : "Featured"}
                     </span>
 
                     {featured.length > 1 && (
@@ -414,7 +426,7 @@ export function HeroSection({
                       <button
                         type="button"
                         onClick={() => onOpenRegister(activeEvent.id)}
-                        className="inline-flex items-center justify-center rounded-xl bg-[#DC2229] py-2.5 px-3 text-[13px] font-bold text-white hover:bg-[#B91C22] transition-colors cursor-pointer"
+                        className="inline-flex items-center justify-center rounded-xl bg-[var(--color-lime)] py-2.5 px-3 text-[13px] font-bold text-white hover:bg-[#B91C2B] transition-colors cursor-pointer"
                       >
                         {activeEvent.isRegistered ? "Registered" : "Get ticket"}
                       </button>

@@ -5,6 +5,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, CheckCircle2, ChevronRight, GraduationCap } from "lucide-react";
 import { motion, useReducedMotion } from "framer-motion";
+import { SectionFestiveMark } from "@/components/shared/FestiveOrnaments";
+import { CHRISTMAS_THEME_ENABLED } from "@/lib/seasonal-theme";
 
 export interface College {
   name: string;
@@ -27,7 +29,15 @@ interface TrendingCollegesProps {
   colleges: College[];
 }
 
-export function CollegeCard({ college }: { college: College }) {
+export function CollegeCard({
+  college,
+  priority = false,
+  eager = false,
+}: {
+  college: College;
+  priority?: boolean;
+  eager?: boolean;
+}) {
   const accent = college.accent ?? "#2B5BD7";
   const eventCount = Number(college.events);
   const regCount = Number(college.registrations);
@@ -38,7 +48,7 @@ export function CollegeCard({ college }: { college: College }) {
     <Link
       href={`/colleges/${college.slug}`}
       style={{ "--cc": accent } as React.CSSProperties}
-      className="h-full rounded-2xl overflow-hidden bg-[var(--color-card)] border border-[var(--color-border)] relative cursor-pointer group flex flex-col transition-all duration-300 hover:-translate-y-1 hover:border-[var(--cc)] hover:shadow-[0_18px_40px_-14px_var(--cc)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--cc)]"
+      className="xmas-card-accent h-full rounded-2xl overflow-hidden bg-[var(--color-bg-elevated)] [[data-theme=light]_&]:bg-white border border-[var(--color-border)] relative cursor-pointer group flex flex-col transition-all duration-300 hover:-translate-y-1 hover:border-[var(--cc)] hover:shadow-[0_18px_40px_-14px_var(--cc)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--cc)]"
     >
       {/* brand-coloured top edge */}
       <span aria-hidden className="absolute inset-x-0 top-0 h-1 z-[3] bg-[var(--cc)]" />
@@ -49,6 +59,8 @@ export function CollegeCard({ college }: { college: College }) {
             src={college.img}
             alt={college.name}
             fill
+            priority={priority}
+            loading={!priority && eager ? "eager" : undefined}
             className="object-cover transition-transform duration-700 ease-[var(--ease-custom)] group-hover:scale-105"
             sizes="(max-width: 768px) 90vw, 360px"
           />
@@ -61,7 +73,7 @@ export function CollegeCard({ college }: { college: College }) {
 
         <div className="absolute top-3 left-3 right-3 z-[2] flex flex-wrap gap-1.5">
           {live && (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-black/65 backdrop-blur px-2.5 py-1 text-[11px] font-bold text-white">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#0B0F1E]/85 border border-white/10 px-2.5 py-1 text-[11px] font-bold text-white">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" aria-hidden />
               {college.events} live
             </span>
@@ -137,12 +149,21 @@ export function TrendingColleges({ colleges }: TrendingCollegesProps) {
   return (
     <section
       id="colleges"
-      className="py-10 sm:py-16 bg-[var(--color-bg-elevated)] border-y border-[var(--color-border)]"
+      className="relative overflow-hidden py-10 sm:py-16 bg-[color-mix(in_srgb,var(--color-bg-elevated)_82%,transparent)] border-y border-[var(--color-border)]"
     >
-      <div className="max-w-[1360px] mx-auto px-4 sm:px-10">
+      {CHRISTMAS_THEME_ENABLED && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(60%_70%_at_90%_10%,rgba(22,75,55,0.14),transparent_70%),radial-gradient(50%_60%_at_10%_90%,rgba(214,184,117,0.08),transparent_70%)]"
+        />
+      )}
+      <div className="relative z-[1] max-w-[1360px] mx-auto px-4 sm:px-10">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3.5 mb-5 sm:mb-7">
           <div>
-            <h2 className="text-[clamp(22px,3.6vw,38px)] leading-tight">Explore campuses</h2>
+            <h2 className="text-[clamp(22px,3.6vw,38px)] leading-tight">
+              Explore campuses
+              <SectionFestiveMark />
+            </h2>
             <p className="mt-1 text-[14.5px] sm:text-[16.5px] text-[var(--color-text-muted)]">
               Tap any campus to see their fests, venues, and upcoming schedule.
             </p>

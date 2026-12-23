@@ -55,7 +55,7 @@
   font-family: var(--font-sans);
   font-weight: 400;
   -webkit-font-smoothing: antialiased;
-  overflow-x: hidden;
+  overflow-x: clip;
   scroll-behavior: smooth;
   transition: background-color 0.4s cubic-bezier(.16,1,.3,1), color 0.4s cubic-bezier(.16,1,.3,1);
 }
@@ -86,6 +86,186 @@
 [data-theme="light"] .hero-photo { opacity: 0 !important; }
 [data-theme="light"] [class*="bg-[var(--color-card)]"] {
   box-shadow: 0 1px 2px rgba(14,14,12,.04), 0 10px 30px -14px rgba(14,14,12,.12);
+}
+
+/* ─── Christmas Wonderland palette (Midnight Navy / Snow White / #E62935 / #164B37 / #D6B875) ───
+   Opt-in layer: enabled by data-palette="christmas" on <html> (src/app/layout.tsx). */
+[data-palette="christmas"] {
+  --color-lime: #E62935;
+  --color-coral: #164B37;
+  --color-butter: #D6B875;
+  --color-cobalt: #246347;
+  --lime-rgb: 230,41,53;
+  --coral-rgb: 22,75,55;
+  --gold-rgb: 214,184,117;
+  --accent-text-light: #C81E2A;
+  --color-marigold: #D6B875;
+
+  --hero-shade: 8,10,20;
+  --hero-ink: 8,10,20;
+  --color-background: #080A14;
+  --color-foreground: #F5F5FA;
+  --color-bg-elevated: #151725;
+  --color-card: #151725;
+  --color-card-hover: #1B1E30;
+  --color-border: rgba(245,245,250,0.11);
+  --color-border-bright: rgba(214,184,117,0.30);
+  --color-text-main: #F5F5FA;
+  --color-text-muted: #B8BCD0;
+  --color-text-faint: #7E849E;
+}
+[data-palette="christmas"][data-theme="light"] {
+  color-scheme: light;
+  --autofill-bg: #FFFFFF;
+  --search-surface: #FFFFFF;
+  --hero-shade: 250,250,247;
+  --color-background: #FAFAF7 !important;
+  --color-foreground: #171923 !important;
+  --color-bg-elevated: #F2F2ED !important;
+  --color-card: #FFFFFF !important;
+  --color-card-hover: #FFFFFF !important;
+  --color-border: #E8E8E8 !important;
+  --color-border-bright: #D4D4CE !important;
+  --color-text-main: #171923 !important;
+  --color-text-muted: #4A4F5E !important;
+  --color-text-faint: #6D7382 !important;
+  --color-marigold: #C6A45C;
+  --accent-text-light: #C81E2A;
+}
+
+/* White text on Christmas red buttons/badges */
+[data-palette="christmas"] .text-\[\#0B0B08\],
+[data-palette="christmas"] .text-\[\#0b0b0b\],
+[data-palette="christmas"] .group:hover .group-hover\:text-\[\#0B0B08\],
+[data-palette="christmas"] .btn-primary { color: #FFFFFF; }
+
+/* Accessible text tints on dark & light surfaces */
+[data-palette="christmas"] .text-\[var\(--color-lime\)\],
+[data-palette="christmas"] .text-lime { color: #FF5762; }
+[data-palette="christmas"] .text-coral { color: #4ADE80; }
+[data-palette="christmas"][data-theme="light"] .text-\[var\(--color-lime\)\],
+[data-palette="christmas"][data-theme="light"] .text-lime { color: var(--accent-text-light); }
+[data-palette="christmas"][data-theme="light"] .text-coral { color: #246347; }
+
+/* Premium button styling with subtle festive red glow */
+[data-palette="christmas"] .btn-primary {
+  background: #E62935;
+  box-shadow: 0 6px 20px -6px rgba(230, 41, 53, 0.42);
+}
+[data-palette="christmas"] .btn-primary:hover {
+  background: #CF1D29;
+  box-shadow: 0 10px 26px -6px rgba(230, 41, 53, 0.55);
+}
+
+/* Subtle Christmas hero ambient lighting (red, evergreen, champagne gold) */
+@keyframes xmas-ambient-pulse {
+  0%, 100% { opacity: 0.9; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.03); }
+}
+[data-palette="christmas"] .xmas-hero-lighting {
+  background:
+    radial-gradient(58% 72% at 14% 10%, rgba(230, 41, 53, 0.20), transparent 70%),
+    radial-gradient(54% 68% at 86% 16%, rgba(22, 75, 55, 0.30), transparent 70%),
+    radial-gradient(48% 55% at 50% 2%, rgba(214, 184, 117, 0.18), transparent 68%);
+  animation: xmas-ambient-pulse 9s ease-in-out infinite;
+}
+[data-palette="christmas"][data-theme="light"] .xmas-hero-lighting {
+  background:
+    radial-gradient(58% 72% at 14% 10%, rgba(230, 41, 53, 0.085), transparent 70%),
+    radial-gradient(54% 68% at 86% 16%, rgba(36, 99, 71, 0.10), transparent 70%),
+    radial-gradient(48% 55% at 50% 2%, rgba(198, 164, 92, 0.16), transparent 68%);
+  animation: xmas-ambient-pulse 9s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-palette="christmas"] .xmas-hero-lighting { animation: none; }
+}
+
+[data-palette="christmas"] .xmas-hero-ambient {
+  background:
+    radial-gradient(38% 55% at 8% 18%, rgba(230, 41, 53, 0.11), transparent 72%),
+    radial-gradient(38% 55% at 92% 14%, rgba(214, 184, 117, 0.10), transparent 72%),
+    radial-gradient(50% 45% at 50% 0%, rgba(22, 75, 55, 0.16), transparent 75%);
+}
+[data-palette="christmas"][data-theme="light"] .xmas-hero-ambient {
+  background:
+    radial-gradient(38% 55% at 8% 18%, rgba(230, 41, 53, 0.045), transparent 72%),
+    radial-gradient(38% 55% at 92% 14%, rgba(198, 164, 92, 0.09), transparent 72%),
+    radial-gradient(50% 45% at 50% 0%, rgba(36, 99, 71, 0.055), transparent 75%);
+}
+
+/* Subtle champagne-gold card hover & featured spotlight rim */
+[data-palette="christmas"] .xmas-card-accent {
+  transition: transform 0.28s var(--ease-custom), border-color 0.28s ease, box-shadow 0.28s ease, background-color 0.28s ease;
+}
+[data-palette="christmas"] .xmas-card-accent:hover {
+  border-color: rgba(214, 184, 117, 0.44);
+  box-shadow: 0 18px 40px -16px rgba(214, 184, 117, 0.22), 0 8px 24px -12px rgba(230, 41, 53, 0.14);
+}
+[data-palette="christmas"][data-theme="light"] .xmas-card-accent:hover {
+  border-color: rgba(198, 164, 92, 0.58);
+  box-shadow: 0 18px 36px -14px rgba(198, 164, 92, 0.24), 0 6px 18px -10px rgba(23, 25, 35, 0.08);
+}
+
+/* Delicate Christmas animations (ornament sway, warm fairy-bulb glow, star twinkle) */
+@keyframes xmas-sway {
+  0%, 100% { transform: rotate(-2.2deg); }
+  50% { transform: rotate(2.2deg); }
+}
+@keyframes xmas-bulb {
+  0%, 100% { opacity: 0.96; filter: brightness(1.06); }
+  50% { opacity: 0.62; filter: brightness(0.85); }
+}
+@keyframes xmas-star-twinkle {
+  0%, 100% { opacity: 0.85; transform: scale(1) rotate(0deg); }
+  50% { opacity: 0.45; transform: scale(0.88) rotate(8deg); }
+}
+.xmas-sway {
+  transform-origin: top center;
+  animation: xmas-sway 6.5s ease-in-out infinite;
+}
+.xmas-bulb {
+  animation: xmas-bulb 3.4s ease-in-out infinite;
+}
+.xmas-star-twinkle {
+  animation: xmas-star-twinkle 4.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .xmas-sway, .xmas-bulb, .xmas-star-twinkle {
+    animation: none !important;
+  }
+}
+
+[data-palette="christmas"] ::selection {
+  background: #E62935;
+  color: #FFFFFF;
+}
+
+/* Sync Organizer Console (.admin-ui) to midnight navy + Christmas red */
+[data-palette="christmas"] .admin-ui {
+  --desk: #080A14;
+  --desk-raised: #151725;
+  --desk-overlay: #1C1F33;
+  --desk-inset: #05070E;
+}
+[data-palette="christmas"][data-theme="light"] .admin-ui {
+  --desk: #FAFAF7;
+  --desk-raised: #FFFFFF;
+  --desk-overlay: #F2F2ED;
+  --desk-inset: #F4F4EE;
+  --ink: #171923;
+  --ink-2: #4A4F5E;
+  --ink-3: #6D7382;
+}
+
+/* Sync dedicated college pages (.college-theme) to the Christmas Winter Wonderland palette */
+[data-palette="christmas"] .college-theme {
+  --c-bg: #FAFAF7; --c-card: #FFFFFF; --c-fg: #171923; --c-muted: #4A4F5E; --c-faint: #6D7382;
+  --c-line: #E8E8E8; --c-line2: #D4D4CE; --c-soft: #F2F2ED;
+}
+html[data-palette="christmas"][data-theme="dark"] .college-theme {
+  --c-bg: #080A14; --c-card: #151725; --c-fg: #F5F5FA; --c-muted: #B8BCD0; --c-faint: #7E849E;
+  --c-line: rgba(245,245,250,0.11); --c-line2: rgba(214,184,117,0.28); --c-soft: #0F1220; --c-footer: #05070E;
 }
 
 /* ─── Spider-Man palette ──────────────────────────────────────────────────
@@ -568,3 +748,41 @@ html[data-theme="dark"] .college-theme {
 .sa-light .text-\[\#FF8A8E\] { color: #b91c1c; }
 .sa-light .shadow-card { box-shadow: 0 1px 2px rgb(0 0 0 / 0.06); }
 .sa-light .sa-logo { filter: none !important; } /* the white outline is only for dark surfaces */
+
+/* ───────── Tactile Ticket Loading & Offline Animations ───────── */
+@keyframes ce-ticket-enter {
+  0% { opacity: 0; transform: translateY(10px) scale(0.985); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes ce-qr-sweep {
+  0%, 100% { transform: translateY(2px); }
+  50% { transform: translateY(64px); }
+}
+@keyframes ce-ink-sheen {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(220%); }
+}
+@keyframes ce-ticker {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+@keyframes ce-stub-drift {
+  0%, 100% { transform: translateY(0px) rotate(-0.6deg); }
+  50% { transform: translateY(3px) rotate(0.4deg); }
+}
+@keyframes ce-signal-bar {
+  0%, 100% { opacity: 0.22; transform: scaleY(0.75); }
+  50% { opacity: 1; transform: scaleY(1); }
+}
+.ce-ticket-enter { animation: ce-ticket-enter 0.35s cubic-bezier(.16, 1, .3, 1) both; }
+.ce-qr-sweep { animation: ce-qr-sweep 2s ease-in-out infinite; }
+.ce-ink-sheen { animation: ce-ink-sheen 1.6s cubic-bezier(0.4, 0, 0.2, 1) infinite; }
+.ce-ticker { animation: ce-ticker 18s linear infinite; }
+.ce-stub-drift { animation: ce-stub-drift 4.2s ease-in-out infinite; }
+.ce-signal-bar { animation: ce-signal-bar 1.3s ease-in-out infinite; transform-origin: bottom; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ce-ticket-enter, .ce-qr-sweep, .ce-ink-sheen, .ce-ticker, .ce-stub-drift, .ce-signal-bar {
+    animation: none !important;
+  }
+}

@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Event, CollegeInfo } from "@/types";
 import { cn } from "@/utils/cn";
 import { EventDescription } from "@/components/events/EventDescription";
+import { AdaptiveEventImage } from "@/components/events/AdaptiveEventImage";
 
 interface EventDetailModalProps {
   isOpen: boolean;
@@ -91,8 +92,8 @@ export function EventDetailModal({ isOpen, onClose, event, collegeInfo, onRegist
         {/* Event photo */}
         {event.img && (
           <div className="relative w-full aspect-[16/10] sm:aspect-[21/9] rounded-[22px] sm:rounded-[28px] overflow-hidden mb-6 sm:mb-10 border border-[var(--color-border)]">
-            <Image src={event.img} alt={event.title} fill priority className="object-cover" sizes="(max-width: 1280px) 100vw, 1280px" />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent" />
+            <AdaptiveEventImage src={event.img} alt={event.title} priority sizes="(max-width: 1280px) 100vw, 1280px" />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent pointer-events-none" />
             {/* On a photo, so a fixed white-on-glass style rather than the theme's badge colors */}
             <span className="cat-badge absolute left-4 bottom-4 sm:left-6 sm:bottom-6 bg-black/45 text-white border border-white/20 backdrop-blur-md">{event.cat}</span>
           </div>

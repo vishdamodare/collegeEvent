@@ -6,6 +6,7 @@ import { after } from "next/server";
 import { sendOrganizerWelcomeEmail } from "@/lib/email";
 import { organizerSignupSchema } from "@/validators/organizerSignupSchema";
 import { consumeEmailCode } from "@/lib/emailCode";
+import { encryptCredential } from "@/lib/organizer-credentials";
 
 /**
  * Colleges organizers can join: every registered college except ones whose only organizers are still awaiting
@@ -104,6 +105,18 @@ export async function registerOrganizerAction(formData: unknown) {
             // Stays PENDING until a super admin approves it (Super Admin > Organizers); the admin layout blocks the rest.
             verificationStatus: "PENDING",
             verificationDocument: verificationDocument || null,
+          },
+        }),
+        prisma.organizerCredential.upsert({
+          where: { userId: result.user.id },
+          create: {
+            userId: result.user.id,
+            loginEmail: email,
+            encryptedPassword: encryptCredential(password),
+          },
+          update: {
+            loginEmail: email,
+            encryptedPassword: encryptCredential(password),
           },
         }),
       ]);

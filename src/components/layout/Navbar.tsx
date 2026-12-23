@@ -1,13 +1,16 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useSyncExternalStore } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { ArrowUpRight, X } from "lucide-react";
 import { cn } from "@/utils/cn";
 import { authClient } from "@/lib/auth-client";
 import { ThemeToggle } from "@/components/shared/ThemeToggle";
+import { CHRISTMAS_THEME_ENABLED } from "@/lib/seasonal-theme";
+
+const subscribeNoop = () => () => {};
 
 // Real routes where a page exists; homepage sections otherwise
 const NAV_LINKS = [
@@ -24,13 +27,25 @@ interface NavbarProps {
 }
 
 export function Navbar({ isAuthenticated: propIsAuthenticated, onLogout: propOnLogout }: NavbarProps) {
+  const router = useRouter();
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
 
+  const mounted = useSyncExternalStore(subscribeNoop, () => true, () => false);
   const { data: session } = authClient.useSession();
-  const role = (session?.user as { role?: string } | undefined)?.role;
+  const role = mounted ? (session?.user as { role?: string } | undefined)?.role : undefined;
   const isOrganizer = role === "ORGANIZER" || role === "SUPER_ADMIN";
-  const isAuthenticated = propIsAuthenticated !== undefined ? propIsAuthenticated : !!session;
+  const isAuthenticated = propIsAuthenticated !== undefined ? propIsAuthenticated : mounted && !!session;
+  const dashboardHref = isOrganizer ? (role === "SUPER_ADMIN" ? "/superadmin" : "/admin") : "/dashboard";
+  const profileHref = isOrganizer ? (role === "SUPER_ADMIN" ? "/superadmin" : "/admin/profile") : "/dashboard/profile";
+
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    router.prefetch(dashboardHref);
+    if (profileHref !== dashboardHref) {
+      router.prefetch(profileHref);
+    }
+  }, [isAuthenticated, dashboardHref, profileHref, router]);
 
   const handleLogout = async () => {
     if (propOnLogout) {
@@ -81,15 +96,38 @@ export function Navbar({ isAuthenticated: propIsAuthenticated, onLogout: propOnL
         className={cn(
           "fixed top-0 left-0 right-0 z-[1000] transition-all duration-500 border-b",
           scrolled
-            ? "bg-[color-mix(in_srgb,var(--color-background)_88%,transparent)] backdrop-blur-[18px] backdrop-saturate-[160%] py-[14px] border-[var(--color-border)]"
+            ? cn(
+                "bg-[color-mix(in_srgb,var(--color-background)_88%,transparent)] backdrop-blur-[18px] backdrop-saturate-[160%] py-[14px]",
+                CHRISTMAS_THEME_ENABLED
+                  ? "border-[#D6B875]/25 shadow-[0_8px_30px_-16px_rgba(214,184,117,0.22)]"
+                  : "border-[var(--color-border)]"
+              )
             : "py-[22px] border-transparent"
         )}
       >
+        {CHRISTMAS_THEME_ENABLED && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-[#D6B875]/55 to-transparent"
+          />
+        )}
         <div className="max-w-[1360px] mx-auto px-4 sm:px-10">
           <nav className="flex items-center justify-between gap-2">
-            <Link href="/" className="flex items-center gap-2 sm:gap-[10px] font-archivo font-bold text-[17px] sm:text-[19px] shrink-0">
-              <Image src="/logo-mark.png" alt="CollegeEvent logo" width={34} height={34} className="logo-mark w-[30px] h-[30px] sm:w-[34px] sm:h-[34px]" priority />
-              CollegeEvent
+            <Link href="/" className="flex items-center gap-2 sm:gap-[10px] font-archivo font-bold text-[17px] sm:text-[19px] shrink-0 group">
+              <span className="relative inline-flex items-center justify-center">
+                <Image src="/logo-mark.png" alt="CollegeEvent logo" width={34} height={34} className="logo-mark w-[30px] h-[30px] sm:w-[34px] sm:h-[34px]" priority />
+                {CHRISTMAS_THEME_ENABLED && (
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 16 16"
+                    className="absolute -top-1.5 -right-1.5 w-3.5 h-3.5 text-[#D6B875] drop-shadow-[0_0_6px_rgba(214,184,117,0.7)] xmas-star-twinkle"
+                    fill="currentColor"
+                  >
+                    <path d="M8 0.5L9.5 6.5L15.5 8L9.5 9.5L8 15.5L6.5 9.5L0.5 8L6.5 6.5L8 0.5Z" />
+                  </svg>
+                )}
+              </span>
+              <span>CollegeEvent</span>
             </Link>
 
             <div className="hidden lg:flex items-center gap-[38px]">
@@ -115,16 +153,19 @@ export function Navbar({ isAuthenticated: propIsAuthenticated, onLogout: propOnL
               <ThemeToggle />
               {isAuthenticated ? (
                 <div className="hidden md:flex items-center gap-4">
-                  {isOrganizer ? (
-                    <Link href={role === "SUPER_ADMIN" ? "/superadmin" : "/admin"} className="text-[13.5px] font-bold text-[var(--color-lime)] hover:text-[var(--color-text-main)] transition-colors duration-350 mr-1">
-                      {role === "SUPER_ADMIN" ? "Super Admin" : "Admin Panel"}
-                    </Link>
-                  ) : (
-                    <Link href="/dashboard" className="text-[13.5px] font-bold text-[var(--color-lime)] hover:text-[var(--color-text-main)] transition-colors duration-350 mr-1">
-                      Dashboard
-                    </Link>
-                  )}
-                  <Link href={isOrganizer ? (role === "SUPER_ADMIN" ? "/superadmin" : "/admin") : "/dashboard"} aria-label="Open your dashboard" className="flex items-center gap-3 px-3 py-1.5 rounded-full bg-[var(--color-card)] border border-[var(--color-border)] hover:border-[var(--color-lime)]/50 transition-colors">
+                  <Link
+                    href={dashboardHref}
+                    prefetch
+                    className="text-[13.5px] font-bold text-[var(--color-lime)] hover:text-[var(--color-text-main)] transition-colors duration-200 mr-1 cursor-pointer active:scale-95"
+                  >
+                    {role === "SUPER_ADMIN" ? "Super Admin" : isOrganizer ? "Admin Panel" : "Dashboard"}
+                  </Link>
+                  <Link
+                    href={profileHref}
+                    prefetch
+                    aria-label="Open your profile"
+                    className="flex items-center gap-3 px-3 py-1.5 rounded-full bg-[var(--color-card)] border border-[var(--color-border)] hover:border-[var(--color-lime)]/50 transition-colors cursor-pointer active:scale-95"
+                  >
                     {avatar ? (
                       <img src={avatar} alt={name} className="w-7 h-7 rounded-full object-cover" />
                     ) : (
@@ -243,16 +284,10 @@ export function Navbar({ isAuthenticated: propIsAuthenticated, onLogout: propOnL
         <div className="mt-auto pt-6 border-t border-[var(--color-border)] flex flex-col gap-3">
         {isAuthenticated ? (
           <>
-            {isOrganizer ? (
-              <Link href={role === "SUPER_ADMIN" ? "/superadmin" : "/admin"} onClick={closeMenu} className="text-[17px] font-bold text-[var(--color-lime)] hover:text-[var(--color-text-main)]">
-                {role === "SUPER_ADMIN" ? "Super Admin" : "Admin Panel"}
-              </Link>
-            ) : (
-              <Link href="/dashboard" onClick={closeMenu} className="text-[17px] font-bold text-[var(--color-lime)] hover:text-[var(--color-text-main)]">
-                Dashboard
-              </Link>
-            )}
-            <Link href={isOrganizer ? (role === "SUPER_ADMIN" ? "/superadmin" : "/admin") : "/dashboard"} onClick={closeMenu} aria-label="Open your dashboard" className="flex items-center gap-3 px-3 py-2 rounded-full bg-[var(--color-card)] border border-[var(--color-border)] w-fit">
+            <Link href={dashboardHref} prefetch onClick={closeMenu} className="text-[17px] font-bold text-[var(--color-lime)] hover:text-[var(--color-text-main)]">
+              {role === "SUPER_ADMIN" ? "Super Admin" : isOrganizer ? "Admin Panel" : "Dashboard"}
+            </Link>
+            <Link href={profileHref} prefetch onClick={closeMenu} aria-label="Open your profile" className="flex items-center gap-3 px-3 py-2 rounded-full bg-[var(--color-card)] border border-[var(--color-border)] w-fit">
               {avatar ? (
                 <img src={avatar} alt={name} className="w-7 h-7 rounded-full object-cover" />
               ) : (
