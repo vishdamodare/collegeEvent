@@ -1,6 +1,7 @@
 "use client";
 
 import { CHRISTMAS_THEME_ENABLED } from "@/lib/seasonal-theme";
+import { CandyCane } from "@/components/shared/ChristmasIcons";
 
 /**
  * Minimalist editorial hanging Christmas ornaments, pine-sprig silhouette,
@@ -86,6 +87,9 @@ export function FestiveOrnaments() {
           </radialGradient>
         </defs>
       </svg>
+
+      {/* Subtle floating candy cane accent (desktop left lower corner, clear of text) */}
+      <CandyCane className="hidden lg:block absolute bottom-6 left-[3%] w-7 h-10 -rotate-12 opacity-75 xmas-sway" />
 
       {/* Top-right hanging ornament pair */}
       <svg

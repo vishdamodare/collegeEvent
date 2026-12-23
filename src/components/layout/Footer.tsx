@@ -1,23 +1,13 @@
 import Link from "next/link";
 import Image from "next/image";
 import { WhatsAppCard } from "@/components/shared/WhatsAppCard";
+import { ChristmasFooterDecoration, ChristmasTree, SantaHat } from "@/components/shared/ChristmasIcons";
 import { CHRISTMAS_THEME_ENABLED } from "@/lib/seasonal-theme";
 
 export function Footer() {
   return (
     <footer id="footer" className="relative overflow-hidden border-t border-[var(--color-border)] pt-14 sm:pt-[80px] pb-[30px]">
-      {CHRISTMAS_THEME_ENABLED && (
-        <>
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-[#D6B875]/45 to-transparent"
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-[radial-gradient(60%_70%_at_50%_100%,rgba(22,75,55,0.12),transparent_70%),radial-gradient(40%_50%_at_15%_100%,rgba(230,41,53,0.06),transparent_70%)]"
-          />
-        </>
-      )}
+      <ChristmasFooterDecoration />
       <div className="relative z-[1] max-w-[1360px] mx-auto px-4 sm:px-10">
         <WhatsAppCard className="mb-12 sm:mb-[60px]" />
 
@@ -25,13 +15,26 @@ export function Footer() {
           
           {/* Brand Col */}
           <div className="col-span-2 lg:col-span-1">
-            <Link href="/" className="flex items-center gap-[10px] font-archivo font-bold text-[19px]">
-              <Image src="/logo-mark.png" alt="CollegeEvent logo" width={30} height={30} className="logo-mark w-[30px] h-[30px]" />
+            <Link href="/" className="inline-flex items-center gap-[10px] font-archivo font-bold text-[19px]">
+              <span className="relative inline-flex items-center justify-center">
+                <Image src="/logo-mark.png" alt="CollegeEvent logo" width={30} height={30} className="logo-mark w-[30px] h-[30px]" />
+                {CHRISTMAS_THEME_ENABLED && (
+                  <SantaHat className="w-5 h-4 absolute -top-2.5 -right-2 rotate-12" />
+                )}
+              </span>
               CollegeEvent
             </Link>
             <p className="text-[var(--color-text-faint)] text-[14px] my-4 max-w-[280px] leading-[1.6]">
               Upcoming college fests, hackathons, and competitions across India.
             </p>
+            {CHRISTMAS_THEME_ENABLED && (
+              <div className="mt-3 flex items-center gap-3">
+                <ChristmasTree className="w-10 h-12 shrink-0" />
+                <span className="text-[12.5px] text-[var(--color-text-muted)] font-medium">
+                  Winter Fest &rsquo;26 Edition
+                </span>
+              </div>
+            )}
           </div>
 
           {/* Links Cols */}

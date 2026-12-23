@@ -8,6 +8,7 @@ import { ArrowUpRight, X } from "lucide-react";
 import { cn } from "@/utils/cn";
 import { authClient } from "@/lib/auth-client";
 import { ThemeToggle } from "@/components/shared/ThemeToggle";
+import { ChristmasLights, SantaHat } from "@/components/shared/ChristmasIcons";
 import { CHRISTMAS_THEME_ENABLED } from "@/lib/seasonal-theme";
 
 const subscribeNoop = () => () => {};
@@ -115,16 +116,9 @@ export function Navbar({ isAuthenticated: propIsAuthenticated, onLogout: propOnL
           <nav className="flex items-center justify-between gap-2">
             <Link href="/" className="flex items-center gap-2 sm:gap-[10px] font-archivo font-bold text-[17px] sm:text-[19px] shrink-0 group">
               <span className="relative inline-flex items-center justify-center">
-                <Image src="/logo-mark.png" alt="CollegeEvent logo" width={34} height={34} className="logo-mark w-[30px] h-[30px] sm:w-[34px] sm:h-[34px]" priority />
+                <Image src="/logo-mark.png" alt="CollegeEvent logo" width={34} height={34} className="logo-mark w-[30px] h-[30px] sm:w-[34px] sm:h-[34px] transition-transform duration-300 group-hover:scale-105" priority />
                 {CHRISTMAS_THEME_ENABLED && (
-                  <svg
-                    aria-hidden="true"
-                    viewBox="0 0 16 16"
-                    className="absolute -top-1.5 -right-1.5 w-3.5 h-3.5 text-[#D6B875] drop-shadow-[0_0_6px_rgba(214,184,117,0.7)] xmas-star-twinkle"
-                    fill="currentColor"
-                  >
-                    <path d="M8 0.5L9.5 6.5L15.5 8L9.5 9.5L8 15.5L6.5 9.5L0.5 8L6.5 6.5L8 0.5Z" />
-                  </svg>
+                  <SantaHat className="w-6 h-5 sm:w-7 sm:h-5 absolute -top-3 -right-2.5 rotate-12 drop-shadow-[0_2px_6px_rgba(0,0,0,0.35)]" />
                 )}
               </span>
               <span>CollegeEvent</span>
@@ -228,6 +222,7 @@ export function Navbar({ isAuthenticated: propIsAuthenticated, onLogout: propOnL
             </div>
           </nav>
         </div>
+        <ChristmasLights className="absolute left-0 right-0 top-full" />
       </header>
 
       {/* Mobile Drawer Overlay */}

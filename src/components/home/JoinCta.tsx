@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, Bookmark, Snowflake, Ticket, User } from "lucide-react";
+import { GiftBox } from "@/components/shared/ChristmasIcons";
 import { CHRISTMAS_THEME_ENABLED } from "@/lib/seasonal-theme";
 
 interface JoinCtaProps {
@@ -84,7 +85,10 @@ export function JoinCta({ isAuthenticated = false, firstName, ticketCount = 0 }:
               Sign in with Google to shortlist events and store your QR entry passes in one place.
             </p>
           </div>
-          <div className="relative z-[1] w-full sm:w-auto shrink-0">
+          <div className="relative z-[1] flex items-center gap-4 w-full sm:w-auto shrink-0">
+            {CHRISTMAS_THEME_ENABLED && (
+              <GiftBox className="hidden sm:block w-12 h-12 shrink-0 drop-shadow-[0_8px_18px_rgba(0,0,0,0.3)] xmas-sway" />
+            )}
             <Link
               href="/signup"
               className={

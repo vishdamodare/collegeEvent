@@ -11,6 +11,7 @@ import type { Event } from "@/types";
 import { SaveButton } from "@/components/shared/SaveButton";
 import { CategoryIcon } from "@/components/shared/CategoryIcon";
 import { AdaptiveEventImage } from "@/components/events/AdaptiveEventImage";
+import { SantaHat, SnowCap } from "@/components/shared/ChristmasIcons";
 
 export interface DiscoveryCategory {
   name: string;
@@ -383,8 +384,9 @@ export function Schedule({
                     whileHover={reduce ? undefined : { y: -4, scale: 1.015 }}
                     whileTap={reduce ? undefined : { scale: 0.985 }}
                     transition={{ type: "spring", stiffness: 380, damping: 24 }}
-                    className="xmas-card-accent group relative rounded-2xl border border-[var(--color-border)] bg-[var(--color-card)] p-3.5 transition-colors hover:border-[var(--color-lime)]/55 hover:bg-[var(--color-card-hover)] hover:!shadow-[0_18px_40px_-14px_rgba(var(--lime-rgb),0.22),0_12px_28px_-14px_rgba(10,16,36,0.22)] active:bg-[var(--color-card-hover)]"
+                    className="xmas-card-accent group relative overflow-hidden rounded-2xl border border-[var(--color-border)] bg-[var(--color-card)] p-3.5 pt-4 transition-colors hover:border-[var(--color-lime)]/55 hover:bg-[var(--color-card-hover)] hover:!shadow-[0_18px_40px_-14px_rgba(var(--lime-rgb),0.22),0_12px_28px_-14px_rgba(10,16,36,0.22)] active:bg-[var(--color-card-hover)]"
                   >
+                    <SnowCap className="absolute top-0 inset-x-0 z-[3]" />
                     {/* Google-style Source Line (College + Date) */}
                     <div className="flex items-center justify-between gap-2 mb-2">
                       <div className="flex items-center gap-2 min-w-0">
@@ -446,19 +448,22 @@ export function Schedule({
                         </div>
                       </div>
 
-                      <div className="relative w-[84px] h-[84px] rounded-xl overflow-hidden bg-[var(--color-bg-elevated)] shrink-0 border border-[var(--color-border)]">
-                        {event.img ? (
-                          <AdaptiveEventImage
-                            src={event.img}
-                            alt={event.title}
-                            sizes="84px"
-                            coverClassName="transition-transform duration-300 group-hover:scale-105"
-                          />
-                        ) : (
-                          <div className="w-full h-full flex items-center justify-center">
-                            <CalendarDays className="w-6 h-6 text-[var(--color-text-faint)]" aria-hidden />
-                          </div>
-                        )}
+                      <div className="relative shrink-0">
+                        <SantaHat className="w-5 h-4 absolute -top-2 -right-1.5 rotate-12 z-[4] drop-shadow-[0_2px_4px_rgba(0,0,0,0.3)]" />
+                        <div className="relative w-[84px] h-[84px] rounded-xl overflow-hidden bg-[var(--color-bg-elevated)] border border-[var(--color-border)]">
+                          {event.img ? (
+                            <AdaptiveEventImage
+                              src={event.img}
+                              alt={event.title}
+                              sizes="84px"
+                              coverClassName="transition-transform duration-300 group-hover:scale-105"
+                            />
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center">
+                              <CalendarDays className="w-6 h-6 text-[var(--color-text-faint)]" aria-hidden />
+                            </div>
+                          )}
+                        </div>
                       </div>
                     </div>
 
@@ -489,6 +494,7 @@ export function Schedule({
                     transition={{ type: "spring", stiffness: 360, damping: 24 }}
                     className="xmas-card-accent group relative flex flex-col rounded-2xl border border-[var(--color-border)] bg-[var(--color-card)] overflow-hidden hover:border-[var(--color-lime)]/55 hover:bg-[var(--color-card-hover)] hover:!shadow-[0_22px_48px_-16px_rgba(var(--lime-rgb),0.22),0_14px_32px_-16px_rgba(10,16,36,0.28)] transition-colors"
                   >
+                    <SnowCap className="absolute top-0 inset-x-0 z-[3]" />
                     <div className="relative aspect-[16/9] bg-[var(--color-bg-elevated)] overflow-hidden">
                       {event.img ? (
                         <AdaptiveEventImage

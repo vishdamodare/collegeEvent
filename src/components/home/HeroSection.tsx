@@ -19,6 +19,7 @@ import { useReducedMotion } from "framer-motion";
 import type { Event, StudentPassPreview } from "@/types";
 import { TicketWelcome } from "./TicketWelcome";
 import { FestiveOrnaments } from "@/components/shared/FestiveOrnaments";
+import { HeroSnowbank, SantaHat, SnowCap } from "@/components/shared/ChristmasIcons";
 import { CHRISTMAS_THEME_ENABLED } from "@/lib/seasonal-theme";
 
 interface HeroSectionProps {
@@ -89,7 +90,7 @@ export function HeroSection({
   };
 
   return (
-    <section id="home" className="relative pt-[76px] sm:pt-[104px] pb-2 lg:pb-10 overflow-x-clip">
+    <section id="home" className="relative pt-[96px] sm:pt-[116px] pb-2 lg:pb-10 overflow-x-clip">
       <FestiveOrnaments />
       <div className="relative z-[1] max-w-[1360px] mx-auto px-4 sm:px-10 grid grid-cols-1 lg:grid-cols-[1.15fr_0.85fr] gap-4 lg:gap-10 items-center">
         {/* LEFT: Clean Mobile Top & Desktop Command Center */}
@@ -133,8 +134,13 @@ export function HeroSection({
             )}
 
             <h1 className="text-[25px] sm:text-[32px] lg:text-[clamp(42px,4vw,58px)] font-bold leading-[1.1] tracking-[-0.025em]">
-              Find the fest.{" "}
-              <span className="text-[var(--color-lime)] lg:block">Never miss the opportunity.</span>
+              <span className="relative inline-block">
+                <SantaHat className="w-6 h-5 sm:w-8 sm:h-6 absolute -top-3.5 -left-2.5 sm:-top-5 sm:-left-3.5 -rotate-12 drop-shadow-[0_2px_6px_rgba(0,0,0,0.3)]" />
+                F
+              </span>
+              ind the fest.{" "}
+              <span className="text-[var(--color-lime)]">Never miss</span>{" "}
+              <span className="lg:block">the opportunity.</span>
             </h1>
 
             <p className="hidden sm:block mt-2.5 text-[15.5px] lg:text-[17px] leading-[1.5] text-[var(--color-text-muted)] max-w-[48ch]">
@@ -179,7 +185,7 @@ export function HeroSection({
               <button
                 type="submit"
                 aria-label={searchQuery.trim() ? "View matching events" : "Search events"}
-                className="w-9 h-9 sm:w-auto sm:h-10 sm:px-4 rounded-full bg-[var(--color-lime)] text-[#0B0B08] flex items-center justify-center gap-1.5 font-bold text-[13.5px] shrink-0 hover:bg-[#B91C1C] transition-colors cursor-pointer touch-manipulation"
+                className="w-9 h-9 sm:w-auto sm:h-10 sm:px-5 rounded-full bg-[var(--color-lime)] text-white flex items-center justify-center gap-1.5 font-bold text-[13.5px] shrink-0 shadow-[0_0_20px_rgba(230,41,53,0.5)] hover:shadow-[0_0_26px_rgba(230,41,53,0.75)] hover:bg-[#CF1D29] transition-all cursor-pointer touch-manipulation"
               >
                 <Search className="w-4 h-4 sm:hidden" aria-hidden />
                 <span className="hidden sm:inline">{searchQuery.trim() ? `${matchCount} found` : "Search"}</span>
@@ -335,8 +341,9 @@ export function HeroSection({
                   role="region"
                   aria-roledescription="carousel"
                   aria-label="Featured campus events"
-                  className="xmas-card-accent rounded-[24px] bg-[var(--color-ticket)] text-[var(--color-ticket-ink)] border border-[var(--color-border-bright)] overflow-hidden shadow-[0_24px_56px_-22px_rgba(0,0,0,0.48)]"
+                  className="xmas-card-accent relative rounded-[24px] bg-[var(--color-ticket)] text-[var(--color-ticket-ink)] border border-[var(--color-border-bright)] overflow-hidden shadow-[0_24px_56px_-22px_rgba(0,0,0,0.48)]"
                 >
+                  <SnowCap className="absolute top-0 inset-x-0 z-[3]" />
                   <div className="px-4 pt-3 pb-2.5 flex items-center justify-between gap-2 border-b border-[#0A1024]/8">
                     <span className="inline-flex items-center gap-1.5 text-[11.5px] font-bold uppercase tracking-wider text-[var(--color-ticket-muted)]">
                       {CHRISTMAS_THEME_ENABLED && <Snowflake className="w-3.5 h-3.5 text-[#E62935]" aria-hidden />}
@@ -438,6 +445,7 @@ export function HeroSection({
           </div>
         )}
       </div>
+      <HeroSnowbank />
     </section>
   );
 }
