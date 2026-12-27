@@ -10,7 +10,7 @@ import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import type { PublicEventDetails } from "@/components/events/EventExtraDetails";
-import { hasEnded, isEventExpired } from "@/lib/event-flags";
+import { eventEndsAt, getEventLifecycleStatus, isEventExpired } from "@/lib/event-flags";
 import { cache } from "react";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { absoluteUrl, breadcrumbLd, clip, istDate } from "@/lib/seo";
@@ -34,8 +34,10 @@ export async function generateMetadata({ params }: EventDetailPageProps): Promis
   const heroImage = event.images.find((i) => i.isHero)?.url || event.images[0]?.url;
   const college = campusFor(event.organizer.organizerProfile?.college)?.name ?? event.organizer.organizerProfile?.college;
   const isPublic = event.status === "PUBLISHED" || event.status === "COMPLETED";
+  const lifecycle = getEventLifecycleStatus(event, null);
+  const statusPrefix = lifecycle === "EXPIRED" ? "Event Ended — " : lifecycle === "CANCELLED" ? "Event Cancelled — " : "";
   // e.g. "Tue, 15 Dec 2026 at IIT Bombay. Perceptron is Techfest's flagship AI hackathon…"
-  const description = clip(`${istDate(event.date)}${college ? ` at ${college}` : ""}. ${event.description}`);
+  const description = clip(`${statusPrefix}${istDate(event.date)}${college ? ` at ${college}` : ""}. ${event.description}`);
   const path = `/events/${event.slug}`;
 
   return {
@@ -134,27 +136,30 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
     event.status === "ARCHIVED" ||
     isEventExpired(event, { schedule: { end: details?.endsAt || undefined } });
 
+  const jsonLd = eventJsonLd(event, row?.details ?? null);
+
   if (expired && !isStaffOwner) {
     const similarEvents = await getSimilarUpcomingEvents(event.categoryId, event.id, 6);
     const college = campusFor(event.organizer.organizerProfile?.college)?.name ?? event.organizer.organizerProfile?.college;
     return (
-      <ExpiredEventView
-        event={{
-          title: event.title,
-          date: event.date,
-          location: event.location,
-          college,
-          categoryName: event.category.name,
-          categorySlug: event.category.slug,
-          status: event.status,
-        }}
-        isRegistered={isRegistered}
-        similarEvents={similarEvents}
-      />
+      <>
+        {isPublic && <JsonLd data={jsonLd} />}
+        <ExpiredEventView
+          event={{
+            title: event.title,
+            date: event.date,
+            location: event.location,
+            college,
+            categoryName: event.category.name,
+            categorySlug: event.category.slug,
+            status: event.status,
+          }}
+          isRegistered={isRegistered}
+          similarEvents={similarEvents}
+        />
+      </>
     );
   }
-
-  const jsonLd = eventJsonLd(event, row?.details ?? null);
 
   return (
     <>
@@ -232,14 +237,28 @@ function eventJsonLd(event: EventForLd, details: unknown) {
   const heroImage = event.images.find((i) => i.isHero)?.url || event.images[0]?.url;
   const raw = details as {
     schedule?: { end?: string; registrationOpens?: string; registrationCloses?: string };
-    venue?: { address?: string };
+    venue?: { address?: string; venueType?: string };
     rules?: { prizes?: unknown[] };
   } | null;
   const campus = campusFor(event.organizer.organizerProfile?.college);
   const url = absoluteUrl(`/events/${event.slug}`);
-  const upcoming = event.status === "PUBLISHED" && !hasEnded(event.date, details);
+  const lifecycle = getEventLifecycleStatus(event, details);
+  const upcoming = event.status === "PUBLISHED" && (lifecycle === "UPCOMING" || lifecycle === "ONGOING");
   const closes = raw?.schedule?.registrationCloses;
   const regOpen = upcoming && !event.isClosed && (!closes || new Date(closes).getTime() > Date.now());
+  const computedEndDate = eventEndsAt(event.date, details);
+  const venueType = raw?.venue?.venueType;
+  const eventAttendanceMode =
+    venueType === "ONLINE"
+      ? "https://schema.org/OnlineEventAttendanceMode"
+      : venueType === "HYBRID"
+        ? "https://schema.org/MixedEventAttendanceMode"
+        : "https://schema.org/OfflineEventAttendanceMode";
+  const schemaEventStatus =
+    lifecycle === "CANCELLED"
+      ? "https://schema.org/EventCancelled"
+      : "https://schema.org/EventScheduled";
+
   return [
     {
       "@context": "https://schema.org",
@@ -248,9 +267,9 @@ function eventJsonLd(event: EventForLd, details: unknown) {
       description: event.description.slice(0, 500),
       url,
       startDate: event.date.toISOString(),
-      ...(raw?.schedule?.end ? { endDate: new Date(raw.schedule.end).toISOString() } : {}),
-      eventStatus: "https://schema.org/EventScheduled",
-      eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
+      endDate: computedEndDate.toISOString(),
+      eventStatus: schemaEventStatus,
+      eventAttendanceMode,
       location: {
         "@type": "Place",
         name: event.location,

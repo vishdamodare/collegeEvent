@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback } from "react";
 import { Navbar } from "@/components/layout/Navbar";
@@ -33,6 +34,7 @@ interface EventsClientProps {
     status: string;
     hideSeats?: boolean;
     isExpired?: boolean;
+    lifecycle?: "UPCOMING" | "ONGOING" | "EXPIRED" | "CANCELLED";
     category: { id: string; name: string; slug: string; color: string | null };
     images: Array<{ url: string }>;
     organizer: { id: string; name: string; image: string | null };
@@ -110,14 +112,22 @@ export function EventsClient({
 
       <div className="max-w-[1360px] mx-auto px-5 sm:px-10 pt-28 pb-20">
         {/* Header */}
-        <div className="mb-10">
-          <h1 className="text-4xl md:text-5xl mb-3">
-            Events
-            <SectionFestiveMark />
-          </h1>
-          <p className="text-text-muted text-lg max-w-xl">
-            Hackathons, cultural nights, sports meets and more at colleges across Mumbai.
-          </p>
+        <div className="mb-10 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div>
+            <h1 className="text-4xl md:text-5xl mb-3">
+              Events
+              <SectionFestiveMark />
+            </h1>
+            <p className="text-text-muted text-lg max-w-xl">
+              Hackathons, cultural nights, sports meets and more at colleges across India.
+            </p>
+          </div>
+          <Link
+            href="/events/past"
+            className="inline-flex items-center gap-2 self-start sm:self-auto px-4 py-2.5 rounded-xl border border-border-bright text-sm font-semibold text-text-muted hover:text-text-main hover:border-lime/50 transition-colors"
+          >
+            Past Events Archive
+          </Link>
         </div>
 
         {/* Search + Sort row */}
@@ -184,6 +194,7 @@ export function EventsClient({
                   registrationCount={event._count.registrations}
                   hideSeats={event.hideSeats}
                   isExpired={event.isExpired}
+                  lifecycle={event.lifecycle}
                   savedCount={event._count.savedBy}
                   index={i}
                 />

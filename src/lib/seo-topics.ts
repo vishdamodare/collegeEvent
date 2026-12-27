@@ -1,4 +1,5 @@
-import { seatsHidden } from "@/lib/event-flags";
+import { isEventExpired, seatsHidden } from "@/lib/event-flags";
+import { orderEventsForExplore } from "@/lib/event-order";
 import { EventStatus, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { campusFor } from "@/lib/campuses";
@@ -125,10 +126,16 @@ export const getTopicEvents = cache(async function getTopicEvents(topic: Topic) 
       _count: { select: { registrations: { where: { status: { not: "CANCELLED" } } } } },
     },
   });
-  const events = (topic.filter ? rows.filter((e) => topic.filter!((e as { details?: unknown }).details)) : rows).map((e) => ({ ...e, hideSeats: seatsHidden((e as { details?: unknown }).details) }));
+  const events = orderEventsForExplore(
+    (topic.filter ? rows.filter((e) => topic.filter!((e as { details?: unknown }).details)) : rows).map((e) => ({
+      ...e,
+      hideSeats: seatsHidden((e as { details?: unknown }).details),
+    })),
+    "date",
+  );
   const now = Date.now();
-  const upcoming = events.filter((e) => e.status === EventStatus.PUBLISHED && e.date.getTime() >= now);
-  const past = events.filter((e) => !upcoming.includes(e)).reverse().slice(0, 6);
+  const upcoming = events.filter((e) => !isEventExpired(e, (e as { details?: unknown }).details, now));
+  const past = events.filter((e) => isEventExpired(e, (e as { details?: unknown }).details, now)).slice(0, 6);
   const colleges = new Set(events.map((e) => campusFor(e.organizer.organizerProfile?.college)?.name ?? e.organizer.name));
   return { upcoming, past, total: events.length, colleges: [...colleges] };
 });

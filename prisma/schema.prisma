@@ -241,6 +241,7 @@ model Event {
 
   @@index([date])
   @@index([status])
+  @@index([status, date])
   @@index([categoryId])
   @@index([organizerId])
 }

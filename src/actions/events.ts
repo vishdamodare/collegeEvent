@@ -1,7 +1,7 @@
 "use server";
 
-import { hasEnded, isEventExpired, isUnlimited, seatsHidden } from "@/lib/event-flags";
-import { matchesExploreFilters, orderEventsForExplore, partitionExpiredLast } from "@/lib/event-order";
+import { getEventLifecycleStatus, hasEnded, isEventExpired, isUnlimited, seatsHidden } from "@/lib/event-flags";
+import { getUpcomingPriorityBucket, matchesExploreFilters, orderEventsForExplore, partitionExpiredLast } from "@/lib/event-order";
 import { prisma } from "@/lib/prisma";
 import { EventStatus, type Prisma } from "@prisma/client";
 import { fuzzyRank } from "@/lib/fuzzy";
@@ -33,8 +33,10 @@ export async function getFeaturedEvents() {
     orderBy: { date: "asc" },
   });
 
-  return events
-    .filter((e) => !e.isClosed && !hasEnded(e.date, e.details))
+  return orderEventsForExplore(
+    events.filter((e) => !isEventExpired(e, e.details)),
+    "date",
+  )
     .slice(0, 6)
     .map(({ details, ...e }) => {
       void details;
@@ -50,6 +52,7 @@ const flagSeats = <T extends { details?: unknown; status: string; isClosed: bool
   ...e,
   hideSeats: seatsHidden(details),
   isExpired: isEventExpired(e, details),
+  lifecycle: getEventLifecycleStatus(e, details),
 });
 
 export async function getPublishedEvents(options?: {
@@ -60,8 +63,10 @@ export async function getPublishedEvents(options?: {
   sortBy?: "date" | "newest" | "oldest" | "alphabetical";
   statusFilter?: string;
   timeframe?: string;
+  city?: string;
+  year?: string;
 }) {
-  const { categorySlug, search, sortBy = "date", statusFilter, timeframe } = options ?? {};
+  const { categorySlug, search, sortBy = "date", statusFilter, timeframe, city, year } = options ?? {};
   // Public action: never trust caller-supplied paging
   const take = Math.min(100, Math.max(1, Math.trunc(Number(options?.take ?? 12)) || 12));
   const skip = Math.max(0, Math.trunc(Number(options?.skip ?? 0)) || 0);
@@ -101,8 +106,8 @@ export async function getPublishedEvents(options?: {
     // Typo-tolerant search: rank the published events in memory (lower case, misspellings, partial words, "tech fest" = "techfest"),
     // keeping active/upcoming matches above expired ones, then page the result.
     const raw = await prisma.event.findMany({ where, include, orderBy, take: 1000, omit: { details: false } });
-    const candidates = statusFilter || timeframe
-      ? raw.filter((e) => matchesExploreFilters(e, { status: statusFilter, timeframe, now }))
+    const candidates = statusFilter || timeframe || city || year
+      ? raw.filter((e) => matchesExploreFilters(e, { status: statusFilter, timeframe, city, year, now }))
       : raw;
     const preOrdered = orderEventsForExplore(candidates, sortBy, now);
     const ranked = partitionExpiredLast(
@@ -130,13 +135,14 @@ export async function getPublishedEvents(options?: {
       date: true,
       createdAt: true,
       title: true,
+      location: true,
       details: true,
     },
     take: 1000,
   });
 
-  const filtered = statusFilter || timeframe
-    ? allCandidates.filter((e) => matchesExploreFilters(e, { status: statusFilter, timeframe, now }))
+  const filtered = statusFilter || timeframe || city || year
+    ? allCandidates.filter((e) => matchesExploreFilters(e, { status: statusFilter, timeframe, city, year, now }))
     : allCandidates;
 
   const ordered = orderEventsForExplore(filtered, sortBy, now);
@@ -230,8 +236,10 @@ export async function getEventsByOrganizer(organizerId: string, excludeEventId?:
     orderBy: { date: "asc" },
     take: 4,
   });
-  return events
-    .filter((e) => !e.isClosed && !hasEnded(e.date, e.details))
+  return orderEventsForExplore(
+    events.filter((e) => !isEventExpired(e, e.details)),
+    "date",
+  )
     .map(({ details, ...e }) => ({
       ...e,
       hideSeats: !!(details as { registration?: { hideSeats?: boolean } } | null)?.registration?.hideSeats,
@@ -260,7 +268,10 @@ export async function getSimilarUpcomingEvents(categoryId?: string, excludeEvent
     take: 24,
   });
 
-  const live = candidates.filter((e) => !hasEnded(e.date, e.details));
+  const live = orderEventsForExplore(
+    candidates.filter((e) => !isEventExpired(e, e.details)),
+    "date",
+  );
   const sameCategory = categoryId ? live.filter((e) => e.categoryId === categoryId) : [];
   const others = categoryId ? live.filter((e) => e.categoryId !== categoryId) : live;
 
@@ -322,28 +333,31 @@ async function fetchRankedUpcomingEvents(personal: boolean, limit: number) {
 
   const user = session?.user;
 
-  const allEvents = (
-    await prisma.event.findMany({
-      omit: { details: false },
-      where: { status: EventStatus.PUBLISHED },
-      include: {
-        category: true,
-        images: true,
-        organizer: {
-          select: {
-            id: true,
-            name: true,
-            image: true,
-            organizerProfile: {
-              select: { college: true, verificationStatus: true },
+  const allEvents = orderEventsForExplore(
+    (
+      await prisma.event.findMany({
+        omit: { details: false },
+        where: { status: EventStatus.PUBLISHED },
+        include: {
+          category: true,
+          images: true,
+          organizer: {
+            select: {
+              id: true,
+              name: true,
+              image: true,
+              organizerProfile: {
+                select: { college: true, verificationStatus: true },
+              },
             },
           },
+          _count: { select: { registrations: { where: { status: { not: "CANCELLED" } } }, savedBy: true } },
         },
-        _count: { select: { registrations: { where: { status: { not: "CANCELLED" } } }, savedBy: true } },
-      },
-      orderBy: { date: "asc" },
-    })
-  ).filter((e) => !e.isClosed && !hasEnded(e.date, e.details));
+        orderBy: { date: "asc" },
+      })
+    ).filter((e) => !isEventExpired(e, e.details)),
+    "date",
+  );
 
   if (!user || user.role !== "STUDENT") {
     return allEvents.slice(0, limit);
@@ -384,14 +398,13 @@ async function fetchRankedUpcomingEvents(personal: boolean, limit: number) {
     return { evt, score };
   });
 
-  scored.sort((a, b) => b.score - a.score);
-  // The homepage schedule is "what's on in the next few days": the 3 soonest upcoming events always make the cut,
-  // then personal score fills the rest (otherwise a student's own-college events push a sooner event off the list).
   const now = Date.now();
-  const soonest = allEvents
-    .filter((e) => e.date.getTime() >= now)
-    .sort((x, y) => x.date.getTime() - y.date.getTime())
-    .slice(0, 3);
+  scored.sort((a, b) => {
+    const bucketDiff = getUpcomingPriorityBucket(a.evt, now) - getUpcomingPriorityBucket(b.evt, now);
+    if (bucketDiff !== 0) return bucketDiff;
+    return b.score - a.score || a.evt.date.getTime() - b.evt.date.getTime();
+  });
+  const soonest = allEvents.slice(0, 3);
   const pinned = new Set(soonest.map((e) => e.id));
   return [...soonest, ...scored.map((s) => s.evt).filter((e) => !pinned.has(e.id))].slice(0, limit);
 }
@@ -679,4 +692,93 @@ export async function getDynamicColleges() {
         y.totalEvents - x.totalEvents ||
         featuredRank(x.slug) - featuredRank(y.slug)
     );
+}
+
+/**
+ * Fetch expired / completed events for the Past Events / Event Archive page (/events/past),
+ * preserving all historical records and supporting archive type, category, city, year, and search filters.
+ */
+export async function getPastEvents(options?: {
+  take?: number;
+  skip?: number;
+  type?: string;
+  categorySlug?: string;
+  city?: string;
+  year?: string;
+  search?: string;
+}) {
+  const { type = "all", categorySlug, city, year, search } = options ?? {};
+  const take = Math.min(100, Math.max(1, Math.trunc(Number(options?.take ?? 12)) || 12));
+  const skip = Math.max(0, Math.trunc(Number(options?.skip ?? 0)) || 0);
+  const now = Date.now();
+
+  const rows = await prisma.event.findMany({
+    where: {
+      status: { in: [EventStatus.PUBLISHED, EventStatus.COMPLETED] },
+      ...(categorySlug ? { category: { slug: categorySlug } } : {}),
+    },
+    omit: { details: false },
+    include: {
+      category: true,
+      images: { where: { isHero: true }, take: 1 },
+      organizer: { select: { id: true, name: true, image: true, organizerProfile: { select: { college: true } } } },
+      _count: { select: { registrations: { where: { status: { not: "CANCELLED" } } }, savedBy: true } },
+    },
+    orderBy: { date: "desc" },
+    take: 1000,
+  });
+
+  const expiredOnly = rows.filter((e) => getEventLifecycleStatus(e, e.details, now) === "EXPIRED");
+
+  // Collect available years & cities from all expired events for filter dropdowns
+  const yearsSet = new Set<string>();
+  const citiesSet = new Set<string>();
+  for (const e of expiredOnly) {
+    yearsSet.add(new Date(e.date).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }).slice(0, 4));
+    citiesSet.add(getCityFromLocation(e.location));
+  }
+
+  const matchesArchiveType = (e: (typeof expiredOnly)[number]) => {
+    const t = type.toLowerCase();
+    if (!t || t === "all") return true;
+    const hay = `${e.title} ${e.category.slug} ${e.category.name}`.toLowerCase();
+    if (t === "workshops") return hay.includes("workshop");
+    if (t === "hackathons") return hay.includes("hackathon");
+    if (t === "conferences") return hay.includes("conference") || hay.includes("summit") || hay.includes("symposium");
+    if (t === "competitions") {
+      const prizes = (e.details as { rules?: { prizes?: unknown[] } } | null)?.rules?.prizes;
+      return hay.includes("competition") || hay.includes("contest") || (Array.isArray(prizes) && prizes.length > 0);
+    }
+    return true;
+  };
+
+  let filtered = expiredOnly.filter(
+    (e) =>
+      matchesArchiveType(e) &&
+      matchesExploreFilters(e, { city, year, now }),
+  );
+
+  if (search?.trim()) {
+    filtered = fuzzyRank(filtered, search, (e) => [
+      { text: e.title, weight: 2 },
+      { text: e.category.name, weight: 1.2 },
+      e.location,
+      e.organizer.organizerProfile?.college,
+      e.organizer.name,
+      { text: e.description, weight: 0.5 },
+    ]);
+  } else {
+    filtered = orderEventsForExplore(filtered, "date", now);
+  }
+
+  const total = filtered.length;
+  const events = filtered.slice(skip, skip + take).map(flagSeats);
+
+  return {
+    events,
+    total,
+    hasMore: skip + take < total,
+    years: Array.from(yearsSet).sort((a, b) => b.localeCompare(a)),
+    cities: Array.from(citiesSet).sort(),
+  };
 }

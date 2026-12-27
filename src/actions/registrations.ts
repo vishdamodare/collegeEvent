@@ -1,6 +1,6 @@
 "use server";
 
-import { hasEnded } from "@/lib/event-flags";
+import { hasEnded, isEventExpired } from "@/lib/event-flags";
 
 import { prisma } from "@/lib/prisma";
 import { getAdminUser } from "@/lib/admin-auth";
@@ -1181,9 +1181,12 @@ export async function createRazorpayOrderAction(eventId: string) {
     }
 
     // Price comes from the event, never from the client
-    const event = await prisma.event.findUnique({ where: { id: eventId }, select: { status: true, details: true } });
+    const event = await prisma.event.findUnique({ where: { id: eventId }, select: { status: true, isClosed: true, date: true, details: true } });
     if (!event || event.status !== "PUBLISHED") {
       return { error: "Event not found." };
+    }
+    if (isEventExpired(event, event.details)) {
+      return { error: "Registration for this event is closed." };
     }
     const fee = Number((event.details as { pricing?: { fee?: number } } | null)?.pricing?.fee);
     if (!Number.isFinite(fee) || fee <= 0) {
@@ -1238,9 +1241,10 @@ export async function trackExternalRegistration(eventId: string) {
   const session = await getRequestSession().catch(() => null);
   if (!session?.user) return { error: "Please log in to register." };
 
-  const ev = await prisma.event.findFirst({ where: { id: eventId, status: "PUBLISHED" }, select: { id: true, details: true } });
+  const ev = await prisma.event.findFirst({ where: { id: eventId, status: "PUBLISHED" }, select: { id: true, status: true, isClosed: true, date: true, details: true } });
   const externalUrl = (ev?.details as { registration?: { externalUrl?: string } } | null)?.registration?.externalUrl;
   if (!ev || !externalUrl) return { error: "Event not found" };
+  if (isEventExpired(ev, ev.details)) return { error: "Registration for this event is closed." };
 
   const recent = await prisma.externalRegistrationClick.findFirst({
     where: { eventId: ev.id, userId: session.user.id, createdAt: { gte: new Date(Date.now() - 10_000) } },

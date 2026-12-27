@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
-import { hasEnded } from "@/lib/event-flags";
+import { isEventExpired } from "@/lib/event-flags";
+import { orderEventsForExplore } from "@/lib/event-order";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { EventTimeline } from "@/components/colleges/EventTimeline";
@@ -111,8 +112,9 @@ export default async function CollegeDetailPage({ params }: CollegePageProps) {
   const allCollegeEvents = campusOrgs.flatMap((org) => org.user.events);
   const events = allCollegeEvents.filter((e) => e.status === "PUBLISHED" || e.status === "COMPLETED");
   const showcaseEvents = allCollegeEvents.filter((e) => e.status === "ARCHIVED" && e.images.length > 0);
-  const upcomingEvents = events.filter(e => e.status === "PUBLISHED" && !hasEnded(e.date, e.details));
-  const pastEvents = events.filter(e => e.status === "COMPLETED" || hasEnded(e.date, e.details));
+  const orderedEvents = orderEventsForExplore(events, "date");
+  const upcomingEvents = orderedEvents.filter((e) => !isEventExpired(e, e.details));
+  const pastEvents = orderedEvents.filter((e) => isEventExpired(e, e.details));
   const totalRegistrations = events.reduce((sum, e) => sum + e.registrations.length, 0);
 
   // Only organizers who actually run events are listed as the team (no demo/placeholder accounts)

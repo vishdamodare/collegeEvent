@@ -5,6 +5,7 @@ import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { EventGridCard } from "@/components/events/EventGridCard";
 import { SnowCap, SantaHat } from "@/components/shared/ChristmasIcons";
+import { StatusBadge } from "@/components/shared/StatusBadge";
 import { CHRISTMAS_THEME_ENABLED } from "@/lib/seasonal-theme";
 
 export interface SimilarEventItem {
@@ -39,12 +40,8 @@ interface ExpiredEventViewProps {
 
 export function ExpiredEventView({ event, isRegistered = false, similarEvents }: ExpiredEventViewProps) {
   const categoryHref = event?.categorySlug ? `/events?category=${event.categorySlug}` : "/events";
-  const statusLabel =
-    event?.status === "CANCELLED"
-      ? "Event Cancelled"
-      : event
-        ? `Event Ended · ${format(new Date(event.date), "d MMM yyyy")}`
-        : "Event Expired or Unavailable";
+  const formattedDate = event ? format(new Date(event.date), "d MMMM yyyy") : "";
+  const isCancelled = event?.status === "CANCELLED";
 
   return (
     <div className="min-h-screen flex flex-col bg-[var(--color-background)] text-[var(--color-text-main)]">
@@ -64,9 +61,14 @@ export function ExpiredEventView({ event, isRegistered = false, similarEvents }:
             )}
 
             <div className="relative z-[1] max-w-[720px]">
-              <div className="inline-flex items-center gap-2 rounded-full border border-[var(--color-lime)]/35 bg-[var(--color-lime)]/10 px-3.5 py-1.5 text-[12.5px] font-bold text-[var(--color-lime)] mb-5">
-                <CalendarOff className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>{statusLabel}</span>
+              <div className="flex flex-wrap items-center gap-2.5 mb-5">
+                <StatusBadge status={isCancelled ? "CANCELLED" : "EXPIRED"} size="md" />
+                {event && (
+                  <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[var(--color-text-muted)]">
+                    <CalendarOff className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    {formattedDate}
+                  </span>
+                )}
               </div>
 
               <h1 className="text-[28px] sm:text-[42px] font-bold leading-[1.12] tracking-[-0.02em]">
@@ -74,7 +76,7 @@ export function ExpiredEventView({ event, isRegistered = false, similarEvents }:
                   {CHRISTMAS_THEME_ENABLED && (
                     <SantaHat className="w-6 h-5 sm:w-7 sm:h-5 absolute -top-3.5 -left-2.5 sm:-top-4 sm:-left-3 -rotate-12" />
                   )}
-                  {event ? "This event has wrapped up." : "This event is no longer live."}
+                  {isCancelled ? "This event has been cancelled." : event ? "This event has ended." : "This event is no longer live."}
                 </span>
               </h1>
 
@@ -90,9 +92,9 @@ export function ExpiredEventView({ event, isRegistered = false, similarEvents }:
                     </span>
                   </p>
                   <p className="pt-1 text-[14.5px] sm:text-[15.5px] text-[var(--color-text-muted)] leading-relaxed">
-                    Registrations for this event have closed because its scheduled date has passed. Don&apos;t miss out—explore similar{" "}
-                    <span className="text-[var(--color-text-main)] font-semibold">{event.categoryName}</span>{" "}
-                    events and other live college fests happening soon.
+                    {isCancelled
+                      ? "This event was cancelled by the organiser. Registration is closed."
+                      : `This event took place on ${formattedDate}. The event information is available for reference and registration is closed.`}
                   </p>
                 </div>
               ) : (
@@ -127,6 +129,13 @@ export function ExpiredEventView({ event, isRegistered = false, similarEvents }:
                 >
                   <Compass className="w-4 h-4" aria-hidden="true" />
                   All upcoming events
+                </Link>
+
+                <Link
+                  href="/events/past"
+                  className="btn btn-glass !rounded-full !px-6 !py-3 !text-[14.5px] inline-flex items-center justify-center gap-2"
+                >
+                  Past Events Archive
                 </Link>
               </div>
             </div>

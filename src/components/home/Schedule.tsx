@@ -187,7 +187,27 @@ export function Schedule({
   const [showAllEvents, setShowAllEvents] = useState(false);
   const reduce = useReducedMotion();
 
-  if (totalEventsCount === 0) return null;
+  if (totalEventsCount === 0) {
+    return (
+      <section id="schedule" className="py-16 sm:py-24 px-5 sm:px-10 max-w-[1360px] mx-auto">
+        <div className="rounded-3xl border border-dashed border-[var(--color-border-bright)] bg-[var(--color-card)] px-6 py-12 text-center">
+          <CalendarDays className="w-9 h-9 mx-auto text-[var(--color-text-faint)] mb-3" aria-hidden />
+          <h2 className="text-[22px] font-bold">No upcoming events right now</h2>
+          <p className="mt-1.5 text-[14.5px] text-[var(--color-text-muted)] max-w-md mx-auto">
+            New college fests, hackathons, and workshops are added regularly. You can explore previous events in our archive.
+          </p>
+          <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+            <Link href="/events/past" className="btn btn-primary !py-2.5 !px-5 !text-[14px]">
+              Explore Past Events Archive
+            </Link>
+            <Link href="/events" className="btn btn-glass !py-2.5 !px-5 !text-[14px]">
+              Browse All Events
+            </Link>
+          </div>
+        </div>
+      </section>
+    );
+  }
 
   const liveCategories = categories.filter((c) => !c.count.startsWith("0 "));
   const hasActiveFilters = Boolean(selectedCategory || onlyFree || onlyTeam || onlyThisWeek || searchQuery.trim());
@@ -366,6 +386,9 @@ export function Schedule({
               </button>
               <Link href={exploreAllHref} className="btn btn-primary !py-2.5 !px-5 !text-[14px]">
                 Search all events
+              </Link>
+              <Link href="/events/past" className="btn btn-glass !py-2.5 !px-5 !text-[14px]">
+                Past Events Archive
               </Link>
             </div>
           </div>
