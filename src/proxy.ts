@@ -27,6 +27,7 @@ async function missingPublicPage(request: NextRequest): Promise<boolean> {
     }
   }
   if (section === "events") {
+    if (slug === "past") return false;
     try {
       // Existence only (drafts still reach the page, which handles organizer previews itself)
       return !(await prisma.event.findUnique({ where: { slug: decodeURIComponent(slug) }, select: { id: true } }));
