@@ -4,8 +4,8 @@ import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
 
-const CLIENT_PING_THROTTLE_MS = 45 * 1000; // keep "Active Now" fresh every 45s while visible
-const TAB_TTL_MS = 90 * 1000;
+const CLIENT_PING_THROTTLE_MS = 5 * 60 * 1000; // match 5-min server write window so idle tabs let Neon scale to zero
+const TAB_TTL_MS = 6 * 60 * 1000;
 
 function readTabs(key: string): Record<string, number> {
   try {

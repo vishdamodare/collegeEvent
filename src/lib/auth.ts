@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { sendVerificationEmail, sendPasswordResetEmail } from "@/lib/email";
 import {
   consumeNewlyCreatedUser,
+  handleLoginWelcomeEmail,
   handleNewGoogleAccountWelcomeEmail,
   markUserNewlyCreated,
   scheduleWelcomeEmailTask,
@@ -104,7 +105,10 @@ export const auth = betterAuth({
       create: {
         after: async (session) => {
           scheduleWelcomeEmailTask(async () => {
-            await recordUserVisit(session.userId, { source: "login" });
+            await Promise.allSettled([
+              recordUserVisit(session.userId, { source: "login" }),
+              handleLoginWelcomeEmail(session.userId, session.id),
+            ]);
           });
         },
       },

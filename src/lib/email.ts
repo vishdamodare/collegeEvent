@@ -7,7 +7,32 @@ interface SendEmailArgs {
   html: string;
   text?: string;
   from?: string;
+  replyTo?: string;
   attachments?: { filename: string; content: Buffer }[];
+}
+
+const DEFAULT_SUPPORT_SENDER = "CollegeEvent Team <support@collegeevent.in>";
+const DEFAULT_TICKETS_SENDER = "CollegeEvent <tickets@collegeevent.in>";
+const DEFAULT_EVENTS_SENDER = "CollegeEvent Events <events@collegeevent.in>";
+const DEFAULT_PARTNERSHIPS_SENDER = "CollegeEvent Partnerships <partnerships@collegeevent.in>";
+
+/** Official CollegeEvent transactional sender identities (overridable via env vars). */
+export function getEmailSenders() {
+  return {
+    support: process.env.SUPPORT_EMAIL_FROM || DEFAULT_SUPPORT_SENDER,
+    tickets: process.env.TICKETS_EMAIL_FROM || process.env.EMAIL_FROM || DEFAULT_TICKETS_SENDER,
+    events: process.env.EVENTS_EMAIL_FROM || DEFAULT_EVENTS_SENDER,
+    partnerships: process.env.PARTNERSHIPS_EMAIL_FROM || DEFAULT_PARTNERSHIPS_SENDER,
+  };
+}
+
+/** Rejects personal Gmail addresses from Reply-To so all replies route to official CollegeEvent inboxes. */
+export function resolveReplyTo(customReplyTo?: string): string {
+  const candidate = (customReplyTo || process.env.EMAIL_REPLY_TO || "").trim();
+  if (!candidate || /@gmail\.com\b/i.test(candidate)) {
+    return DEFAULT_SUPPORT_SENDER;
+  }
+  return candidate;
 }
 
 /** "CollegeEvent <tickets@collegeevent.in>" or a bare address -> Brevo's { name, email } sender. */
@@ -21,10 +46,10 @@ function parseSender(from: string) {
  * Needs BREVO_API_KEY and EMAIL_FROM (a sender/domain verified in Brevo); EMAIL_REPLY_TO is optional.
  * Never throws: callers get { success } so a mail problem can't break registration or sign-up.
  */
-export async function sendEmail({ to, subject, html, text, from: customFrom, attachments }: SendEmailArgs) {
+export async function sendEmail({ to, subject, html, text, from: customFrom, replyTo: customReplyTo, attachments }: SendEmailArgs) {
   const apiKey = process.env.BREVO_API_KEY;
-  const from = customFrom || process.env.EMAIL_FROM;
-  const replyTo = process.env.EMAIL_REPLY_TO; // optional: where a student's reply should land (the From address has no inbox of its own)
+  const from = customFrom || process.env.EMAIL_FROM || DEFAULT_SUPPORT_SENDER;
+  const replyTo = resolveReplyTo(customReplyTo);
 
   if (!apiKey || !from) {
     console.warn(`⚠️ Email skipped (set BREVO_API_KEY and EMAIL_FROM). To: ${to} | Subject: ${subject}`);
@@ -37,7 +62,7 @@ export async function sendEmail({ to, subject, html, text, from: customFrom, att
       headers: { "api-key": apiKey, "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify({
         sender: parseSender(from),
-        ...(replyTo ? { replyTo: parseSender(replyTo) } : {}),
+        replyTo: parseSender(replyTo),
         to: [{ email: to }],
         subject,
         htmlContent: html,
@@ -170,6 +195,7 @@ export async function sendVerificationEmail(to: string, url: string) {
     to,
     subject: "Verify your email address - CollegeEvent",
     html: emailWrapper("Verify Your Email", content),
+    from: getEmailSenders().support,
   });
 }
 
@@ -187,10 +213,11 @@ export async function sendTeamInviteEmail({ to, inviterName, college, roleLabel,
     subject: `${inviterName} invited you to ${college} on CollegeEvent`,
     html: emailWrapper("You're invited", content, college),
     text: `${inviterName} invited you to help run events for ${college} on CollegeEvent (access: ${roleLabel}). Accept here: ${url} . The link works for 7 days.`,
+    from: getEmailSenders().events,
   });
 }
 
-/** A super admin's answer to a homepage contact inquiry. Replies to this email land in EMAIL_REPLY_TO (the support inbox). */
+/** A super admin's answer to a homepage contact inquiry. Replies to this email land in support@collegeevent.in. */
 export async function sendInquiryReplyEmail({ to, name, subject, reply, original }: { to: string; name: string; subject: string; reply: string; original: string }) {
   const content = `
     <p>Hi ${esc(name)},</p>
@@ -203,6 +230,7 @@ export async function sendInquiryReplyEmail({ to, name, subject, reply, original
     subject: `Re: ${subject}`,
     html: emailWrapper("We replied to your message", content),
     text: `Hi ${name},\n\n${reply}\n\n--- Your message to us ---\n${original}`,
+    from: getEmailSenders().support,
   });
 }
 
@@ -218,6 +246,7 @@ export async function sendSignupCodeEmail(to: string, code: string) {
     subject: `${code} is your CollegeEvent verification code`,
     html: emailWrapper("Verify your email", content),
     text: `Your CollegeEvent verification code is ${code}. It works once and expires in 10 minutes.`,
+    from: getEmailSenders().support,
   });
 }
 
@@ -231,6 +260,7 @@ export async function sendPasswordResetEmail(to: string, url: string) {
     to,
     subject: "Reset your password - CollegeEvent",
     html: emailWrapper("Reset Your Password", content),
+    from: getEmailSenders().support,
   });
 }
 
@@ -344,7 +374,115 @@ export async function sendWelcomeEmail(to: string, name?: string | null, college
     subject,
     html,
     text,
-    from: process.env.WELCOME_EMAIL_FROM || process.env.EMAIL_FROM,
+    from: process.env.WELCOME_EMAIL_FROM || getEmailSenders().support,
+    replyTo: getEmailSenders().support,
+  });
+}
+
+export function dashboardPathForRole(role?: string | null): string {
+  if (role === "ORGANIZER") return "/admin";
+  if (role === "SUPER_ADMIN") return "/superadmin";
+  return "/dashboard";
+}
+
+/** Builds the congratulatory login/welcome-back email using the original CollegeEvent emailWrapper. */
+export function buildLoginWelcomeEmail({
+  name,
+  role,
+  college,
+}: {
+  name?: string | null;
+  role?: string | null;
+  college?: string | null;
+}) {
+  const rawFirst = firstName(name);
+  const first = esc(rawFirst);
+  const dashboardUrl = `${appUrl}${dashboardPathForRole(role)}`;
+  const eventsUrl = `${appUrl}/events`;
+
+  const content = `
+    <p style="margin:0 0 14px;">Congratulations on successfully logging in! We're glad to have you back on <strong>CollegeEvent</strong>.</p>
+    <p style="margin:0 0 24px;">Explore upcoming college events, hackathons, competitions, workshops, and campus opportunities waiting for you.</p>
+
+    <div style="background:#FFFFFF;border:1px solid #E2E6F3;border-radius:14px;padding:20px 22px;margin:0 auto 24px;text-align:left;max-width:460px;">
+      <p style="margin:0 0 12px;font-size:15px;font-weight:700;color:#0A1024;">Ready when you are:</p>
+      <table role="presentation" cellpadding="0" cellspacing="0" width="100%">
+        <tr><td style="padding:5px 0;font-size:15px;line-height:1.5;color:#0A1024;">🔍 Discover fests, hackathons &amp; workshops across campuses.</td></tr>
+        <tr><td style="padding:5px 0;font-size:15px;line-height:1.5;color:#0A1024;">🎟️ Access your registrations &amp; instant QR passes.</td></tr>
+        <tr><td style="padding:5px 0;font-size:15px;line-height:1.5;color:#0A1024;">🚀 Join competitions and unlock new opportunities.</td></tr>
+      </table>
+    </div>
+
+    <div style="margin:0 0 18px;">
+      <a href="${esc(dashboardUrl)}" class="btn" style="background-color:#DC2229;color:#FFFFFF;font-weight:bold;text-decoration:none;padding:16px 32px;border-radius:12px;display:inline-block;font-size:16px;">Go to Your Dashboard</a>
+    </div>
+
+    <p style="margin:0 0 24px;font-size:14px;color:#3A4262;">
+      Or <a href="${esc(eventsUrl)}" style="color:#DC2229;font-weight:600;text-decoration:none;">browse live events &rarr;</a>
+    </p>
+
+    <p style="margin:0;font-size:15px;line-height:1.6;color:#0A1024;">
+      <strong>CollegeEvent Team</strong><br>
+      <a href="${COLLEGEEVENT_URL}" style="color:#DC2229;font-weight:600;text-decoration:none;">${COLLEGEEVENT_URL}</a>
+    </p>
+  `;
+
+  const text = [
+    `Welcome back, ${rawFirst}!`,
+    "",
+    "Congratulations on successfully logging in! We're glad to have you back on CollegeEvent.",
+    "",
+    "Explore upcoming college events, hackathons, competitions, workshops, and campus opportunities waiting for you.",
+    "",
+    `Go to Your Dashboard: ${dashboardUrl}`,
+    `Browse Live Events: ${eventsUrl}`,
+    "",
+    "CollegeEvent Team",
+    COLLEGEEVENT_URL,
+    "",
+    "© 2026 CollegeEvent. All rights reserved.",
+  ].join("\n");
+
+  return {
+    subject: `Welcome back to CollegeEvent, ${rawFirst}! 🎉`,
+    html: emailWrapper(`Welcome back, ${first}!`, content, college),
+    text,
+  };
+}
+
+/** Resolves the official CollegeEvent Team sender for login emails without hardcoding credentials. */
+export function resolveLoginEmailSender(): string {
+  if (process.env.LOGIN_EMAIL_FROM) return process.env.LOGIN_EMAIL_FROM;
+  const configured = process.env.EMAIL_FROM;
+  if (configured) {
+    const { email } = parseSender(configured);
+    if (email.toLowerCase().endsWith("@collegeevent.in")) {
+      return "CollegeEvent Team <support@collegeevent.in>";
+    }
+    return `CollegeEvent Team <${email}>`;
+  }
+  return "CollegeEvent Team <support@collegeevent.in>";
+}
+
+/** Sends the congratulatory login/welcome-back email via the configured Brevo transactional provider. */
+export async function sendLoginWelcomeEmail({
+  to,
+  name,
+  role,
+  college,
+}: {
+  to: string;
+  name?: string | null;
+  role?: string | null;
+  college?: string | null;
+}) {
+  const { subject, html, text } = buildLoginWelcomeEmail({ name, role, college });
+  return sendEmail({
+    to,
+    subject,
+    html,
+    text,
+    from: resolveLoginEmailSender(),
   });
 }
 
@@ -380,6 +518,7 @@ export async function sendOrganizerWelcomeEmail({
     subject: `Congratulations, ${firstName(name)}! Your organizer account is live`,
     html: emailWrapper(`Congratulations, ${first}! 🎉`, content, college),
     text: `Congratulations, ${firstName(name)}!\n\nYour organizer account for ${college} is live. Create your first event: ${appUrl}/admin\nThank you for choosing CollegeEvent.`,
+    from: getEmailSenders().support,
   });
 }
 
@@ -392,6 +531,7 @@ export async function sendOrganizerApprovedEmail(to: string, name: string) {
     to,
     subject: "Account Approved - CollegeEvent Organizer",
     html: emailWrapper("Your Account has been Approved!", content),
+    from: getEmailSenders().support,
   });
 }
 
@@ -404,6 +544,7 @@ export async function sendOrganizerRejectedEmail(to: string, name: string) {
     to,
     subject: "Application Status - CollegeEvent Organizer",
     html: emailWrapper("Application Declined", content),
+    from: getEmailSenders().support,
   });
 }
 
@@ -496,6 +637,7 @@ export async function sendTicketConfirmationEmail(a: TicketEmailArgs) {
     subject: `You're registered: ${a.eventTitle}`,
     html,
     text,
+    from: getEmailSenders().tickets,
     attachments,
   });
 }
@@ -517,6 +659,7 @@ export async function sendCertificateIssuedEmail({
     to,
     subject: `Certificate Issued: ${eventTitle} - CollegeEvent`,
     html: emailWrapper("Participation Certificate Issued 🏆", content),
+    from: getEmailSenders().events,
   });
 }
 

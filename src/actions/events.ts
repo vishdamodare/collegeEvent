@@ -592,12 +592,18 @@ export async function getDynamicColleges() {
       college: true,
       verificationStatus: true,
       pageHero: true,
+      pageLogo: true,
       user: {
         select: {
           events: {
             where: { status: EventStatus.PUBLISHED },
             select: {
+              date: true,
+              isClosed: true,
+              details: true,
+              clickCount: true,
               category: { select: { name: true } },
+              images: { orderBy: { createdAt: "asc" }, select: { url: true }, take: 1 },
               _count: { select: { registrations: { where: { status: { not: "CANCELLED" } } } } },
             },
           },
@@ -607,40 +613,70 @@ export async function getDynamicColleges() {
   });
 
   const campuses = await allCampuses();
-  const agg = new Map(campuses.map((c) => [c.slug, { events: 0, registrations: 0, verified: false, hero: "", categories: new Set<string>() }]));
+  const agg = new Map(
+    campuses.map((c) => [
+      c.slug,
+      {
+        activeEvents: 0,
+        totalEvents: 0,
+        clicks: 0,
+        registrations: 0,
+        verified: false,
+        hero: "",
+        logo: "",
+        eventImg: "",
+        categories: new Set<string>(),
+      },
+    ])
+  );
+
   for (const org of organizers) {
     const campus = campusFor(org.college, campuses);
     if (!campus) continue; // test/demo organizers and unlisted colleges stay off the public site
     const a = agg.get(campus.slug)!;
     if (org.verificationStatus === "APPROVED") a.verified = true;
     a.hero ||= org.pageHero ?? ""; // the photo set in Admin > College Profile wins over the curated one
+    a.logo ||= org.pageLogo ?? "";
     for (const ev of org.user.events) {
-      a.events += 1;
+      const isActive = !ev.isClosed && !hasEnded(ev.date, ev.details);
+      a.totalEvents += 1;
+      if (isActive) a.activeEvents += 1;
+      a.clicks += ev.clickCount ?? 0;
       a.registrations += ev._count.registrations;
       a.categories.add(ev.category.name);
+      if (isActive && ev.images[0]?.url) a.eventImg ||= ev.images[0].url;
+      else if (!a.eventImg && ev.images[0]?.url) a.eventImg = ev.images[0].url;
     }
   }
 
-  return campuses.map((c) => {
-    const a = agg.get(c.slug)!;
-    return {
-      name: c.name,
-      short: c.short,
-      loc: c.area,
-      slug: c.slug,
-      img: a.hero || c.img,
-      credit: a.hero ? undefined : c.credit,
-      rating: c.rating?.toFixed(1),
-      logo: c.logo,
-      accent: c.brand?.accent,
-      tag: c.tag,
-      events: String(a.events),
-      registrations: String(a.registrations),
-      verified: a.verified,
-      categories: Array.from(a.categories).slice(0, 3).join(", ") || undefined,
-    };
-  }).sort(
-    // Featured order first (Atharva University, Atharva College, IIT Bombay), then rated campuses, then by activity
-    (x, y) => featuredRank(x.slug) - featuredRank(y.slug) || Number(y.rating ?? 0) - Number(x.rating ?? 0) || Number(y.events) - Number(x.events) || Number(y.registrations) - Number(x.registrations)
-  );
+  return campuses
+    .map((c) => {
+      const a = agg.get(c.slug)!;
+      return {
+        name: c.name,
+        short: c.short,
+        loc: c.area,
+        slug: c.slug,
+        img: a.hero || c.img || a.eventImg || undefined,
+        credit: a.hero ? undefined : c.credit,
+        rating: c.rating?.toFixed(1),
+        logo: a.logo || c.logo,
+        accent: c.brand?.accent,
+        tag: c.tag,
+        events: String(a.activeEvents),
+        registrations: String(a.registrations),
+        clicks: a.clicks,
+        totalEvents: a.totalEvents,
+        verified: a.verified,
+        categories: Array.from(a.categories).slice(0, 3).join(", ") || undefined,
+      };
+    })
+    .sort(
+      // Active events first, then higher clicks + registrations, then total events, then featured tie-breaker
+      (x, y) =>
+        Number(y.events) - Number(x.events) ||
+        y.clicks + Number(y.registrations) - (x.clicks + Number(x.registrations)) ||
+        y.totalEvents - x.totalEvents ||
+        featuredRank(x.slug) - featuredRank(y.slug)
+    );
 }

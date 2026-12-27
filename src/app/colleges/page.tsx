@@ -6,11 +6,11 @@ import { CollegesStackGrid } from "@/components/colleges/CollegesStackGrid";
 import { SectionFestiveMark } from "@/components/shared/FestiveOrnaments";
 import { getDynamicColleges } from "@/actions/events";
 
-export const revalidate = 60;
+export const revalidate = 3600;
 
 const cacheKey = process.env.VERCEL_GIT_COMMIT_SHA ?? "dev";
 const getCachedColleges = unstable_cache(getDynamicColleges, ["colleges-dir", cacheKey], {
-  revalidate: 120,
+  revalidate: 3600,
 });
 
 export default async function CollegesDirectoryPage() {

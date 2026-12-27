@@ -1,9 +1,13 @@
 import { after } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { sendWelcomeEmail } from "@/lib/email";
+import { sendLoginWelcomeEmail, sendWelcomeEmail } from "@/lib/email";
 
 const NEW_USER_TTL_MS = 60_000;
+const NEW_SIGNUP_GRACE_MS = 2 * 60_000;
+export const LOGIN_EMAIL_COOLDOWN_MS = 6 * 60 * 60 * 1000; // 6 hours between login welcome emails per user
+const SESSION_DEDUP_TTL_MS = 10 * 60_000;
 const newlyCreatedUserIds = new Set<string>();
+const processedLoginSessionIds = new Set<string>();
 
 /**
  * Marks a user ID as freshly created in this server process so the subsequent `account.create`
@@ -189,4 +193,100 @@ export async function handleNewGoogleAccountWelcomeEmail(
   }
 
   return claimAndSendWelcomeEmail(user.id);
+}
+
+/**
+ * Sends a congratulatory welcome-back email after a successful login session is created.
+ * - Deduplicates by `sessionId` in memory (handles retries/duplicate hook calls).
+ * - Skips users who just signed up within the last 2 minutes (they already receive the signup welcome email).
+ * - Enforces an atomic per-user DB cooldown (`LOGIN_EMAIL_COOLDOWN_MS`) across serverless instances.
+ * - Never throws so authentication is never blocked or failed by email delivery.
+ */
+export async function handleLoginWelcomeEmail(
+  userId: string,
+  sessionId?: string | null,
+  options?: { cooldownMs?: number; skipSignupGrace?: boolean }
+): Promise<{ sent: boolean; reason?: string }> {
+  if (sessionId) {
+    if (processedLoginSessionIds.has(sessionId)) {
+      return { sent: false, reason: "duplicate_session" };
+    }
+    processedLoginSessionIds.add(sessionId);
+    const timer = setTimeout(() => processedLoginSessionIds.delete(sessionId), SESSION_DEDUP_TTL_MS);
+    if (typeof timer.unref === "function") timer.unref();
+  }
+
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      id: true,
+      email: true,
+      name: true,
+      role: true,
+      createdAt: true,
+      welcomeEmailSentAt: true,
+      loginEmailSentAt: true,
+      studentProfile: { select: { college: true } },
+      organizerProfile: { select: { college: true } },
+    },
+  });
+
+  if (!user || !user.email) {
+    return { sent: false, reason: "missing_user_or_email" };
+  }
+
+  if (!options?.skipSignupGrace) {
+    const now = Date.now();
+    const justSignedUp = now - user.createdAt.getTime() < NEW_SIGNUP_GRACE_MS;
+    const justGotSignupWelcome =
+      user.welcomeEmailSentAt !== null && now - user.welcomeEmailSentAt.getTime() < NEW_SIGNUP_GRACE_MS;
+    if (justSignedUp || justGotSignupWelcome) {
+      return { sent: false, reason: "recent_signup" };
+    }
+  }
+
+  const cooldownMs = options?.cooldownMs ?? LOGIN_EMAIL_COOLDOWN_MS;
+  const cutoff = new Date(Date.now() - cooldownMs);
+  const nowDate = new Date();
+
+  const claimed = await prisma.user.updateMany({
+    where: {
+      id: user.id,
+      OR: [{ loginEmailSentAt: null }, { loginEmailSentAt: { lt: cutoff } }],
+    },
+    data: { loginEmailSentAt: nowDate },
+  });
+
+  if (claimed.count !== 1) {
+    return { sent: false, reason: "rate_limited" };
+  }
+
+  const college = user.organizerProfile?.college ?? user.studentProfile?.college ?? null;
+
+  try {
+    const result = await sendLoginWelcomeEmail({
+      to: user.email,
+      name: user.name,
+      role: user.role,
+      college,
+    });
+
+    if (!result.success) {
+      // Restore previous timestamp so a transient provider failure doesn't lock out the next login
+      await prisma.user
+        .update({ where: { id: user.id }, data: { loginEmailSentAt: user.loginEmailSentAt } })
+        .catch(() => {});
+      console.error(`[login-email] Delivery failed for ${user.email} (user=${user.id}): ${formatError(result.error)}`);
+      return { sent: false, reason: "provider_failed" };
+    }
+
+    console.info(`[login-email] Delivered login welcome email to ${user.email} (user=${user.id})`);
+    return { sent: true };
+  } catch (error) {
+    await prisma.user
+      .update({ where: { id: user.id }, data: { loginEmailSentAt: user.loginEmailSentAt } })
+      .catch(() => {});
+    console.error(`[login-email] Unexpected send error for ${user.email} (user=${user.id}):`, error);
+    return { sent: false, reason: "unexpected_error" };
+  }
 }
