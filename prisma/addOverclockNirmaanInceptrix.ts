@@ -155,6 +155,8 @@ Dedicated 24-hour workstations, access to selected laboratory equipment, technic
     const slug =
       "nirmaan-27-mukesh-patel-school-of-technology-management-and-engineering-nmims-mumbai";
     const title = "Nirmaan ’27 – National Automation Hackathon | NMIMS Mumbai";
+    const externalUrl =
+      "https://unstop.com/hackathons/nirmaan-27-mukesh-patel-school-of-technology-management-and-engineering-nmims-mumbai-1844726";
     const location = "MPSTME, NMIMS, Vile Parle, Mumbai";
 
     await upsertBannerEvent({
@@ -222,8 +224,8 @@ Important Guidelines
           isTeam: true,
           minTeamSize: 1,
           maxTeamSize: 3,
-          externalUrl: "",
-          hideSeats: false,
+          externalUrl,
+          hideSeats: true,
         },
         pricing: {
           isFree: true,
