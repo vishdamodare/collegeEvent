@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { capText } from "@/lib/event-flags";
+import { capText, isEventExpired } from "@/lib/event-flags";
 import { ACTIVE_NOW_WINDOW_MS } from "@/lib/activity";
 import { prisma } from "@/lib/prisma";
 import { requireSuperAdmin } from "@/lib/superadmin";
@@ -36,15 +36,17 @@ export default async function SuperAdminOverview() {
   const since = new Date(now.getTime() - DAYS * 24 * 60 * 60 * 1000);
   const activeNowCutoff = new Date(now.getTime() - ACTIVE_NOW_WINDOW_MS);
 
-  const [roles, orgStatus, eventStatus, regs, checkedIn, newUsers, activeNowUsers, upcoming, pendingOrganizers, recentInquiries, recentRegs, recentUsers, categories, topEvents] = await Promise.all([
+  const [roles, orgStatus, eventStatus, allEventsForLifecycle, regs, checkedIn, newUsers, activeNowUsers, pendingOrganizers, recentInquiries, recentRegs, recentUsers, categories, topEvents] = await Promise.all([
     prisma.user.groupBy({ by: ["role"], _count: true }),
     prisma.organizerProfile.groupBy({ by: ["verificationStatus"], _count: true }),
     prisma.event.groupBy({ by: ["status"], _count: true }),
+    prisma.event.findMany({
+      select: { status: true, isClosed: true, date: true, details: true },
+    }),
     prisma.registration.count({ where: { status: { not: "CANCELLED" } } }),
     prisma.registration.count({ where: { checkedIn: true } }),
     prisma.user.count({ where: { createdAt: { gte: weekAgo } } }),
     prisma.user.count({ where: { isOnlineNow: true, lastVisitAt: { gte: activeNowCutoff } } }),
-    prisma.event.count({ where: { status: "PUBLISHED", date: { gte: now } } }),
     prisma.organizerProfile.findMany({
       where: { verificationStatus: "PENDING" },
       orderBy: { createdAt: "asc" },
@@ -73,6 +75,9 @@ export default async function SuperAdminOverview() {
   const approved = count(orgStatus, "verificationStatus", "APPROVED");
   const published = count(eventStatus, "status", "PUBLISHED");
   const totalEvents = eventStatus.reduce((n, r) => n + r._count, 0);
+  const nowMs = now.getTime();
+  const activeEvents = allEventsForLifecycle.filter((e) => e.status === "PUBLISHED" && !isEventExpired(e, e.details, nowMs)).length;
+  const inactiveEvents = totalEvents - activeEvents;
 
   // 30-day activity, one bucket per IST calendar day
   const days = Array.from({ length: DAYS }, (_, i) => new Date(now.getTime() - (DAYS - 1 - i) * 24 * 60 * 60 * 1000));
@@ -99,7 +104,9 @@ export default async function SuperAdminOverview() {
           pendingOrganizers: pending,
           totalEvents,
           publishedEvents: published,
-          upcomingEvents: upcoming,
+          upcomingEvents: activeEvents,
+          activeEvents,
+          inactiveEvents,
           registrations: regs,
           checkedIn,
         }}

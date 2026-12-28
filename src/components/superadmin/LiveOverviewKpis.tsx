@@ -25,6 +25,8 @@ interface LiveOverviewKpisProps {
     totalEvents: number;
     publishedEvents: number;
     upcomingEvents: number;
+    activeEvents: number;
+    inactiveEvents: number;
     registrations: number;
     checkedIn: number;
   };
@@ -233,7 +235,7 @@ export function LiveOverviewKpis({ adminName, initial }: LiveOverviewKpisProps) 
         </p>
       </header>
 
-      <section aria-label="Key numbers" className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
+      <section aria-label="Key numbers" className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
         <StatCard
           label="Active Now"
           value={activeNowUsers}
@@ -261,8 +263,22 @@ export function LiveOverviewKpis({ adminName, initial }: LiveOverviewKpisProps) 
         <StatCard
           label="Events"
           value={initial.totalEvents}
-          sub={`${initial.publishedEvents} published · ${initial.upcomingEvents} upcoming`}
+          sub={`${initial.activeEvents} active · ${initial.inactiveEvents} inactive`}
           href="/superadmin/events"
+        />
+        <StatCard
+          label="Active Events"
+          value={initial.activeEvents}
+          sub="Live & upcoming on site"
+          href="/superadmin/events?status=ACTIVE"
+          accent="text-emerald-400"
+        />
+        <StatCard
+          label="Inactive Events"
+          value={initial.inactiveEvents}
+          sub="Ended, draft, archived & cancelled"
+          href="/superadmin/events?status=INACTIVE"
+          accent="text-sa-fg/70"
         />
         <StatCard
           label="Registrations"
