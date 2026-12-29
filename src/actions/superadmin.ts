@@ -31,8 +31,14 @@ export async function setOrganizerStatus(userId: string, status: string) {
   const next = status as OrganizerStatus;
 
   try {
-    const profile = await prisma.organizerProfile.findUnique({ where: { userId }, select: { id: true, college: true } });
+    const profile = await prisma.organizerProfile.findUnique({
+      where: { userId },
+      select: { id: true, college: true, approvalTarget: true },
+    });
     if (!profile) return { error: "Organizer not found." };
+    if (profile.approvalTarget === "COLLEGE_ADMIN") {
+      return { error: "Access requests for existing colleges are managed by that college's admin, not Super Admin." };
+    }
 
     // Approving an organizer is what makes their college's page and card go live: make sure it's a registered college
     if (next === "APPROVED") {

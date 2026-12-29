@@ -21,6 +21,9 @@ import {
   removeTeamMember,
   resendTeamInvite,
   requestAccountDeletion,
+  getCollegeAccessRequests,
+  reviewCollegeAccessRequest,
+  type CollegeAccessRequestItem,
 } from "@/actions/admin";
 import { ROLE_LABEL, ROLE_SUMMARY, type TeamLevel } from "@/lib/teamAccess";
 
@@ -28,6 +31,9 @@ type Member = { id: string; name: string; email: string; role: string; status: s
 
 export default function SettingsPage() {
   const [team, setTeam] = useState<Member[]>([]);
+  const [accessRequests, setAccessRequests] = useState<CollegeAccessRequestItem[]>([]);
+  const [requestRoles, setRequestRoles] = useState<Record<string, "ADMIN" | "EDITOR" | "VIEWER">>({});
+  const [reviewingId, setReviewingId] = useState<string | null>(null);
   // Start from the most restrictive view; the server tells us what this person may do
   const [access, setAccess] = useState<{ level: TeamLevel; canManage: boolean; college: string; loaded: boolean }>({ level: "VIEWER", canManage: false, college: "", loaded: false });
   const [inviting, setInviting] = useState(false);
@@ -48,8 +54,26 @@ export default function SettingsPage() {
           { id: "owner", name: owner.name, email: owner.email, role: "OWNER", status: "ACTIVE" },
           ...members.map((m) => ({ ...m, name: m.email.split("@")[0] })),
         ]);
+        if (canManage) {
+          getCollegeAccessRequests()
+            .then((r) => setAccessRequests(r.requests))
+            .catch(() => {});
+        }
       })
       .catch(() => {});
+
+  const handleReviewRequest = async (userId: string, decision: "APPROVED" | "REJECTED") => {
+    setReviewingId(userId);
+    const role = requestRoles[userId] ?? "EDITOR";
+    const res = await reviewCollegeAccessRequest(userId, decision, role);
+    setReviewingId(null);
+    if (res.error) {
+      toast.error(res.error);
+      return;
+    }
+    toast.success(decision === "APPROVED" ? "Access request approved." : "Access request rejected.");
+    loadTeam();
+  };
 
   useEffect(() => {
     getOrganizerProfile()
@@ -240,6 +264,88 @@ export default function SettingsPage() {
               <p className="text-[12px] text-white/35">Only the owner and team admins can invite or remove people.</p>
             </div>
           ) : (
+          <div className="space-y-6">
+          <div className="rounded-2xl border border-white/10 bg-[#121212]/40 p-6 space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-[16px] font-bold text-white uppercase tracking-wider flex items-center gap-2">
+                <UserPlus className="w-5 h-5 text-[var(--color-lime)]" /> College Access Requests
+              </h3>
+              {accessRequests.filter((r) => r.status === "PENDING").length > 0 && (
+                <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-400 border border-amber-500/30">
+                  {accessRequests.filter((r) => r.status === "PENDING").length} pending
+                </span>
+              )}
+            </div>
+            <p className="text-[12px] text-white/45">
+              People who signed up and requested to join {access.college || "your college"} are routed here for your approval.
+            </p>
+            {accessRequests.length === 0 ? (
+              <p className="text-[12.5px] text-white/35 py-3">No join requests yet.</p>
+            ) : (
+              <div className="space-y-3">
+                {accessRequests.map((req) => (
+                  <div key={req.userId} className="rounded-xl border border-white/10 bg-[#141414] p-3.5 space-y-2.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-[13px] font-bold text-white truncate">{req.name}</p>
+                        <p className="text-[11px] text-white/45 font-mono break-all">{req.email}</p>
+                        <p className="text-[11.5px] text-white/60 mt-1">
+                          {req.department} · {req.position}{req.phone ? ` · ${req.phone}` : ""}
+                        </p>
+                      </div>
+                      <span
+                        className={`shrink-0 px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+                          req.status === "APPROVED"
+                            ? "bg-green-500/10 text-green-400"
+                            : req.status === "REJECTED"
+                              ? "bg-red-500/10 text-red-400"
+                              : "bg-amber-500/10 text-amber-400"
+                        }`}
+                      >
+                        {req.status}
+                      </span>
+                    </div>
+                    {req.status === "PENDING" && (
+                      <div className="flex flex-wrap items-center gap-2 pt-1">
+                        <select
+                          aria-label={`Access role for ${req.name}`}
+                          value={requestRoles[req.userId] ?? "EDITOR"}
+                          onChange={(e) =>
+                            setRequestRoles((prev) => ({
+                              ...prev,
+                              [req.userId]: e.target.value as "ADMIN" | "EDITOR" | "VIEWER",
+                            }))
+                          }
+                          className="px-2.5 py-1.5 rounded-lg bg-[#1A1A1A] border border-white/10 text-white/80 text-[11.5px] outline-none cursor-pointer"
+                        >
+                          <option value="ADMIN">Admin</option>
+                          <option value="EDITOR">Editor</option>
+                          <option value="VIEWER">Viewer</option>
+                        </select>
+                        <button
+                          type="button"
+                          disabled={reviewingId === req.userId}
+                          onClick={() => handleReviewRequest(req.userId, "APPROVED")}
+                          className="px-3 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 text-[11.5px] font-bold hover:bg-emerald-500/30 cursor-pointer disabled:opacity-50"
+                        >
+                          Approve
+                        </button>
+                        <button
+                          type="button"
+                          disabled={reviewingId === req.userId}
+                          onClick={() => handleReviewRequest(req.userId, "REJECTED")}
+                          className="px-3 py-1.5 rounded-lg bg-red-500/15 border border-red-500/25 text-red-300 text-[11.5px] font-bold hover:bg-red-500/25 cursor-pointer disabled:opacity-50"
+                        >
+                          Reject
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
           <div className="rounded-2xl border border-white/10 bg-[#121212]/40 p-6 space-y-6">
             <h3 className="text-[16px] font-bold text-white uppercase tracking-wider flex items-center gap-2">
               <Shield className="w-5 h-5 text-[var(--color-lime)]" /> Team Members
@@ -318,6 +424,7 @@ export default function SettingsPage() {
                 </div>
               ))}
             </div>
+          </div>
           </div>
           )}
         </div>

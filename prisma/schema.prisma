@@ -181,6 +181,7 @@ model OrganizerProfile {
   pageHero             String?
   pageAccent           String?   // #RRGGBB
   verificationStatus   String    @default("PENDING") // PENDING | APPROVED | REJECTED | BLOCKED
+  approvalTarget       String    @default("SUPER_ADMIN") // SUPER_ADMIN (new college) | COLLEGE_ADMIN (join existing college)
   verificationDocument String?
   emailAlerts          Boolean   @default(true)
   weeklyDigest         Boolean   @default(false)
@@ -192,6 +193,7 @@ model OrganizerProfile {
 
   @@index([userId])
   @@index([verificationStatus])
+  @@index([approvalTarget, verificationStatus])
   @@index([college])
 }
 

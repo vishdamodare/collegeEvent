@@ -5,6 +5,7 @@ import { CalendarPlus, MapPin, Pencil, ScanLine, Users } from "lucide-react";
 import { ChartsSection } from "@/components/admin/ChartsSection";
 import { requireAccess } from "@/lib/admin-auth";
 import { can } from "@/lib/teamAccess";
+import { campusFor } from "@/lib/campuses";
 import { getOrganizerProfile, getAdminDashboardStats, getAdminAnalytics } from "@/actions/admin";
 
 export const dynamic = "force-dynamic";
@@ -42,7 +43,11 @@ export default async function AdminHome() {
         </p>
       </header>
 
-      {can(access.level, "college") && "pageLogo" in profile && (!profile.pageLogo || !profile.pageHero) && (
+      {!access.isTeam &&
+        can(access.level, "college") &&
+        "pageLogo" in profile &&
+        !(profile.pageLogo || campusFor(profile.college)?.logo) &&
+        !(profile.pageHero || campusFor(profile.college)?.img) && (
         <Link href="/admin/college" className="block rounded-2xl border border-[var(--color-lime)]/30 bg-[var(--color-lime)]/5 px-5 py-4 text-[14px] hover:bg-[var(--color-lime)]/10">
           <span className="font-bold">Set up your college page.</span> Add your logo and a campus photo so your college gets its card and page. <span className="font-semibold text-[var(--color-lime)]">Open College page →</span>
         </Link>

@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "Super Admin — CollegeEvent", robot
 export default async function SuperAdminLayout({ children }: { children: React.ReactNode }) {
   const me = await requireSuperAdmin();
   const [pending, newInquiries] = await Promise.all([
-    prisma.organizerProfile.count({ where: { verificationStatus: "PENDING" } }),
+    prisma.organizerProfile.count({ where: { verificationStatus: "PENDING", approvalTarget: "SUPER_ADMIN" } }),
     prisma.inquiry.count({ where: { status: "NEW" } }),
   ]);
 

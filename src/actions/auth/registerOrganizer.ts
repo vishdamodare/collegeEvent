@@ -85,6 +85,18 @@ export async function registerOrganizerAction(formData: unknown) {
       };
     }
 
+    // Determine who approves this request:
+    // - New college creation -> SUPER_ADMIN (existing flow unchanged)
+    // - Joining an existing college that already has an approved admin -> COLLEGE_ADMIN
+    // - Joining a pre-seeded empty college with no approved admin yet -> SUPER_ADMIN
+    const existingCollegeAdmins = !newCollege
+      ? await prisma.organizerProfile.findMany({
+          where: { college: { equals: college, mode: "insensitive" }, verificationStatus: "APPROVED" },
+          select: { userId: true },
+        })
+      : [];
+    const approvalTarget = !newCollege && existingCollegeAdmins.length > 0 ? "COLLEGE_ADMIN" : "SUPER_ADMIN";
+
     // 4. Prisma Transaction to save OrganizerProfile & metadata
     try {
       await prisma.$transaction([
@@ -105,11 +117,21 @@ export async function registerOrganizerAction(formData: unknown) {
             department,
             position,
             phone,
-            // Stays PENDING until a super admin approves it (Super Admin > Organizers); the admin layout blocks the rest.
             verificationStatus: "PENDING",
+            approvalTarget,
             verificationDocument: verificationDocument || null,
           },
         }),
+        ...(approvalTarget === "COLLEGE_ADMIN"
+          ? [
+              prisma.notification.createMany({
+                data: existingCollegeAdmins.map((a) => ({
+                  userId: a.userId,
+                  message: `${name} (${department}) requested to join ${college} as ${position}. Review in Admin → Settings.`,
+                })),
+              }),
+            ]
+          : []),
         prisma.organizerCredential.upsert({
           where: { userId: result.user.id },
           create: {

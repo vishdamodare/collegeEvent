@@ -10,6 +10,8 @@ const POLL_MS = 5000;
 
 export default function PendingApprovalPage() {
   const [status, setStatus] = useState<ApprovalStatus>("PENDING");
+  const [approvalTarget, setApprovalTarget] = useState<"SUPER_ADMIN" | "COLLEGE_ADMIN">("SUPER_ADMIN");
+  const [collegeName, setCollegeName] = useState<string | undefined>(undefined);
   const redirecting = useRef(false);
 
   const handleLogout = async () => {
@@ -20,7 +22,9 @@ export default function PendingApprovalPage() {
   const check = useCallback(async () => {
     if (redirecting.current) return;
     try {
-      const { status: next } = await getMyApprovalStatus();
+      const { status: next, approvalTarget: target, college } = await getMyApprovalStatus();
+      if (target) setApprovalTarget(target);
+      if (college) setCollegeName(college);
       if (next === "APPROVED") {
         redirecting.current = true;
         setStatus("APPROVED");
@@ -41,11 +45,14 @@ export default function PendingApprovalPage() {
   }, []);
 
   useEffect(() => {
-    check();
-    const timer = setInterval(() => document.visibilityState === "visible" && check(), POLL_MS);
-    const onVisible = () => document.visibilityState === "visible" && check(); // returning to the tab checks straight away
+    const initial = setTimeout(() => {
+      void check();
+    }, 0);
+    const timer = setInterval(() => document.visibilityState === "visible" && void check(), POLL_MS);
+    const onVisible = () => document.visibilityState === "visible" && void check(); // returning to the tab checks straight away
     document.addEventListener("visibilitychange", onVisible);
     return () => {
+      clearTimeout(initial);
       clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisible);
     };
@@ -55,7 +62,10 @@ export default function PendingApprovalPage() {
     PENDING: {
       icon: <Clock className="w-7 h-7" aria-hidden />,
       title: "Pending Approval",
-      body: "Your application has been received and our team is reviewing it now. Approval usually takes just a few minutes. Stay on this page: it updates by itself and takes you straight in the moment you are approved.",
+      body:
+        approvalTarget === "COLLEGE_ADMIN"
+          ? `Your request to join ${collegeName || "your college"} has been sent to the college's existing admin team for approval. Stay on this page: it updates by itself and takes you straight in once approved.`
+          : "Your application has been received and our team is reviewing it now. Approval usually takes just a few minutes. Stay on this page: it updates by itself and takes you straight in the moment you are approved.",
     },
     APPROVED: { icon: <CheckCircle2 className="w-7 h-7" aria-hidden />, title: "You're approved", body: "Taking you to your dashboard…" },
     REJECTED: {

@@ -19,7 +19,7 @@ export default async function CollegeDetailPage({ params }: { params: Promise<{ 
   if (!college) notFound();
 
   const organizers = await prisma.organizerProfile.findMany({
-    where: { college: { equals: college.name, mode: "insensitive" } },
+    where: { college: { equals: college.name, mode: "insensitive" }, approvalTarget: "SUPER_ADMIN" },
     orderBy: { createdAt: "asc" },
     include: {
       user: {

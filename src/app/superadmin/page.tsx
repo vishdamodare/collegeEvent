@@ -38,7 +38,7 @@ export default async function SuperAdminOverview() {
 
   const [roles, orgStatus, eventStatus, allEventsForLifecycle, regs, checkedIn, newUsers, activeNowUsers, pendingOrganizers, recentInquiries, recentRegs, recentUsers, categories, topEvents] = await Promise.all([
     prisma.user.groupBy({ by: ["role"], _count: true }),
-    prisma.organizerProfile.groupBy({ by: ["verificationStatus"], _count: true }),
+    prisma.organizerProfile.groupBy({ by: ["verificationStatus"], where: { approvalTarget: "SUPER_ADMIN" }, _count: true }),
     prisma.event.groupBy({ by: ["status"], _count: true }),
     prisma.event.findMany({
       select: { status: true, isClosed: true, date: true, details: true },
@@ -48,7 +48,7 @@ export default async function SuperAdminOverview() {
     prisma.user.count({ where: { createdAt: { gte: weekAgo } } }),
     prisma.user.count({ where: { isOnlineNow: true, lastVisitAt: { gte: activeNowCutoff } } }),
     prisma.organizerProfile.findMany({
-      where: { verificationStatus: "PENDING" },
+      where: { verificationStatus: "PENDING", approvalTarget: "SUPER_ADMIN" },
       orderBy: { createdAt: "asc" },
       take: 5,
       include: { user: { select: { id: true, name: true, email: true } } },
