@@ -9,7 +9,7 @@ import { Building2, CalendarDays, ClipboardList, ExternalLink, Inbox, KeyRound, 
 import { authClient } from "@/lib/auth-client";
 import { FloatingMobileNavPill } from "@/components/layout/FloatingMobileNavPill";
 import { NeuclerButton } from "@/components/superadmin/NeuclerButton";
-import { registerCollege, deleteCollege, deleteOrganizer, renameCollege, deleteEventAsSuperAdmin, deleteInquiryAsSuperAdmin, replyToInquiry, setEventStatus, setInquiryStatus, setOrganizerStatus } from "@/actions/superadmin";
+import { registerCollege, deleteCollege, deleteOrganizer, renameCollege, toggleCollegeHidden, deleteEventAsSuperAdmin, deleteInquiryAsSuperAdmin, replyToInquiry, setEventStatus, setInquiryStatus, setOrganizerStatus } from "@/actions/superadmin";
 
 /**
  * Theme for the super admin area. The site-wide theme is pinned to dark (so a saved site theme can't leak in),
@@ -274,11 +274,36 @@ export function OrganizerActions({ userId, status, name, canDelete = false, even
   );
 }
 
-export function CollegeActions({ id, name, organizers, events }: { id: string; name: string; organizers: number; events: number }) {
+export function CollegeActions({
+  id,
+  name,
+  organizers,
+  events,
+  isHidden = false,
+  redirectOnDelete = true,
+}: {
+  id: string;
+  name: string;
+  organizers: number;
+  events: number;
+  isHidden?: boolean;
+  redirectOnDelete?: boolean;
+}) {
   const { pending, run } = useAct();
   const router = useRouter();
   return (
     <div className="flex flex-wrap gap-2">
+      <button
+        disabled={pending}
+        onClick={() => run(() => toggleCollegeHidden(id, !isHidden), isHidden ? "College unhidden" : "College hidden")}
+        className={`${btn} ${
+          isHidden
+            ? "border border-emerald-500/40 text-emerald-400 hover:bg-emerald-500/10"
+            : "border border-amber-400/40 text-amber-300 hover:bg-amber-400/10"
+        }`}
+      >
+        {isHidden ? "Unhide" : "Hide"}
+      </button>
       <button
         disabled={pending}
         onClick={() => {
@@ -299,13 +324,13 @@ export function CollegeActions({ id, name, organizers, events }: { id: string; n
           if (typed.trim() !== name) return void toast.error("The name didn't match, nothing was deleted.");
           run(async () => {
             const res = await deleteCollege(id);
-            if (res.success) router.push("/superadmin/colleges");
+            if (res.success && redirectOnDelete) router.push("/superadmin/colleges");
             return res;
           }, "College deleted");
         }}
         className={`${btn} border border-red-500/40 text-red-400 hover:bg-red-500/10`}
       >
-        Delete college
+        Delete
       </button>
     </div>
   );

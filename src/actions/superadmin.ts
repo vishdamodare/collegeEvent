@@ -222,6 +222,26 @@ const REVALIDATE_PUBLIC = () => {
   invalidateSearchCache();
 };
 
+/** Hide or unhide a college from public listings (/colleges, search, signup dropdown) without deleting its data. */
+export async function toggleCollegeHidden(collegeId: string, hide: boolean) {
+  try {
+    await requireSuperAdmin("throw");
+  } catch {
+    return { error: "Not allowed." };
+  }
+  try {
+    await prisma.college.update({
+      where: { id: collegeId },
+      data: { isHidden: hide },
+    });
+    REVALIDATE_PUBLIC();
+    return { success: true };
+  } catch (err) {
+    console.error("toggleCollegeHidden failed:", err);
+    return { error: "Could not update college visibility." };
+  }
+}
+
 /** Rename a college everywhere: the College record and every organizer profile that uses the old name (so its public page keeps working). */
 export async function renameCollege(collegeId: string, name: string) {
   try {

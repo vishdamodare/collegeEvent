@@ -15,7 +15,7 @@ import { encryptCredential } from "@/lib/organizer-credentials";
  */
 export async function listColleges() {
   const [rows, orgs] = await Promise.all([
-    prisma.college.findMany({ select: { name: true }, orderBy: { name: "asc" } }),
+    prisma.college.findMany({ where: { isHidden: false }, select: { name: true }, orderBy: { name: "asc" } }),
     prisma.organizerProfile.findMany({ select: { college: true, verificationStatus: true } }),
   ]);
   const key = (s: string) => s.trim().toLowerCase();

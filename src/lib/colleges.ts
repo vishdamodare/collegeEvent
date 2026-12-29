@@ -12,11 +12,28 @@ const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
  */
 export const allCampuses = cache(async (): Promise<Campus[]> => {
   const [colleges, orgs] = await Promise.all([
-    prisma.college.findMany({ select: { name: true } }),
+    prisma.college.findMany({ select: { name: true, isHidden: true } }),
     prisma.organizerProfile.findMany({ where: { verificationStatus: "APPROVED" }, select: { college: true, address: true }, orderBy: { updatedAt: "desc" } }),
   ]);
+  const hiddenSlugs = new Set<string>();
+  const hiddenNames = new Set<string>();
+  for (const c of colleges) {
+    if (c.isHidden) {
+      hiddenNames.add(c.name.trim().toLowerCase());
+      const staticMatch = campusFor(c.name);
+      if (staticMatch) hiddenSlugs.add(staticMatch.slug);
+      const s = slugify(c.name);
+      if (s) hiddenSlugs.add(s);
+    }
+  }
+
+  const visibleBase = CAMPUSES.filter(
+    (c) => !hiddenSlugs.has(c.slug) && !hiddenNames.has(c.name.trim().toLowerCase()),
+  );
+
   const extra: Campus[] = [];
-  for (const { name } of colleges) {
+  for (const { name, isHidden } of colleges) {
+    if (isHidden) continue;
     const n = name.trim();
     const slug = slugify(n);
     if (!slug || campusFor(n) || CAMPUSES.some((c) => c.slug === slug)) continue;
@@ -32,5 +49,5 @@ export const allCampuses = cache(async (): Promise<Campus[]> => {
       match: new RegExp(`^\\s*${esc(n)}\\s*$`, "i"),
     });
   }
-  return [...CAMPUSES, ...extra];
+  return [...visibleBase, ...extra];
 });

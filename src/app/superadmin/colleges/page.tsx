@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { requireSuperAdmin } from "@/lib/superadmin";
-import { Monogram, RegisterCollegeForm } from "@/components/superadmin/Controls";
+import { CollegeActions, Monogram, RegisterCollegeForm } from "@/components/superadmin/Controls";
 
 export const dynamic = "force-dynamic";
 
@@ -51,19 +51,26 @@ export default async function CollegesPage() {
             {colleges.map((c) => {
               const t = totals.get(c.name.toLowerCase()) ?? { organizers: 0, events: 0, registrations: 0 };
               return (
-                <li key={c.id}>
+                <li key={c.id} className="bg-sa-card/60 p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center gap-4 justify-between">
                   <Link
                     href={`/superadmin/colleges/${c.id}`}
-                    className="group flex items-center gap-4 p-4 sm:p-5 bg-sa-card/60 hover:bg-sa-fg/[0.04] focus-visible:bg-sa-fg/[0.04] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--color-lime)] transition-colors"
+                    className="group flex items-center gap-4 min-w-0 flex-1 rounded-xl focus-visible:outline-2 focus-visible:outline-[var(--color-lime)]"
                   >
                     <Monogram name={c.name} />
                     <div className="min-w-0 flex-1">
-                      <p className="font-semibold text-[16px] break-words">{c.name}</p>
+                      <p className="font-semibold text-[16px] break-words flex items-center gap-2 flex-wrap group-hover:text-[var(--color-lime)] transition-colors">
+                        {c.name}
+                        {c.isHidden && (
+                          <span className="px-2 py-0.5 rounded-full text-[10.5px] font-bold uppercase border border-amber-400/35 bg-amber-400/10 text-amber-300">
+                            Hidden
+                          </span>
+                        )}
+                      </p>
                       <p className="text-[13px] text-sa-fg/50 sm:hidden">
                         {t.organizers} organizer{t.organizers === 1 ? "" : "s"} · {t.events} event{t.events === 1 ? "" : "s"}
                       </p>
                     </div>
-                    <dl className="hidden sm:flex gap-8 text-right">
+                    <dl className="hidden sm:flex gap-8 text-right shrink-0">
                       {[["Organizers", t.organizers], ["Events", t.events], ["Registrations", t.registrations]].map(([label, n]) => (
                         <div key={label}>
                           <dd className="font-anton text-[20px] leading-none">{n}</dd>
@@ -71,8 +78,17 @@ export default async function CollegesPage() {
                         </div>
                       ))}
                     </dl>
-                    <span aria-hidden className="text-sa-fg/30 group-hover:text-sa-fg transition-colors">›</span>
                   </Link>
+                  <div className="shrink-0">
+                    <CollegeActions
+                      id={c.id}
+                      name={c.name}
+                      organizers={t.organizers}
+                      events={t.events}
+                      isHidden={c.isHidden}
+                      redirectOnDelete={false}
+                    />
+                  </div>
                 </li>
               );
             })}
