@@ -64,7 +64,7 @@ export function Footer() {
             <h5 className="text-[13px] tracking-[.06em] uppercase text-[var(--color-text-faint)] mb-[18px]">Support</h5>
             <Link href="/#contact" className="text-[14.5px] text-[var(--color-text-muted)] mb-[13px] hover:text-[var(--color-text-main)] transition-colors">Contact</Link>
             <Link href="/organizer" className="text-[14.5px] text-[var(--color-text-muted)] mb-[13px] hover:text-[var(--color-text-main)] transition-colors">Organizer login</Link>
-            <a href="https://www.instagram.com/College.events.in" target="_blank" rel="noopener noreferrer" className="text-[14.5px] text-[var(--color-text-muted)] mb-[13px] hover:text-[var(--color-text-main)] transition-colors">Instagram</a>
+            <a href="https://www.instagram.com/college.event.in?cnvx=d3psZjB4azY4MXMx" target="_blank" rel="noopener noreferrer" className="text-[14.5px] text-[var(--color-text-muted)] mb-[13px] hover:text-[var(--color-text-main)] transition-colors">Instagram</a>
             <a href="https://www.linkedin.com/company/collage-event/posts/?feedView=all" target="_blank" rel="noopener noreferrer" className="text-[14.5px] text-[var(--color-text-muted)] mb-[16px] hover:text-[var(--color-text-main)] transition-colors">LinkedIn</a>
 
             <div className="pt-3 border-t border-[var(--color-border)] flex flex-col gap-2">

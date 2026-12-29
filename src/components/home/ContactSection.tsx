@@ -91,8 +91,8 @@ export function ContactSection() {
     })),
     {
       label: "Instagram",
-      value: "@College.events.in",
-      href: "https://www.instagram.com/College.events.in",
+      value: "@college.event.in",
+      href: "https://www.instagram.com/college.event.in?cnvx=d3psZjB4azY4MXMx",
       icon: InstagramIcon,
     },
     {
