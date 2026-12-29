@@ -3,10 +3,10 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Eye, EyeOff, Loader2 } from "lucide-react";
+import { CheckCircle2, Eye, EyeOff, Loader2 } from "lucide-react";
 import { AuthCard } from "@/components/auth/AuthCard";
 import { listColleges, registerOrganizerAction } from "@/actions/auth/registerOrganizer";
-import { sendSignupCode } from "@/actions/auth/signupCode";
+import { sendSignupCode, verifySignupEmailCode } from "@/actions/auth/signupCode";
 import { loginAction } from "@/actions/auth/login";
 import { authClient } from "@/lib/auth-client";
 import { cn } from "@/utils/cn";
@@ -38,7 +38,10 @@ export default function OrganizerAuthPage() {
   const [phone, setPhone] = useState("");
   const [college, setCollege] = useState("");
   const [newCollege, setNewCollege] = useState(false); // false = join a listed college
-  const [codeSent, setCodeSent] = useState(false); // step 2: the emailed 4-digit code
+  const [codeSent, setCodeSent] = useState(false); // inline verification row below email
+  const [emailVerified, setEmailVerified] = useState(false);
+  const [isSendingCode, setIsSendingCode] = useState(false);
+  const [isVerifyingCode, setIsVerifyingCode] = useState(false);
   const [code, setCode] = useState("");
   const [resendIn, setResendIn] = useState(0);
   useEffect(() => {
@@ -75,12 +78,39 @@ export default function OrganizerAuthPage() {
       setError("Password must be at least 8 characters");
       return;
     }
-    await requestCode();
+    if (!emailVerified) {
+      if (!codeSent) {
+        setError("Please verify your official email first by clicking Send code.");
+        return;
+      }
+      if (!/^\d{4}$/.test(code)) {
+        setError("Enter the 4-digit code sent to your email and click Verify.");
+        return;
+      }
+    }
+    setIsSubmitting(true);
+    setError(null);
+    try {
+      const res = await registerOrganizerAction({ name, email, phone, college, newCollege, department, position, password, emailCode: code });
+      if (!res.success) {
+        setError(res.error || "Sign up failed");
+        return;
+      }
+      await signIn();
+    } catch (err) {
+      setError((err as Error)?.message || "Something went wrong. Please try again.");
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
-  // Emails a 4-digit code (also used by "Resend code")
+  // Emails a 4-digit code inline (also used by "Resend code")
   const requestCode = async () => {
-    setIsSubmitting(true);
+    if (!email.trim()) {
+      setError("Enter your official email first.");
+      return;
+    }
+    setIsSendingCode(true);
     setError(null);
     try {
       const res = await sendSignupCode(email);
@@ -90,35 +120,34 @@ export default function OrganizerAuthPage() {
         return;
       }
       setCode("");
+      setEmailVerified(false);
       setCodeSent(true);
       setResendIn(res.resendAfterSec ?? 45);
     } catch {
       setError("Something went wrong. Please try again.");
     } finally {
-      setIsSubmitting(false);
+      setIsSendingCode(false);
     }
   };
 
-  const handleVerify = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleVerifyInline = async () => {
     if (!/^\d{4}$/.test(code)) {
       setError("Enter the 4-digit code from your email");
       return;
     }
-    setIsSubmitting(true);
+    setIsVerifyingCode(true);
     setError(null);
     try {
-      const res = await registerOrganizerAction({ name, email, phone, college, newCollege, department, position, password, emailCode: code });
+      const res = await verifySignupEmailCode(email, code);
       if (!res.success) {
-        setError(res.error || "Sign up failed");
-        setCode("");
+        setError(res.error || "Incorrect verification code");
         return;
       }
-      await signIn();
-    } catch (err) {
-      setError((err as Error)?.message || "Something went wrong. Please try again.");
+      setEmailVerified(true);
+    } catch {
+      setError("Could not verify the code. Please try again.");
     } finally {
-      setIsSubmitting(false);
+      setIsVerifyingCode(false);
     }
   };
 
@@ -216,37 +245,83 @@ export default function OrganizerAuthPage() {
         </div>
       )}
 
-      {tab === "signup" && codeSent ? (
-        <form onSubmit={handleVerify} className="flex flex-col gap-3.5" noValidate>
-          <p className="text-[14px] text-text-muted text-center">
-            We emailed a 4-digit code to <strong className="text-text-main break-all">{email}</strong>. It works once and expires in 10 minutes.
-          </p>
-          <input
-            type="text"
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            maxLength={4}
-            placeholder="0000"
-            value={code}
-            onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 4))}
-            className={cn(inputClass, "text-center text-[28px] tracking-[0.6em] font-bold")}
-            aria-label="4-digit verification code"
-            autoFocus
-          />
-          {submitButton("Verify and create account", "Verifying…")}
-          <div className="flex items-center justify-between text-[13px]">
-            <button type="button" onClick={() => { setCodeSent(false); setCode(""); setError(null); }} className="font-semibold text-text-muted hover:text-text-main cursor-pointer">
-              Change email
-            </button>
-            <button type="button" onClick={requestCode} disabled={resendIn > 0 || isSubmitting} className="font-semibold text-[var(--color-lime)] hover:underline disabled:opacity-50 disabled:no-underline cursor-pointer">
-              {resendIn > 0 ? `Resend code in ${resendIn}s` : "Send a new code"}
-            </button>
-          </div>
-        </form>
-      ) : tab === "signup" ? (
+      {tab === "signup" ? (
         <form onSubmit={handleSignup} className="flex flex-col gap-3.5" noValidate>
           <input type="text" placeholder="Full name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} className={inputClass} aria-label="Full name" />
-          <input type="email" placeholder="Official email" autoComplete="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} className={inputClass} aria-label="Official email" />
+
+          {/* Official email + inline verification */}
+          <div className="space-y-2">
+            <div className="flex gap-2">
+              <input
+                type="email"
+                placeholder="Official email"
+                autoComplete="email"
+                inputMode="email"
+                value={email}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  if (emailVerified || codeSent) {
+                    setEmailVerified(false);
+                    setCodeSent(false);
+                    setCode("");
+                  }
+                }}
+                className={cn(inputClass, "flex-1 min-w-0")}
+                aria-label="Official email"
+              />
+              {!emailVerified && (
+                <button
+                  type="button"
+                  onClick={requestCode}
+                  disabled={isSendingCode || resendIn > 0 || !email.trim()}
+                  className="shrink-0 px-4 rounded-[12px] border border-border bg-[var(--color-bg-elevated)] text-[13px] font-bold text-text-main hover:border-[var(--color-lime)] transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                >
+                  {isSendingCode
+                    ? "Sending…"
+                    : resendIn > 0
+                      ? `Resend (${resendIn}s)`
+                      : codeSent
+                        ? "Resend"
+                        : "Verify email"}
+                </button>
+              )}
+            </div>
+
+            {emailVerified ? (
+              <p className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-emerald-400 px-1">
+                <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden />
+                Email verified — you can now create your account.
+              </p>
+            ) : codeSent ? (
+              <div className="rounded-[12px] border border-border bg-[var(--color-bg-elevated)]/60 p-3 space-y-2">
+                <p className="text-[12.5px] text-text-muted">
+                  Enter the 4-digit code sent to <strong className="text-text-main break-all">{email}</strong>
+                </p>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    maxLength={4}
+                    placeholder="0000"
+                    value={code}
+                    onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 4))}
+                    className={cn(inputClass, "flex-1 min-w-0 text-center text-[18px] tracking-[0.45em] font-bold py-2.5")}
+                    aria-label="4-digit verification code"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleVerifyInline}
+                    disabled={isVerifyingCode || code.length !== 4}
+                    className="shrink-0 px-4 rounded-[12px] bg-[var(--color-lime)] text-white text-[13px] font-bold hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-50"
+                  >
+                    {isVerifyingCode ? "Checking…" : "Verify"}
+                  </button>
+                </div>
+              </div>
+            ) : null}
+          </div>
+
           <input type="tel" placeholder="Phone number" autoComplete="tel" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} className={inputClass} aria-label="Phone number" />
           <div role="group" aria-label="College" className="grid grid-cols-2 gap-1 rounded-xl border border-border bg-card p-1 text-[13px] font-semibold">
             {([[false, "Join a college"], [true, "Register my college"]] as const).map(([v, label]) => (
@@ -295,7 +370,13 @@ export default function OrganizerAuthPage() {
             ))}
           </select>
           {passwordField("new-password")}
-          {submitButton("Continue", "Sending code…")}
+          <button
+            type="submit"
+            disabled={isSubmitting || !emailVerified}
+            className="btn btn-primary w-full mt-2 py-[16px] text-[16px] font-bold flex justify-center items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {isSubmitting ? <><Loader2 className="w-5 h-5 animate-spin" /> Creating account…</> : "Create account"}
+          </button>
         </form>
       ) : (
         <form onSubmit={handleLogin} className="flex flex-col gap-3.5" noValidate>

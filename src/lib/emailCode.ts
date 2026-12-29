@@ -59,3 +59,35 @@ export async function consumeEmailCode(email: string, code: string): Promise<{ o
   const used = await prisma.otpVerification.deleteMany({ where: { id: row.id } });
   return used.count === 1 ? { ok: true } : { ok: false, error: "This code was already used. Request a new one." };
 }
+
+const VERIFIED_TTL_MS = 20 * 60 * 1000;
+const verifiedKeyOf = (email: string) => `verified:${email.trim().toLowerCase()}`;
+
+/** Verify a 4-digit code inline and store a 20-minute server-side proof so account creation can finish in the same form. */
+export async function verifyAndMarkEmail(email: string, code: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  const res = await consumeEmailCode(email, code);
+  if (!res.ok) return res;
+  const vKey = verifiedKeyOf(email);
+  await prisma.otpVerification.deleteMany({ where: { phone: vKey } });
+  await prisma.otpVerification.create({
+    data: {
+      phone: vKey,
+      code: digest(vKey, "verified"),
+      expiresAt: new Date(Date.now() + VERIFIED_TTL_MS),
+    },
+  });
+  return { ok: true };
+}
+
+/** Consume the server-side inline email verification proof (one-time). */
+export async function consumeVerifiedEmail(email: string): Promise<{ ok: true } | { ok: false }> {
+  const vKey = verifiedKeyOf(email);
+  const row = await prisma.otpVerification.findFirst({
+    where: { phone: vKey, expiresAt: { gte: new Date() } },
+    orderBy: { createdAt: "desc" },
+    select: { id: true },
+  });
+  if (!row) return { ok: false };
+  const deleted = await prisma.otpVerification.deleteMany({ where: { id: row.id } });
+  return deleted.count === 1 ? { ok: true } : { ok: false };
+}

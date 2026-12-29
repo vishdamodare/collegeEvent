@@ -5,7 +5,7 @@ import { auth } from "@/lib/auth";
 import { after } from "next/server";
 import { sendOrganizerWelcomeEmail } from "@/lib/email";
 import { organizerSignupSchema } from "@/validators/organizerSignupSchema";
-import { consumeEmailCode } from "@/lib/emailCode";
+import { consumeEmailCode, consumeVerifiedEmail } from "@/lib/emailCode";
 import { encryptCredential } from "@/lib/organizer-credentials";
 
 /**
@@ -62,9 +62,12 @@ export async function registerOrganizerAction(formData: unknown) {
       };
     }
 
-    // The emailed code must match (and is spent here, so it works once). Done after the cheap checks above so a typo elsewhere doesn't burn it.
-    const verified = await consumeEmailCode(email, emailCode);
-    if (!verified.ok) return { success: false, error: verified.error };
+    // The emailed code must match (either verified inline earlier or verified now). Done after the cheap checks above so a typo elsewhere doesn't burn it.
+    const inlineVerified = await consumeVerifiedEmail(email);
+    if (!inlineVerified.ok) {
+      const verified = await consumeEmailCode(email, emailCode);
+      if (!verified.ok) return { success: false, error: verified.error };
+    }
 
     // 3. Create user in Better Auth
     const result = await auth.api.signUpEmail({
