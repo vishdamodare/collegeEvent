@@ -399,7 +399,7 @@ export function SearchAutocomplete({
           id={listboxId}
           role="listbox"
           aria-label="Search suggestions"
-          className="absolute left-0 right-0 top-[calc(100%+8px)] z-50 rounded-2xl border border-[var(--color-border-bright)] bg-[var(--color-card)] shadow-[0_18px_48px_-12px_rgba(0,0,0,0.45)] overflow-hidden max-h-[65vh] overflow-y-auto divide-y divide-[var(--color-border)]"
+          className="absolute left-0 right-0 top-[calc(100%+8px)] z-[999] rounded-2xl border border-[var(--color-border-bright)] bg-[var(--search-surface)] shadow-[0_24px_60px_-12px_rgba(0,0,0,0.65)] overflow-hidden max-h-[min(440px,60vh)] overflow-y-auto divide-y divide-[var(--color-border)]"
         >
           {loading && !data ? (
             <div className="px-4 py-6 text-center text-[13px] text-[var(--color-text-muted)]">
@@ -458,7 +458,7 @@ export function SearchAutocomplete({
               <button
                 type="button"
                 onClick={() => submitFullSearch(value)}
-                className="w-full px-4 py-2.5 flex items-center justify-between text-[12.5px] font-semibold text-[var(--color-lime)] bg-[var(--color-bg-elevated)]/40 hover:bg-[var(--color-card-hover)] transition-colors cursor-pointer"
+                className="w-full px-4 py-2.5 flex items-center justify-between text-[12.5px] font-semibold text-[var(--color-lime)] bg-[var(--color-bg-elevated)] hover:bg-[var(--color-card-hover)] transition-colors cursor-pointer"
               >
                 <span>View all results for &ldquo;{value.trim()}&rdquo;</span>
                 <ArrowRight className="w-3.5 h-3.5" aria-hidden />

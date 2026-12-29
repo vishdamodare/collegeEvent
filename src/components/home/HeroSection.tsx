@@ -90,9 +90,9 @@ export function HeroSection({
   };
 
   return (
-    <section id="home" className="relative pt-[96px] sm:pt-[116px] pb-2 lg:pb-10 overflow-x-clip">
+    <section id="home" className="relative z-30 pt-[96px] sm:pt-[116px] pb-2 lg:pb-10 overflow-x-clip">
       <FestiveOrnaments />
-      <div className="relative z-[1] max-w-[1360px] mx-auto px-4 sm:px-10 grid grid-cols-1 lg:grid-cols-[1.15fr_0.85fr] gap-4 lg:gap-10 items-center">
+      <div className="relative z-30 max-w-[1360px] mx-auto px-4 sm:px-10 grid grid-cols-1 lg:grid-cols-[1.15fr_0.85fr] gap-4 lg:gap-10 items-center">
         {/* LEFT: Clean Mobile Top & Desktop Command Center */}
         <div className="min-w-0">
           <div className="flex flex-col items-center text-center lg:items-start lg:text-left">
