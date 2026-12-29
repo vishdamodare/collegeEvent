@@ -7,6 +7,7 @@ import { getAdminUser } from "@/lib/admin-auth";
 import { can } from "@/lib/teamAccess";
 import { getRequestSession } from "@/lib/session-cache";
 import { revalidatePath } from "next/cache";
+import { invalidateSearchCache } from "@/lib/search-index";
 import { after } from "next/server";
 import { RegistrationStatus, type Prisma } from "@prisma/client";
 import {
@@ -500,6 +501,7 @@ export async function registerForFreeEvent(
     revalidatePath("/dashboard/profile");
     revalidatePath("/dashboard/events");
     revalidatePath("/dashboard/notifications");
+    invalidateSearchCache();
 
     // Email each ticket holder their event details and entry QR. after() keeps the serverless function alive until
     // the emails are sent (a bare un-awaited promise can be frozen when the response returns); a failure never affects registration.
@@ -626,6 +628,7 @@ export async function cancelRegistration(registrationId: string) {
     revalidatePath("/dashboard/profile");
     revalidatePath("/dashboard/events");
     revalidatePath("/dashboard/notifications");
+    invalidateSearchCache();
 
     return { success: true };
   } catch (error) {

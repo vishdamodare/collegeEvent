@@ -192,6 +192,7 @@ model OrganizerProfile {
 
   @@index([userId])
   @@index([verificationStatus])
+  @@index([college])
 }
 
 // ─── Core Domain Models ─────────────────────────────────────────────────────
@@ -244,6 +245,8 @@ model Event {
   @@index([status, date])
   @@index([categoryId])
   @@index([organizerId])
+  @@index([title])
+  @@index([location])
 }
 
 model EventImage {

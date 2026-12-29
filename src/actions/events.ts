@@ -5,6 +5,7 @@ import { getUpcomingPriorityBucket, matchesExploreFilters, orderEventsForExplore
 import { prisma } from "@/lib/prisma";
 import { EventStatus, type Prisma } from "@prisma/client";
 import { fuzzyRank } from "@/lib/fuzzy";
+import { buildCollegeAliases, parseSearchQuery } from "@/lib/search-engine";
 import { auth } from "@/lib/auth";
 import { campusFor } from "@/lib/campuses";
 import { allCampuses } from "@/lib/colleges";
@@ -103,22 +104,49 @@ export async function getPublishedEvents(options?: {
   } satisfies Prisma.EventInclude;
 
   if (search?.trim()) {
+    const parsed = parseSearchQuery(search);
+    const effective = parsed.effectiveQuery || search;
     // Typo-tolerant search: rank the published events in memory (lower case, misspellings, partial words, "tech fest" = "techfest"),
     // keeping active/upcoming matches above expired ones, then page the result.
-    const raw = await prisma.event.findMany({ where, include, orderBy, take: 1000, omit: { details: false } });
+    const [raw, campuses] = await Promise.all([
+      prisma.event.findMany({ where, include, orderBy, take: 1000, omit: { details: false } }),
+      allCampuses(),
+    ]);
     const candidates = statusFilter || timeframe || city || year
       ? raw.filter((e) => matchesExploreFilters(e, { status: statusFilter, timeframe, city, year, now }))
       : raw;
     const preOrdered = orderEventsForExplore(candidates, sortBy, now);
     const ranked = partitionExpiredLast(
-      fuzzyRank(preOrdered, search, (e) => [
-        { text: e.title, weight: 2 },
-        { text: e.category.name, weight: 1.2 },
-        e.location,
-        e.organizer.organizerProfile?.college,
-        e.organizer.name,
-        { text: e.description, weight: 0.5 },
-      ]),
+      parsed.isBrowseIntent
+        ? preOrdered
+        : fuzzyRank(preOrdered, effective, (e) => {
+            const rawCollege = e.organizer.organizerProfile?.college ?? "";
+            const campus = campusFor(rawCollege, campuses);
+            const aliases = campus
+              ? buildCollegeAliases(campus.name, campus.short, campus.match.source)
+              : buildCollegeAliases(rawCollege);
+            const d = e.details as {
+              basic?: { tags?: string[]; description?: string };
+              venue?: { venueLocation?: string; address?: string };
+            } | null;
+            const tags = Array.isArray(d?.basic?.tags) ? d.basic.tags.join(" ") : "";
+            return [
+              { text: e.title, weight: 2.5 },
+              { text: campus?.name ?? rawCollege, weight: 1.8 },
+              { text: campus?.short, weight: 1.8 },
+              { text: aliases.join(" "), weight: 1.6 },
+              { text: e.category.name, weight: 1.4 },
+              { text: tags, weight: 1.3 },
+              e.location,
+              campus?.city,
+              campus?.state,
+              d?.venue?.venueLocation,
+              d?.venue?.address,
+              e.organizer.name,
+              { text: d?.basic?.description, weight: 0.6 },
+              { text: e.description, weight: 0.5 },
+            ];
+          }),
       now,
     );
     return { events: ranked.slice(skip, skip + take).map(flagSeats), total: ranked.length, hasMore: skip + take < ranked.length };

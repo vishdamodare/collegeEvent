@@ -13,13 +13,13 @@ import {
   QrCode,
   Search,
   Snowflake,
-  X,
 } from "lucide-react";
 import { useReducedMotion } from "framer-motion";
 import type { Event, StudentPassPreview } from "@/types";
 import { TicketWelcome } from "./TicketWelcome";
 import { FestiveOrnaments } from "@/components/shared/FestiveOrnaments";
 import { HeroSnowbank, SantaHat, SnowCap } from "@/components/shared/ChristmasIcons";
+import { SearchAutocomplete } from "@/components/shared/SearchAutocomplete";
 import { CHRISTMAS_THEME_ENABLED } from "@/lib/seasonal-theme";
 
 interface HeroSectionProps {
@@ -73,8 +73,8 @@ export function HeroSection({
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (searchQuery.trim() && matchCount === 0) {
-      router.push(`/events?q=${encodeURIComponent(searchQuery.trim())}`);
+    if (searchQuery.trim()) {
+      router.push(`/search?q=${encodeURIComponent(searchQuery.trim())}`);
     } else {
       scrollToFeed();
     }
@@ -152,45 +152,27 @@ export function HeroSection({
           <form
             onSubmit={handleSearchSubmit}
             role="search"
-            aria-label="Search campus events"
+            aria-label="Search campus events and colleges"
             className="mt-3.5 sm:mt-5 max-w-[560px] mx-auto lg:mx-0"
           >
-            <div className="relative flex items-center h-[48px] sm:h-[52px] rounded-full border border-[var(--color-border-bright)] bg-[var(--search-surface)] pl-4 pr-1.5 shadow-[0_6px_24px_-10px_rgba(0,0,0,0.22)] focus-within:border-[var(--color-lime)] focus-within:ring-2 focus-within:ring-[var(--color-lime)]/20 transition-all overflow-hidden">
-              <Search className="w-[18px] h-[18px] text-[var(--color-text-faint)] shrink-0 pointer-events-none" aria-hidden />
-              <label htmlFor="hero-event-search" className="sr-only">
-                Search events, hackathons, or colleges
-              </label>
-              <input
-                id="hero-event-search"
-                type="search"
-                enterKeyHint="search"
-                autoComplete="off"
-                autoCorrect="off"
-                spellCheck={false}
-                value={searchQuery}
-                onChange={(e) => onSearchChange(e.target.value)}
-                placeholder="Search fests, hackathons, colleges..."
-                className="input-seamless w-full bg-transparent px-3 py-2 text-[16px] sm:text-[15px] text-[var(--color-text-main)] placeholder:text-[var(--color-text-faint)] focus:outline-none min-w-0 rounded-full"
-              />
-              {searchQuery && (
+            <SearchAutocomplete
+              inputId="hero-event-search"
+              value={searchQuery}
+              onChange={onSearchChange}
+              onSubmitSearch={(q) => router.push(`/search?q=${encodeURIComponent(q)}`)}
+              placeholder="Search fests, hackathons, colleges..."
+              ariaLabel="Search events, hackathons, or colleges"
+              rightSlot={
                 <button
-                  type="button"
-                  onClick={() => onSearchChange("")}
-                  aria-label="Clear search"
-                  className="p-2 rounded-full text-[var(--color-text-faint)] hover:text-[var(--color-text-main)] hover:bg-[var(--color-card-hover)] transition-colors cursor-pointer shrink-0 mr-1"
+                  type="submit"
+                  aria-label={searchQuery.trim() ? "Search events and colleges" : "Search events"}
+                  className="w-9 h-9 sm:w-auto sm:h-10 sm:px-5 rounded-full bg-[var(--color-lime)] text-white flex items-center justify-center gap-1.5 font-bold text-[13.5px] shrink-0 shadow-[0_0_20px_rgba(230,41,53,0.5)] hover:shadow-[0_0_26px_rgba(230,41,53,0.75)] hover:bg-[#CF1D29] transition-all cursor-pointer touch-manipulation"
                 >
-                  <X className="w-4 h-4" />
+                  <Search className="w-4 h-4 sm:hidden" aria-hidden />
+                  <span className="hidden sm:inline">{searchQuery.trim() ? `${matchCount} on page` : "Search"}</span>
                 </button>
-              )}
-              <button
-                type="submit"
-                aria-label={searchQuery.trim() ? "View matching events" : "Search events"}
-                className="w-9 h-9 sm:w-auto sm:h-10 sm:px-5 rounded-full bg-[var(--color-lime)] text-white flex items-center justify-center gap-1.5 font-bold text-[13.5px] shrink-0 shadow-[0_0_20px_rgba(230,41,53,0.5)] hover:shadow-[0_0_26px_rgba(230,41,53,0.75)] hover:bg-[#CF1D29] transition-all cursor-pointer touch-manipulation"
-              >
-                <Search className="w-4 h-4 sm:hidden" aria-hidden />
-                <span className="hidden sm:inline">{searchQuery.trim() ? `${matchCount} found` : "Search"}</span>
-              </button>
-            </div>
+              }
+            />
 
             {searchQuery.trim() && (
               <div
@@ -201,17 +183,17 @@ export function HeroSection({
                   {matchCount > 0 ? (
                     <>
                       <strong className="text-[var(--color-text-main)]">{matchCount}</strong>{" "}
-                      {matchCount === 1 ? "result" : "results"}
+                      {matchCount === 1 ? "event below" : "events below"}
                     </>
                   ) : (
-                    "No matching events"
+                    "No featured events below"
                   )}
                 </span>
                 <Link
-                  href={`/events?q=${encodeURIComponent(searchQuery.trim())}`}
+                  href={`/search?q=${encodeURIComponent(searchQuery.trim())}`}
                   className="font-semibold text-[var(--color-lime)] hover:underline underline-offset-4"
                 >
-                  Search all events →
+                  Search all events &amp; colleges →
                 </Link>
               </div>
             )}
