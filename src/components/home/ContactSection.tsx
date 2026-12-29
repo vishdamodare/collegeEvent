@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowUpRight, Check, Clock, Loader2, Mail, Users } from "lucide-react";
+import { ArrowUpRight, Calendar, Check, Clock, Loader2, Mail, MessageSquare, Ticket, Users } from "lucide-react";
 import { toast } from "sonner";
 import { submitInquiry } from "@/actions/inquiries";
+import { OFFICIAL_EMAILS, type OfficialEmail } from "@/lib/contact-emails";
 
 function InstagramIcon({ className }: { className?: string }) {
   return (
@@ -25,12 +26,13 @@ function LinkedinIcon({ className }: { className?: string }) {
   );
 }
 
-const QUICK_TOPICS = [
-  "Ticket or check-in help",
-  "List our college fest",
-  "Sponsorship & partnership",
-  "Feedback",
-];
+const CATEGORY_ICONS: Record<OfficialEmail["key"], typeof Mail> = {
+  support: Mail,
+  partnerships: Users,
+  events: Calendar,
+  tickets: Ticket,
+  contact: MessageSquare,
+};
 
 export function ContactSection() {
   const [formData, setFormData] = useState<{
@@ -45,8 +47,11 @@ export function ContactSection() {
     subject: "",
     message: "",
   });
+  const [selectedCategory, setSelectedCategory] = useState<OfficialEmail["key"]>("contact");
   const [status, setStatus] = useState<"idle" | "success" | "loading" | "error">("idle");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const activeCategory = OFFICIAL_EMAILS.find((item) => item.key === selectedCategory) ?? OFFICIAL_EMAILS[OFFICIAL_EMAILS.length - 1];
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -78,18 +83,12 @@ export function ContactSection() {
   };
 
   const contactInfo = [
-    {
-      label: "Student & Ticket Support",
-      value: "supportcollegeevents@gmail.com",
-      href: "mailto:supportcollegeevents@gmail.com",
-      icon: Mail,
-    },
-    {
-      label: "College Partnerships",
-      value: "partners@collegeevents.in",
-      href: "mailto:partners@collegeevents.in",
-      icon: Users,
-    },
+    ...OFFICIAL_EMAILS.map((item) => ({
+      label: item.label,
+      value: item.email,
+      href: `mailto:${item.email}`,
+      icon: CATEGORY_ICONS[item.key],
+    })),
     {
       label: "Instagram",
       value: "@College.events.in",
@@ -131,7 +130,7 @@ export function ContactSection() {
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="text-[12px] text-[var(--color-text-faint)] font-medium">{info.label}</p>
-                    <p className="text-[15px] text-[var(--color-text-main)] font-semibold truncate">{info.value}</p>
+                    <p className="text-[14px] sm:text-[15px] text-[var(--color-text-main)] font-semibold break-all">{info.value}</p>
                   </div>
                   {info.href && (
                     <ArrowUpRight className="w-4 h-4 shrink-0 text-[var(--color-text-faint)] group-hover:text-[var(--color-lime)] transition-colors" aria-hidden />
@@ -139,12 +138,14 @@ export function ContactSection() {
                 </div>
               );
 
+              const isExternal = info.href?.startsWith("http");
+
               return info.href ? (
                 <a
                   key={info.label}
                   href={info.href}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                  target={isExternal ? "_blank" : undefined}
+                  rel={isExternal ? "noopener noreferrer" : undefined}
                   className="group block hover:bg-[var(--color-card-hover)] transition-colors"
                 >
                   {inner}
@@ -170,25 +171,37 @@ export function ContactSection() {
 
               <div>
                 <span className="block text-[13px] font-semibold text-[var(--color-text-muted)] mb-2">
-                  Quick topic
+                  Enquiry category
                 </span>
                 <div className="flex flex-wrap gap-2">
-                  {QUICK_TOPICS.map((topic) => (
+                  {OFFICIAL_EMAILS.map((item) => (
                     <button
-                      key={topic}
+                      key={item.key}
                       type="button"
-                      onClick={() => setFormData((prev) => ({ ...prev, subject: topic }))}
-                      aria-pressed={formData.subject === topic}
+                      onClick={() => {
+                        setSelectedCategory(item.key);
+                        setFormData((prev) => ({ ...prev, subject: item.topic }));
+                      }}
+                      aria-pressed={selectedCategory === item.key}
                       className={`px-3 py-1.5 rounded-full text-[12.5px] font-semibold border transition-colors cursor-pointer ${
-                        formData.subject === topic
+                        selectedCategory === item.key
                           ? "bg-[var(--color-lime)] text-[#0B0B08] border-[var(--color-lime)]"
                           : "bg-[var(--color-bg-elevated)] border-[var(--color-border)] text-[var(--color-text-muted)] hover:border-[var(--color-border-bright)]"
                       }`}
                     >
-                      {topic}
+                      {item.label}
                     </button>
                   ))}
                 </div>
+                <p className="mt-2.5 text-[12.5px] text-[var(--color-text-muted)]">
+                  Direct email for <span className="font-semibold text-[var(--color-text-main)]">{activeCategory.label}</span>:{" "}
+                  <a
+                    href={`mailto:${activeCategory.email}`}
+                    className="font-semibold text-[var(--color-lime)] hover:underline break-all"
+                  >
+                    {activeCategory.email}
+                  </a>
+                </p>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
