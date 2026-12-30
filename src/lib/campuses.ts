@@ -496,7 +496,6 @@ export const CAMPUSES: Campus[] = [
     city: "",
     state: "",
     logo: "/campuses/dyso-logo.png",
-    site: "https://dyso.in",
     brand: { accent: "#0F172A", deep: "#020617", light: "#94A3B8", credentials: [] },
     match: /\bdyso\s*medias\b/i,
   },
