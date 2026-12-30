@@ -335,15 +335,15 @@ export default function CollegeProfileClient({ initialProfile, pageDefaults }: C
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {([
-                { id: "page-logo", label: "Logo", note: "square or wide, transparent PNG works best", value: logo, set: setLogo, contain: true },
-                { id: "page-hero", label: "Hero photo", note: "landscape campus photo", value: hero, set: setHero, contain: false },
+                { id: "page-logo", label: "Logo", note: "512 × 512 px · 1:1 square, transparent PNG", value: logo, set: setLogo, contain: true, previewCls: "w-12 h-12" },
+                { id: "page-hero", label: "Hero photo", note: "1920 × 1080 px · 16:9 landscape", value: hero, set: setHero, contain: false, previewCls: "w-20 aspect-[16/9]" },
               ] as const).map((f) => (
                 <div key={f.id}>
                   <label htmlFor={f.id} className={labelCls}>{f.label} <span className="font-normal text-white/40">({f.note})</span></label>
                   <div className="flex gap-3">
                     <input id={f.id} type="url" value={f.value} onChange={(e) => f.set(e.target.value)} placeholder="https://… or upload" className={fieldCls} />
                     {f.value && (
-                      <span className="w-12 h-12 shrink-0 rounded-lg bg-white overflow-hidden self-center">
+                      <span className={`${f.previewCls} shrink-0 rounded-lg bg-white overflow-hidden self-center border border-white/10`}>
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img src={f.value} alt="" className={`w-full h-full ${f.contain ? "object-contain p-1" : "object-cover"}`} />
                       </span>

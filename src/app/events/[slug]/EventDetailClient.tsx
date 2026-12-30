@@ -1,30 +1,50 @@
 "use client";
 import { isEventExpired, isUnlimited } from "@/lib/event-flags";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
+
+const subscribeNoop = () => () => {};
 import { EventDescription } from "@/components/events/EventDescription";
-import { EventExtraDetails, priceLabel, type PublicEventDetails } from "@/components/events/EventExtraDetails";
-import { AdaptiveEventImage } from "@/components/events/AdaptiveEventImage";
+import { extractPrizesFromDescription } from "@/lib/prize-parser";
+import {
+  AccentHeading,
+  EventFaqsSection,
+  EventPrizesSection,
+  EventRulesSection,
+  EventSponsorsAndContactSection,
+  EventTimelineSection,
+  EventVenueAndTicketsSection,
+  priceLabel,
+  type PublicEventDetails,
+} from "@/components/events/EventExtraDetails";
 import Image from "next/image";
 import Link from "next/link";
 import { campusFor } from "@/lib/campuses";
 import { motion, MotionConfig } from "framer-motion";
-import { format } from "date-fns";
+import { format, formatDistanceToNowStrict } from "date-fns";
 import {
-  Calendar,
-  MapPin,
-  Users,
-  Clock,
   ArrowLeft,
-  Share2,
-  Globe,
-  User,
-  Info,
-  CheckCircle,
-  Loader2,
-  QrCode,
+  ArrowRight,
   BookOpen,
+  Calendar,
+  CalendarPlus,
+  CheckCircle,
+  Clock,
+  ExternalLink,
+  Globe,
+  HelpCircle,
+  LayoutGrid,
   Mail,
+  MapPin,
+  Monitor,
+  QrCode,
+  Share2,
+  ShieldCheck,
+  Ticket,
+  Trophy,
+  UserCheck,
+  Users,
+  X,
 } from "lucide-react";
 
 const Instagram = ({ className }: { className?: string }) => (
@@ -154,14 +174,17 @@ export function EventDetailClient({
 }: EventDetailClientProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const mounted = useSyncExternalStore(subscribeNoop, () => true, () => false);
   const { data: session } = authClient.useSession();
+  const isAuthenticated = mounted && !!session;
   const [heroFailed, setHeroFailed] = useState(false);
-  const [isWideBanner, setIsWideBanner] = useState(false);
   const [registered, setRegistered] = useState(initialIsRegistered);
   const [regDetails, setRegDetails] = useState(initialRegDetails);
   const [isPending, startTransition] = useTransition();
   const [wizardOpened, setIsWizardOpen] = useState(false);
   const [askLogin, setAskLogin] = useState(false);
+  const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState("about");
   const externalUrl = details?.externalRegistrationUrl;
   // ?register=true (back from login) opens the wizard once the student session is known
   const autoOpen =
@@ -187,15 +210,23 @@ export function EventDetailClient({
   };
 
   const handleShare = async () => {
-    if (navigator.share) {
-      await navigator.share({
-        title: event.title,
-        text: event.description.slice(0, 100),
-        url: window.location.href,
-      });
-    } else {
+    try {
+      if (navigator.share) {
+        await navigator.share({
+          title: event.title,
+          text: event.description.slice(0, 100),
+          url: window.location.href,
+        });
+        return;
+      }
+    } catch (err) {
+      if ((err as { name?: string })?.name === "AbortError") return;
+    }
+    try {
       await navigator.clipboard.writeText(window.location.href);
       toast.success("Link copied to clipboard!");
+    } catch {
+      toast.error("Could not copy the link.");
     }
   };
 
@@ -253,6 +284,32 @@ export function EventDetailClient({
 
   const returnTo = `/events/${event.slug}?register=true`;
   const externalHost = externalUrl ? new URL(externalUrl).hostname.replace(/^www\./, "") : "";
+  const googleCalHref = (() => {
+    const start = new Date(event.date);
+    const end = details?.end ? new Date(details.end) : new Date(start.getTime() + 2 * 60 * 60 * 1000);
+    const fmtCal = (d: Date) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+    const p = new URLSearchParams({
+      action: "TEMPLATE",
+      text: event.title,
+      dates: `${fmtCal(start)}/${fmtCal(end)}`,
+      location: event.location,
+      details: event.description.slice(0, 400),
+    });
+    return `https://calendar.google.com/calendar/render?${p.toString()}`;
+  })();
+
+  const extractedPrizes = extractPrizesFromDescription(event.description);
+  const effectivePrizes = details?.prizes?.length ? details.prizes : extractedPrizes.prizes;
+  const displayDescription = extractedPrizes.cleanedDescription || event.description;
+  const totalPrizePool = effectivePrizes.reduce((s, p) => s + (Number(p.cashPrize) > 0 ? Number(p.cashPrize) : 0), 0);
+  const campus = campusFor(event.organizer.organizerProfile?.college);
+  const hostName = campus?.name ?? event.organizer.organizerProfile?.college ?? event.organizer.name;
+  const plainSummary = displayDescription
+    .replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, "")
+    .replace(/[#*_>`~-]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  const modeLabel = (details?.venueType || "OFFLINE").toLowerCase();
 
   return (
     <MotionConfig reducedMotion="user">
@@ -273,510 +330,362 @@ export function EventDetailClient({
         />
       )}
     <main className="min-h-screen text-text-main">
-      <Navbar isAuthenticated={!!session} onLogout={handleLogout} />
+      <Navbar isAuthenticated={isAuthenticated} onLogout={handleLogout} />
 
-      {/* Mobile / tablet: photo up top, then title, host and key facts as an icon list */}
-      <div className="lg:hidden pt-[72px]">
-        <div className="relative aspect-[16/9] w-full overflow-hidden rounded-b-[28px] bg-black">
-          {heroImage && !heroFailed ? (
-            <>
-              {/* Whole banner always visible (wide banners were cropped at the sides on phones); a blurred copy fills the rest */}
-              <Image src={heroImage} alt="" aria-hidden fill className="object-cover scale-125 blur-2xl opacity-60" sizes="100vw" />
-              <Image
-                onError={() => setHeroFailed(true)}
-                src={heroImage}
-                alt=""
-                fill
-                className="object-contain"
-                priority
-                sizes="100vw"
-              />
-            </>
-          ) : (
-            <div className="absolute inset-0 bg-gradient-to-br from-cobalt/30 to-card" />
-          )}
-          <div className="absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-black/50 to-transparent" aria-hidden />
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-24 sm:pt-30 pb-16 sm:pb-20">
+        {/* Back link */}
+        <div className="mb-3 sm:mb-4 flex items-center justify-between gap-4">
           <Link
             href="/events"
-            aria-label="Back to events"
-            className="absolute top-3 left-4 w-10 h-10 rounded-full bg-black/45 backdrop-blur flex items-center justify-center text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-text-muted hover:text-text-main transition-colors whitespace-nowrap shrink-0"
           >
-            <ArrowLeft className="w-5 h-5" aria-hidden="true" />
-          </Link>
-          <button
-            type="button"
-            onClick={handleShare}
-            aria-label="Share this event"
-            className="absolute top-3 right-4 w-10 h-10 rounded-full bg-black/45 backdrop-blur flex items-center justify-center text-white cursor-pointer touch-manipulation focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-          >
-            <Share2 className="w-[18px] h-[18px]" aria-hidden="true" />
-          </button>
-        </div>
-
-        <div className="px-5 pt-5">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-sm font-semibold border border-border bg-card text-text-main">
-              <span className="w-2 h-2 rounded-full" style={{ backgroundColor: event.category.color || "var(--color-lime)" }} />
-              {event.category.name}
-            </span>
-            <StatusBadge status={displayStatus} />
-          </div>
-          <h1 className="mt-3 text-[28px] leading-[1.12] font-anton tracking-tight text-text-main text-balance">{event.title}</h1>
-
-          {(() => {
-            const campus = campusFor(event.organizer.organizerProfile?.college);
-            const hostName = campus?.name ?? event.organizer.organizerProfile?.college ?? event.organizer.name;
-            const inner = (
-              <>
-                <span className="relative w-9 h-9 rounded-lg bg-white overflow-hidden shrink-0 flex items-center justify-center text-black font-bold text-sm">
-                  {campus?.logo ? <Image src={campus.logo} alt="" fill className="object-contain p-1" sizes="36px" /> : hostName.charAt(0)}
-                </span>
-                <span className="min-w-0 text-sm leading-tight">
-                  <span className="block text-text-faint">Hosted by</span>
-                  <span className="block font-semibold text-text-main truncate">{hostName}</span>
-                </span>
-              </>
-            );
-            return campus ? (
-              <Link href={`/colleges/${campus.slug}`} className="mt-4 flex items-center gap-3 min-w-0">{inner}</Link>
-            ) : (
-              <div className="mt-4 flex items-center gap-3 min-w-0">{inner}</div>
-            );
-          })()}
-
-          <ul className="mt-6 rounded-2xl border border-border bg-card divide-y divide-border/60">
-            {[
-              {
-                icon: Calendar,
-                title: format(new Date(event.date), "EEE, MMM d, yyyy"),
-                sub: `Starts ${format(new Date(event.date), "h:mm a")}`,
-              },
-              {
-                icon: MapPin,
-                title: event.location,
-                sub: (
-                  <a
-                    href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(event.location)}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-lime font-medium"
-                  >
-                    Open in Google Maps
-                  </a>
-                ),
-              },
-              {
-                icon: Users,
-                title: `${priceLabel(details)} entry`,
-                sub: hideSeats ? <span>Registration on the organizer&apos;s page</span> : (
-                  <>
-                    {details?.payAtVenue && <span className="block font-medium text-text-main">Pay at the venue</span>}
-                    <span>{unlimited ? "Open to everyone · no seat limit" : isSoldOut ? "Sold out" : `${seatsLeft.toLocaleString()} of ${event.capacity.toLocaleString()} seats left`}</span>
-                    {!unlimited && <span className="mt-2 block h-1.5 rounded-full bg-card-hover overflow-hidden" aria-hidden="true">
-                      <span
-                        className="block h-full rounded-full bg-lime"
-                        style={{ width: `${Math.min(100, (event._count.registrations / event.capacity) * 100)}%` }}
-                      />
-                    </span>}
-                  </>
-                ),
-              },
-            ].map(({ icon: Icon, title, sub }, i) => (
-              <li key={i} className="flex items-start gap-3.5 p-4">
-                <span className="w-10 h-10 rounded-xl shrink-0 flex items-center justify-center text-lime bg-[color-mix(in_srgb,var(--color-lime)_14%,transparent)]">
-                  <Icon className="w-[18px] h-[18px]" aria-hidden="true" />
-                </span>
-                <span className="min-w-0 flex-1 pt-0.5">
-                  <span className="block font-semibold text-text-main leading-snug break-words">{title}</span>
-                  <span className="block text-sm text-text-muted mt-0.5 break-words">{sub}</span>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </div>
-
-      {/* Desktop hero: photo with the title on a dark scrim (works in light and dark), then a ticket-stub fact bar */}
-      <div className="hidden lg:block max-w-6xl mx-auto px-5 pt-28">
-        <div
-          className={cn(
-            "relative w-full rounded-[22px] sm:rounded-[28px] overflow-hidden border border-border bg-card",
-            isWideBanner ? "aspect-[16/5] min-h-[300px]" : "min-h-[320px] sm:min-h-[400px]"
-          )}
-        >
-          {heroImage && !heroFailed ? (
-            <AdaptiveEventImage
-              src={heroImage}
-              alt={event.title}
-              priority
-              sizes="(max-width: 1152px) 100vw, 1152px"
-              onWideDetect={setIsWideBanner}
-              onError={() => setHeroFailed(true)}
-            />
-          ) : (
-            <div className="absolute inset-0 bg-gradient-to-br from-cobalt/30 to-card" />
-          )}
-          {!isWideBanner && (
-            <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" aria-hidden />
-          )}
-
-          <Link
-            href="/events"
-            className="absolute top-4 left-4 inline-flex items-center gap-1.5 rounded-full bg-black/55 backdrop-blur px-3.5 py-1.5 text-sm text-white/95 hover:bg-black/75 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-          >
-            <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+            <ArrowLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
             All events
           </Link>
-
-          {!isWideBanner && (
-            <motion.div
-              initial={{ opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="absolute bottom-0 inset-x-0 p-5 sm:p-9 pb-12 sm:pb-14"
+          {campus ? (
+            <Link
+              href={`/colleges/${campus.slug}`}
+              className="inline-flex items-center gap-2 text-xs font-semibold text-text-muted hover:text-[var(--color-lime)] transition-colors min-w-0 max-w-[65%] sm:max-w-md"
             >
-              <div className="flex flex-wrap items-center gap-2.5 mb-4">
-                <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-sm font-semibold bg-white/15 backdrop-blur text-white">
-                  <span className="w-2 h-2 rounded-full" style={{ backgroundColor: event.category.color || "var(--color-lime)" }} />
-                  {event.category.name}
+              {campus.logo && (
+                <span className="relative w-5 h-5 rounded bg-white overflow-hidden shrink-0 border border-border/40">
+                  <Image src={campus.logo} alt="" fill className="object-contain p-0.5" sizes="20px" />
                 </span>
-                <StatusBadge status={displayStatus} />
-              </div>
-              <h1 className="text-3xl sm:text-5xl font-anton tracking-tight text-white leading-[1.05] max-w-3xl text-balance">
-                {event.title}
-              </h1>
-            </motion.div>
+              )}
+              <span className="truncate sm:hidden">{campus.short || hostName}</span>
+              <span className="truncate hidden sm:inline">{hostName}</span>
+            </Link>
+          ) : (
+            <span className="text-xs font-medium text-text-faint truncate max-w-[65%] sm:max-w-md">{hostName}</span>
           )}
         </div>
 
-        {isWideBanner && (
-          <div className="mt-6 mb-10 px-1">
-            <div className="flex flex-wrap items-center gap-2.5 mb-3">
-              <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-sm font-semibold border border-border bg-card text-text-main">
-                <span className="w-2 h-2 rounded-full" style={{ backgroundColor: event.category.color || "var(--color-lime)" }} />
-                {event.category.name}
-              </span>
-              <StatusBadge status={displayStatus} />
+        {/* Split Hero Card (Poster on top on mobile, split left-copy / right-poster on lg+) */}
+        <section className="relative rounded-2xl sm:rounded-3xl border border-border bg-card overflow-hidden shadow-[0_18px_45px_-26px_rgba(0,0,0,0.45)]">
+          <div className="relative grid grid-cols-1 lg:grid-cols-[1.08fr_0.92fr] items-stretch">
+            {/* Poster (first on mobile, right on desktop) */}
+            <div className="order-1 lg:order-2 relative aspect-[16/9] lg:aspect-auto lg:min-h-[320px] bg-black/90 overflow-hidden border-b lg:border-b-0 lg:border-l border-border">
+              {heroImage && !heroFailed ? (
+                <>
+                  <Image src={heroImage} alt="" aria-hidden fill className="object-cover scale-125 blur-2xl opacity-55" sizes="(max-width: 1024px) 100vw, 50vw" />
+                  <Image
+                    onError={() => setHeroFailed(true)}
+                    src={heroImage}
+                    alt={event.title}
+                    fill
+                    className="object-contain"
+                    priority
+                    sizes="(max-width: 1024px) 100vw, 50vw"
+                  />
+                </>
+              ) : (
+                <div className="absolute inset-0 bg-gradient-to-br from-cobalt/25 via-card to-transparent flex items-center justify-center">
+                  <Calendar className="w-12 h-12 text-text-faint" aria-hidden />
+                </div>
+              )}
+              {externalUrl && (
+                <span className="hidden sm:inline-flex items-center gap-1.5 absolute top-3 right-3 px-2.5 py-1 rounded-full text-[11px] font-medium bg-black/65 text-white/90 backdrop-blur-md border border-white/15">
+                  <ExternalLink className="w-3 h-3" aria-hidden />
+                  {externalHost}
+                </span>
+              )}
             </div>
-            <h1 className="text-3xl sm:text-4xl font-anton tracking-tight text-text-main leading-[1.08] max-w-4xl text-balance">
-              {event.title}
-            </h1>
+
+            {/* Hero Copy & Primary CTA */}
+            <div className="order-2 lg:order-1 p-4 sm:p-7 lg:p-8 flex flex-col justify-between gap-4 sm:gap-5">
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-full text-xs font-semibold border border-border bg-[var(--color-bg-elevated)] text-text-main">
+                    <span className="w-2 h-2 rounded-full" style={{ backgroundColor: event.category.color || "var(--color-lime)" }} />
+                    {event.category.name}
+                  </span>
+                  <StatusBadge status={displayStatus} />
+                </div>
+
+                <h1 className="text-[24px] sm:text-[34px] lg:text-[38px] font-anton tracking-tight text-text-main leading-[1.08] text-balance">
+                  {event.title}
+                </h1>
+
+                {plainSummary && (
+                  <p className="text-sm sm:text-[15px] text-text-muted leading-relaxed line-clamp-2">
+                    {plainSummary}
+                  </p>
+                )}
+
+                <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-1 text-xs sm:text-[13px] text-text-muted">
+                  <span className="inline-flex items-center gap-1.5 font-medium text-text-main">
+                    <Calendar className="w-4 h-4 text-[var(--color-lime)] shrink-0" aria-hidden />
+                    {format(new Date(event.date), "EEE, MMM d, yyyy")}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <Clock className="w-4 h-4 text-[var(--color-lime)] shrink-0" aria-hidden />
+                    {format(new Date(event.date), "h:mm a")}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 min-w-0">
+                    <MapPin className="w-4 h-4 text-[var(--color-lime)] shrink-0" aria-hidden />
+                    <span className="truncate">{details?.venueType === "ONLINE" ? "Online" : event.location}</span>
+                  </span>
+                </div>
+              </div>
+
+              {/* Hero Action Row (Register button hidden on mobile where pinned bottom bar already provides it) */}
+              <div className="flex items-center gap-2.5 pt-1">
+                <div className="hidden lg:block shrink-0">
+                  {registered && session ? (
+                    <a
+                      href="#register-card"
+                      className="btn btn-primary inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl text-sm font-bold"
+                    >
+                      <QrCode className="w-4 h-4" aria-hidden />
+                      View My Ticket
+                    </a>
+                  ) : isExpired ? (
+                    <span className="inline-flex items-center px-5 py-3 rounded-xl text-sm font-semibold bg-[var(--color-bg-elevated)] border border-border text-text-faint">
+                      Event Expired
+                    </span>
+                  ) : isSoldOut ? (
+                    <span className="inline-flex items-center px-5 py-3 rounded-xl text-sm font-semibold bg-[var(--color-bg-elevated)] border border-border text-text-faint">
+                      Sold Out
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={handleRegister}
+                      className="btn btn-primary inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl text-sm font-bold cursor-pointer"
+                    >
+                      <span>Register Now</span>
+                      <ArrowRight className="w-4 h-4" aria-hidden />
+                    </button>
+                  )}
+                </div>
+
+                <SaveButton eventId={event.id} size="md" showLabel className="h-10 rounded-xl px-3.5 max-lg:flex-1" />
+                <a
+                  href={googleCalHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Add to Google Calendar"
+                  className="lg:hidden h-10 inline-flex items-center justify-center gap-1.5 px-3.5 rounded-xl border border-border bg-[var(--color-bg-elevated)] text-text-muted hover:text-text-main hover:border-border-bright text-xs font-semibold transition-colors flex-1"
+                >
+                  <CalendarPlus className="w-4 h-4 shrink-0" aria-hidden />
+                  <span>Calendar</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={handleShare}
+                  aria-label="Share this event"
+                  className="w-10 h-10 shrink-0 rounded-xl border border-border bg-[var(--color-bg-elevated)] text-text-muted hover:text-text-main hover:border-border-bright flex items-center justify-center transition-colors cursor-pointer"
+                >
+                  <Share2 className="w-4 h-4" aria-hidden />
+                </button>
+              </div>
+            </div>
           </div>
-        )}
+        </section>
 
-        {/* Fact bar: the four things a student checks first. It overlaps the hero like a ticket stub. */}
-        <dl className="relative z-10 -mt-7 mx-3 sm:mx-8 grid grid-cols-2 lg:grid-cols-4 rounded-2xl border border-border bg-[color-mix(in_srgb,var(--color-text-main)_6%,var(--color-background))] shadow-[0_18px_40px_-20px_rgba(0,0,0,.5)] overflow-hidden">
-          {[
-            { icon: Calendar, label: "Date", value: format(new Date(event.date), "EEE, MMM d, yyyy"), cls: "" },
-            { icon: Clock, label: "Starts", value: format(new Date(event.date), "h:mm a"), cls: "border-l" },
-            { icon: MapPin, label: "Venue", value: event.location, cls: "col-span-2 border-t lg:col-span-1 lg:border-t-0 lg:border-l" },
-            {
-              icon: Users,
-              label: "Entry",
-              value: hideSeats ? priceLabel(details) : `${priceLabel(details)} · ${unlimited ? "no seat limit" : isSoldOut ? "sold out" : `${seatsLeft.toLocaleString()} seats left`}`,
-              cls: "col-span-2 border-t lg:col-span-1 lg:border-t-0 lg:border-l",
-            },
-          ].map(({ icon: Icon, label, value, cls }) => (
-            <div key={label} className={cn("p-4 sm:p-5 border-dashed border-border", cls)}>
-              <dt className="flex items-center gap-1.5 text-xs text-text-faint">
-                <Icon className="w-3.5 h-3.5" aria-hidden="true" /> {label}
-              </dt>
-              <dd className="mt-1 text-sm sm:text-[15px] font-semibold text-text-main leading-snug lg:line-clamp-2">{value}</dd>
-            </div>
-          ))}
-        </dl>
-      </div>
-
-      <div className="max-w-6xl mx-auto px-5 pt-6 lg:pt-10 relative z-10 pb-20">
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 lg:gap-10">
-          {/* Main content */}
-          <div className="lg:col-span-2 min-w-0 space-y-6 sm:space-y-8 order-2 lg:order-1">
-            {/* Description */}
-            <motion.section
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.1 }}
-              className="space-y-3.5 max-lg:rounded-2xl max-lg:border max-lg:border-border max-lg:bg-card max-lg:p-5"
+        {/* Horizontal Section Tabs (sticky-friendly, mobile scrollable) */}
+        {(() => {
+          const tabs = [
+            { id: "about", label: "Overview", icon: LayoutGrid, show: true },
+            { id: "prizes", label: "Prizes", icon: Trophy, show: effectivePrizes.length > 0 },
+            { id: "timeline", label: "Timeline", icon: Calendar, show: true },
+            { id: "rules", label: "Guidelines", icon: ShieldCheck, show: Boolean(details && Object.values(details.rules).some(Boolean)) },
+            { id: "faqs", label: "FAQs", icon: HelpCircle, show: Boolean(details?.faqs?.length) },
+            { id: "host", label: "Host", icon: Users, show: true },
+          ].filter((t) => t.show);
+          return (
+            <nav
+              aria-label="Event sections"
+              className="mt-6 border-b border-border flex items-center gap-1 sm:gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             >
-              {/* TECHITHON'27 has its own microsite */}
+              {tabs.map((t) => {
+                const Icon = t.icon;
+                const isActive = activeTab === t.id;
+                return (
+                  <a
+                    key={t.id}
+                    href={`#${t.id}`}
+                    onClick={() => setActiveTab(t.id)}
+                    className={cn(
+                      "inline-flex items-center gap-2 px-3.5 sm:px-5 py-3 text-xs sm:text-sm font-semibold whitespace-nowrap border-b-2 transition-colors",
+                      isActive
+                        ? "border-[var(--color-lime)] text-text-main"
+                        : "border-transparent text-text-muted hover:text-text-main",
+                    )}
+                  >
+                    <Icon className={cn("w-4 h-4", isActive ? "text-[var(--color-lime)]" : "text-text-faint")} aria-hidden />
+                    {t.label}
+                  </a>
+                );
+              })}
+            </nav>
+          );
+        })()}
+
+        {/* Balanced 2-Column Body Grid */}
+        <div className="mt-7 grid grid-cols-1 lg:grid-cols-[1.2fr_0.8fr] gap-6 lg:gap-8 items-start">
+          {/* LEFT COLUMN: About, Event Details Grid, Prizes, Timeline, Venue/Tickets, Gallery */}
+          <div className="min-w-0 space-y-8 order-2 lg:order-1">
+            {/* About */}
+            <motion.section
+              id="about"
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.05 }}
+              className="space-y-4 scroll-mt-24"
+            >
               {event.slug === "techithon-27" && (
                 <Link
                   href="/techithon-27"
-                  className="mb-3 mr-1 block rounded-xl bg-[#2B3CFF] px-4 py-3.5 text-white shadow-[4px_4px_0_#FF5A2D] sm:mb-4 sm:px-6 sm:py-5 transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2B3CFF]"
+                  className="block rounded-xl bg-[#2B3CFF] px-4 py-3.5 text-white shadow-[4px_4px_0_#FF5A2D] sm:px-6 sm:py-5 transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2B3CFF]"
                 >
                   <span className="block text-base font-bold leading-snug sm:text-lg">Visit the TECHITHON&apos;27 website</span>
                   <span className="mt-0.5 block text-[13px] text-white/85 sm:text-sm">Games, events, prize and your ticket.</span>
                 </Link>
               )}
-              <h2 className="text-lg sm:text-xl font-bold font-[family-name:var(--font-archivo)] normal-case text-text-main">
-                About this Event
-              </h2>
-              <EventDescription text={event.description} />
+              <AccentHeading title="About this Event" />
+              <div className="rounded-2xl border border-border bg-card p-5 sm:p-7 shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:shadow-[0_10px_28px_-18px_rgba(0,0,0,0.75)]">
+                <EventDescription text={displayDescription} variant="editorial" />
+              </div>
             </motion.section>
+
+            {/* Structured Event Details Grid (2 cols on mobile, 3 cols on sm+) */}
+            <section className="space-y-4">
+              <AccentHeading title="Event Details" />
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3">
+                {[
+                  { icon: Users, label: "Organizer", value: hostName },
+                  { icon: Calendar, label: "Date", value: format(new Date(event.date), "d MMM yyyy") },
+                  { icon: Monitor, label: "Mode", value: modeLabel[0].toUpperCase() + modeLabel.slice(1) },
+                  {
+                    icon: UserCheck,
+                    label: "Participation",
+                    value: event.eventType === "TEAM" ? `Team (${event.teamMinSize}–${event.teamMaxSize})` : "Individual",
+                  },
+                  { icon: Ticket, label: "Registration Fee", value: priceLabel(details) },
+                  {
+                    icon: MapPin,
+                    label: "Location",
+                    value: details?.venueType === "ONLINE" ? "Online" : event.location,
+                  },
+                ].map(({ icon: Icon, label, value }) => (
+                  <div
+                    key={label}
+                    className="group rounded-2xl border border-border bg-card p-3.5 sm:p-4 flex flex-col justify-between gap-2.5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:shadow-[0_10px_28px_-18px_rgba(0,0,0,0.75)] hover:border-border-bright transition-all duration-200"
+                  >
+                    <div className="flex items-center gap-2">
+                      <span className="w-8 h-8 rounded-xl shrink-0 flex items-center justify-center bg-[color-mix(in_srgb,var(--color-lime)_12%,var(--color-bg-elevated))] border border-[color-mix(in_srgb,var(--color-lime)_20%,transparent)] text-[var(--color-lime)] transition-transform duration-200 group-hover:scale-105">
+                        <Icon className="w-4 h-4" aria-hidden />
+                      </span>
+                      <p className="text-[10.5px] sm:text-[11px] font-bold uppercase tracking-wider text-text-faint truncate">{label}</p>
+                    </div>
+                    <p className="text-[13px] sm:text-[13.5px] font-bold text-text-main break-words leading-snug">{value}</p>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            {/* Prizes */}
+            {effectivePrizes.length > 0 && (
+              <EventPrizesSection prizes={effectivePrizes} bonusNote={extractedPrizes.bonusNote} />
+            )}
+
+            {/* Event Timeline */}
+            <EventTimelineSection startDate={event.date} details={details} nowMs={now} />
+
+            {/* Venue, Tickets & Links */}
+            {details && <EventVenueAndTicketsSection details={details} />}
 
             {/* Gallery */}
             {gallery.length > 0 && (
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.2 }}
-                className="space-y-4"
-              >
-                <h2 className="text-xl font-bold font-[family-name:var(--font-archivo)] normal-case text-text-main">
-                  Event Gallery
-                </h2>
-                <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+              <section className="space-y-4">
+                <AccentHeading title="Event Gallery" />
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                   {gallery.map((img) => (
-                    <div key={img.id} className="relative aspect-video rounded-xl overflow-hidden border border-border bg-card">
+                    <button
+                      key={img.id}
+                      type="button"
+                      onClick={() => setLightboxUrl(img.url)}
+                      className="group relative aspect-video rounded-2xl overflow-hidden border border-border bg-card hover:border-[var(--color-lime)]/60 transition-all cursor-zoom-in"
+                    >
                       <Image
                         src={img.url}
                         alt={event.title}
                         fill
-                        className="object-cover hover:scale-105 transition-transform duration-300"
+                        className="object-cover group-hover:scale-105 transition-transform duration-300"
                         sizes="(max-width: 768px) 50vw, 33vw"
                       />
-                    </div>
+                    </button>
                   ))}
                 </div>
-              </motion.div>
+              </section>
             )}
-
-            {details && <EventExtraDetails details={details} />}
-
-            {/* Organizer Profile Card */}
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.3 }}
-              className="bg-card border border-border rounded-2xl p-6 space-y-6 font-archivo"
-            >
-              <div className="flex justify-between items-center border-b border-border/60 pb-3">
-                <h3 className="text-[12px] uppercase font-bold tracking-widest text-text-faint">Event Host Details</h3>
-                {event.organizer.organizerProfile?.verificationStatus === "APPROVED" && (
-                  <span className="text-[var(--color-lime)] flex items-center gap-1 text-[11px] font-bold uppercase bg-[var(--color-lime)]/10 border border-[var(--color-lime)]/20 px-2.5 py-0.5 rounded-full">
-                    <CheckCircle className="w-3.5 h-3.5 fill-[var(--color-lime)] text-[#0B0B08]" /> Verified Host
-                  </span>
-                )}
-              </div>
-              
-              <div className="flex items-center justify-between gap-3 sm:gap-4">
-                <div className="flex items-center gap-3.5 sm:gap-4 min-w-0 flex-1">
-                  {/* College logo when we have it, otherwise initials */}
-                  {(() => {
-                    const logo = campusFor(event.organizer.organizerProfile?.college)?.logo;
-                    if (logo) {
-                      return (
-                        <div className="relative w-14 h-14 rounded-xl bg-white shrink-0 overflow-hidden">
-                          <Image src={logo} alt="" fill className="object-contain p-1.5" sizes="56px" />
-                        </div>
-                      );
-                    }
-                    const college = event.organizer.organizerProfile?.college || "College";
-                    const words = college
-                      .replace(/\b(of|and|the|engineering|technology|college|institute|university)\b/gi, "")
-                      .trim()
-                      .split(/\s+/);
-                    const initials = words.length >= 2 ? words[0][0] + words[1][0] : words[0].substring(0, 3);
-                    return (
-                      <div className="w-12 h-12 rounded-xl bg-[var(--color-cobalt)]/10 border border-[var(--color-cobalt)]/20 flex items-center justify-center font-bold text-[var(--color-cobalt)] text-[15px] shrink-0">
-                        {initials.toUpperCase()}
-                      </div>
-                    );
-                  })()}
-
-                  <div className="min-w-0">
-                    <span className="text-[10px] text-text-faint block uppercase font-bold tracking-wider leading-none mb-1">Hosted by</span>
-                    {(() => {
-                      // Link only to real campus pages (same mapping /colleges uses); free-typed names stay plain text
-                      const campus = campusFor(event.organizer.organizerProfile?.college);
-                      return campus ? (
-                        <Link
-                          href={`/colleges/${campus.slug}`}
-                          className="text-base font-bold text-text-main hover:text-[var(--color-lime)] hover:underline leading-tight transition-colors block break-words"
-                        >
-                          {campus.name}
-                        </Link>
-                      ) : (
-                        <span className="text-base font-bold text-text-main leading-tight block break-words">
-                          {event.organizer.organizerProfile?.college || "College Campus"}
-                        </span>
-                      );
-                    })()}
-                    <span className="text-xs text-text-muted mt-1.5 block break-words">
-                      Organized by <span className="text-text-main font-semibold">{event.organizer.name}</span> • {event.organizer.organizerProfile?.position || "Coordinator"}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Organizer Profile Pic */}
-                <div className="w-10 h-10 rounded-full overflow-hidden bg-card border border-border relative shrink-0">
-                  {event.organizer.image ? (
-                    <Image src={event.organizer.image} alt={event.organizer.name} fill className="object-cover" sizes="40px" />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center font-bold text-xs bg-card-hover text-text-faint">
-                      {event.organizer.name.charAt(0)}
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* Host description if available */}
-              {event.organizer.organizerProfile?.description && (
-                <p className="text-xs text-text-muted leading-relaxed font-archivo italic border-l-2 border-border pl-3">
-                  &quot;{event.organizer.organizerProfile.description}&quot;
-                </p>
-              )}
-
-              {/* Only the real number: no invented ratings or response times */}
-              {(() => {
-                const totalPublished = event.organizer.totalEvents || 1;
-                return (
-                  <p className="text-sm text-text-muted border-y border-border/50 py-4">
-                    <span className="font-bold text-text-main">{totalPublished}</span>{" "}
-                    {totalPublished === 1 ? "event" : "events"} hosted on CollegeEvent
-                  </p>
-                );
-              })()}
-
-              {/* Host contact details & links */}
-              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 text-xs font-archivo pt-1">
-                <div className="space-y-1.5 text-text-muted min-w-0 w-full sm:w-auto">
-                  <p className="flex items-center gap-1.5 min-w-0">
-                    <Mail className="w-3.5 h-3.5 text-text-faint shrink-0" />
-                    <span className="truncate">{event.organizer.email}</span>
-                  </p>
-                  <p className="flex items-center gap-1.5 min-w-0">
-                    <BookOpen className="w-3.5 h-3.5 text-text-faint shrink-0" />
-                    <span className="break-words">Dept: {event.organizer.organizerProfile?.department || "General"}</span>
-                  </p>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2 self-stretch sm:self-auto sm:justify-end">
-                  {event.organizer.organizerProfile?.website && (
-                    <a
-                      href={event.organizer.organizerProfile.website.startsWith("http") ? event.organizer.organizerProfile.website : `https://${event.organizer.organizerProfile.website}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="px-3 py-2 rounded-lg bg-card-hover border border-border hover:border-border-bright text-center font-bold transition-all text-[11px] flex items-center gap-1 flex-1 sm:flex-initial"
-                    >
-                      <Globe className="w-3.5 h-3.5 text-text-faint" /> Website
-                    </a>
-                  )}
-                  {event.organizer.organizerProfile?.instagram && (
-                    <a
-                      href={`https://instagram.com/${event.organizer.organizerProfile.instagram}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="w-9 h-9 rounded-lg bg-card-hover border border-border hover:border-border-bright flex items-center justify-center text-text-muted hover:text-text-main transition-all shrink-0"
-                    >
-                      <Instagram className="w-3.5 h-3.5" />
-                    </a>
-                  )}
-                  {event.organizer.organizerProfile?.linkedin && (
-                    <a
-                      href={event.organizer.organizerProfile.linkedin.startsWith("http") ? event.organizer.organizerProfile.linkedin : `https://linkedin.com/in/${event.organizer.organizerProfile.linkedin}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="w-9 h-9 rounded-lg bg-card-hover border border-border hover:border-border-bright flex items-center justify-center text-text-muted hover:text-text-main transition-all shrink-0"
-                    >
-                      <Linkedin className="w-3.5 h-3.5" />
-                    </a>
-                  )}
-                </div>
-              </div>
-            </motion.div>
           </div>
 
-          {/* Sidebar: right under the fact bar on mobile, beside the content on desktop */}
-          <div className={cn("min-w-0 space-y-6 lg:order-2", registered ? "order-1" : "order-3")}>
-            {/* Registration card */}
+          {/* RIGHT COLUMN: Registration Card, Rules & Guidelines, FAQs, Event Host, Sponsors & Coordinator */}
+          <div className={cn("min-w-0 space-y-7 lg:order-2", registered ? "order-1" : "order-3")}>
+            {/* Registration Card */}
             <motion.div
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
-              id="register-card" className="rounded-2xl border border-border bg-card p-6 sticky top-28 scroll-mt-24"
+              id="register-card"
+              className="rounded-2xl border border-border bg-card overflow-hidden shadow-sm scroll-mt-24"
             >
-              <div className="space-y-4">
-                <div className="hidden lg:flex items-center justify-between">
-                  <span className="text-sm text-text-faint">Entry fee</span>
-                  <span className="text-lg font-bold text-text-main">{priceLabel(details)}</span>
+              <div className="p-5 sm:p-6 space-y-4">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-sm text-text-muted font-medium">Entry Fee</span>
+                  <span className="text-xl font-anton tracking-tight text-text-main">{priceLabel(details)}</span>
                 </div>
 
-                {/* Seats info */}
-                {!hideSeats && <>
-                <div className="hidden lg:flex items-center justify-between">
-                  <span className="text-sm text-text-faint">{unlimited ? "Seats" : "Seats remaining"}</span>
-                  <span className={`text-lg font-bold ${isSoldOut ? "text-red-400" : "text-lime"}`}>
-                    {unlimited ? "No limit" : isSoldOut ? "Sold Out" : seatsLeft.toLocaleString()}
-                  </span>
-                </div>
+                {/* Seats progress (only if limited & not external) */}
+                {!hideSeats && !unlimited && (
+                  <div className="space-y-1.5">
+                    <div className="w-full h-1.5 rounded-full bg-[var(--color-bg-elevated)] overflow-hidden">
+                      <div
+                        className={`h-full rounded-full transition-all ${isSoldOut ? "bg-red-500" : "bg-[var(--color-lime)]"}`}
+                        style={{ width: `${Math.min(100, (event._count.registrations / event.capacity) * 100)}%` }}
+                      />
+                    </div>
+                    <div className="flex justify-between text-[11.5px] text-text-faint">
+                      <span>{event._count.registrations.toLocaleString()} registered</span>
+                      <span className={isSoldOut ? "text-red-400 font-semibold" : ""}>
+                        {isSoldOut ? "Sold Out" : `${seatsLeft.toLocaleString()} left`}
+                      </span>
+                    </div>
+                  </div>
+                )}
 
-                {/* Capacity bar */}
-                {!unlimited && <div className="w-full h-2 rounded-full bg-card-hover overflow-hidden">
-                  <div
-                    className={`h-full rounded-full transition-all ${
-                      isSoldOut ? "bg-red-500" : "bg-lime"
-                    }`}
-                    style={{
-                      width: `${Math.min(100, (event._count.registrations / event.capacity) * 100)}%`,
-                    }}
-                  />
-                </div>}
-
-                <div className="text-xs text-text-faint text-center">
-                  {unlimited ? `${event._count.registrations.toLocaleString()} registered` : `${event._count.registrations.toLocaleString()} / ${event.capacity.toLocaleString()} registered`}
-                </div>
-                </>}
-
-                {/* Registration button block */}
-                <div className="pt-2">
+                {/* Registration button / Ticket block */}
+                <div>
                   {registered && session ? (
                     <div className="space-y-3">
                       <div className="flex items-center gap-2 text-emerald-400 font-semibold bg-emerald-500/10 border border-emerald-500/20 px-3 py-2.5 rounded-xl text-sm justify-center">
                         <CheckCircle className="w-4.5 h-4.5" />
                         Successfully Registered
                       </div>
-                      
                       {regDetails?.ticket && (
-                        <div className="bg-card-hover border border-border p-3 rounded-xl space-y-2 text-xs">
+                        <div className="bg-[var(--color-bg-elevated)] border border-border p-3 rounded-xl space-y-2 text-xs">
                           <div className="flex justify-between">
                             <span className="text-text-faint">Ticket Number:</span>
-                            <span className="font-mono font-medium text-text-main">
-                              {regDetails.ticket.ticketNumber}
-                            </span>
+                            <span className="font-mono font-medium text-text-main">{regDetails.ticket.ticketNumber}</span>
                           </div>
-                          
                           {regDetails.ticket.qrCode && (
                             <div className="flex flex-col items-center py-2 border-y border-border/50 my-1">
                               {/* eslint-disable-next-line @next/next/no-img-element */}
-                              <img
-                                src={regDetails.ticket.qrCode}
-                                alt="Ticket QR Code"
-                                className="w-56 h-56 bg-white p-1.5 rounded-lg"
-                              />
+                              <img src={regDetails.ticket.qrCode} alt="Ticket QR Code" className="w-52 h-52 bg-white p-1.5 rounded-lg" />
                               <p className="text-[10px] text-text-faint mt-1.5">Scan at venue for check-in</p>
                             </div>
                           )}
-
-                          <CheckInWatcher
-                            ticketId={regDetails.ticket.id}
-                            eventTitle={event.title}
-                            initialCheckedIn={regDetails.checkedIn}
-                          />
-                          
+                          <CheckInWatcher ticketId={regDetails.ticket.id} eventTitle={event.title} initialCheckedIn={regDetails.checkedIn} />
                           <div className="flex justify-between">
                             <span className="text-text-faint">Status:</span>
-                            <span className="capitalize font-medium text-lime">
-                              {regDetails.status.toLowerCase()}
-                            </span>
+                            <span className="capitalize font-medium text-lime">{regDetails.status.toLowerCase()}</span>
                           </div>
                         </div>
                       )}
-                      
                       <div className="flex flex-col gap-2 pt-1">
                         {regDetails?.ticket && (
-                          <Link
-                            href={`/dashboard/tickets/${regDetails.ticket.id}`}
-                            className="w-full btn btn-secondary text-xs flex items-center justify-center gap-1.5 py-2.5"
-                          >
+                          <Link href={`/dashboard/tickets/${regDetails.ticket.id}`} className="w-full btn btn-secondary text-xs flex items-center justify-center gap-1.5 py-2.5">
                             <QrCode className="w-4 h-4" />
                             View Digital Ticket
                           </Link>
@@ -793,58 +702,203 @@ export function EventDetailClient({
                       </div>
                     </div>
                   ) : isExpired ? (
-                    <button
-                      disabled
-                      className="w-full btn btn-primary opacity-60 cursor-not-allowed bg-card-hover border border-border text-text-faint py-2.5 rounded-xl text-sm font-semibold"
-                    >
+                    <button disabled className="w-full opacity-60 cursor-not-allowed bg-[var(--color-bg-elevated)] border border-border text-text-faint py-3 rounded-xl text-sm font-semibold">
                       Event Expired
                     </button>
                   ) : !session || externalUrl ? (
-                    <button
-                      onClick={handleRegister}
-                      className="w-full btn btn-primary text-center block py-2.5 rounded-xl font-semibold text-sm cursor-pointer"
-                    >
-                      Register Now
+                    <button onClick={handleRegister} className="w-full btn btn-primary flex items-center justify-center gap-2 py-3 rounded-xl font-bold text-sm cursor-pointer">
+                      <span>{externalUrl ? `Register on ${externalHost || "Official Site"}` : "Register Now"}</span>
+                      <ArrowRight className="w-4 h-4" aria-hidden />
                     </button>
                   ) : (session.user as { role?: string }).role !== "STUDENT" ? (
-                    <button
-                      disabled
-                      className="w-full btn btn-primary opacity-60 cursor-not-allowed bg-card-hover border border-border text-text-faint py-2.5 rounded-xl text-sm font-semibold"
-                    >
+                    <button disabled className="w-full opacity-60 cursor-not-allowed bg-[var(--color-bg-elevated)] border border-border text-text-faint py-3 rounded-xl text-sm font-semibold">
                       Only Students Can Register
                     </button>
                   ) : isSoldOut ? (
-                    <button
-                      disabled
-                      className="w-full btn btn-primary opacity-60 cursor-not-allowed bg-card-hover border border-border text-text-faint py-2.5 rounded-xl text-sm font-semibold"
-                    >
+                    <button disabled className="w-full opacity-60 cursor-not-allowed bg-[var(--color-bg-elevated)] border border-border text-text-faint py-3 rounded-xl text-sm font-semibold">
                       Sold Out
                     </button>
                   ) : (
                     <button
                       onClick={handleRegister}
                       disabled={isPending || !(priceLabel(details) === "Free" || details?.payAtVenue)}
-                      className="w-full btn btn-primary flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-semibold cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                      className="w-full btn btn-primary flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-bold cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                     >
                       {priceLabel(details) === "Free" ? "Register Now (Free)" : details?.payAtVenue ? "Register Now · pay at venue" : "Online payment coming soon"}
                     </button>
                   )}
                 </div>
 
-                {/* Actions */}
-                <div className="flex gap-2 pt-2 border-t border-border">
-                  <SaveButton eventId={event.id} size="md" showLabel className="flex-1 rounded-xl" />
+                {/* 3-Column Mini Stats Strip */}
+                <div className="grid grid-cols-3 gap-2 pt-3 border-t border-border text-center">
+                  <div className="px-1">
+                    <Users className="w-4 h-4 text-text-faint mx-auto mb-1" aria-hidden />
+                    <p className="text-[11px] font-semibold text-text-main leading-tight">
+                      {event.eventType === "TEAM" ? `Team ${event.teamMinSize}–${event.teamMaxSize}` : "Individual"}
+                    </p>
+                    <p className="text-[10px] text-text-faint">Participation</p>
+                  </div>
+                  <div className="px-1 border-x border-border">
+                    <Monitor className="w-4 h-4 text-text-faint mx-auto mb-1" aria-hidden />
+                    <p className="text-[11px] font-semibold text-text-main leading-tight capitalize">{modeLabel}</p>
+                    <p className="text-[10px] text-text-faint">Mode</p>
+                  </div>
+                  <div className="px-1">
+                    <Trophy className="w-4 h-4 text-text-faint mx-auto mb-1" aria-hidden />
+                    <p className="text-[11px] font-semibold text-text-main leading-tight tabular-nums">
+                      {totalPrizePool > 0
+                        ? `₹${totalPrizePool.toLocaleString("en-IN")}`
+                        : hideSeats || unlimited
+                          ? "Open"
+                          : `${seatsLeft.toLocaleString()}`}
+                    </p>
+                    <p className="text-[10px] text-text-faint">
+                      {totalPrizePool > 0 ? "Total Prizes" : hideSeats || unlimited ? "Entry" : "Seats Left"}
+                    </p>
+                  </div>
+                </div>
+
+                {!isExpired && details?.registrationCloses && new Date(details.registrationCloses).getTime() > now && (
+                  <p className="text-xs text-text-muted bg-[var(--color-bg-elevated)] border border-border rounded-xl px-3 py-2 flex items-center justify-between gap-2">
+                    <span className="text-text-faint">Closes in</span>
+                    <span className="font-semibold text-[var(--color-lime)]">{formatDistanceToNowStrict(new Date(details.registrationCloses))}</span>
+                  </p>
+                )}
+
+                {/* Quick Actions */}
+                <div className="grid grid-cols-3 gap-2 pt-2 border-t border-border">
+                  <SaveButton eventId={event.id} size="md" showLabel className="rounded-xl" />
+                  <a
+                    href={googleCalHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center justify-center gap-1.5 p-2 rounded-xl border border-border bg-[var(--color-bg-elevated)] text-text-muted hover:text-text-main hover:border-border-bright transition-all text-xs font-medium"
+                  >
+                    <CalendarPlus className="w-4 h-4 shrink-0" />
+                    <span>Calendar</span>
+                  </a>
                   <button
                     onClick={handleShare}
-                    className="flex-1 flex items-center justify-center gap-2 p-2 rounded-xl border border-border bg-card text-text-faint hover:text-text-main hover:border-border-bright transition-all text-sm"
+                    className="flex items-center justify-center gap-1.5 p-2 rounded-xl border border-border bg-[var(--color-bg-elevated)] text-text-muted hover:text-text-main hover:border-border-bright transition-all text-xs font-medium cursor-pointer"
                   >
-                    <Share2 className="w-4 h-4" />
-                    Share
+                    <Share2 className="w-4 h-4 shrink-0" />
+                    <span>Share</span>
                   </button>
                 </div>
               </div>
-
             </motion.div>
+
+            {/* Rules & Guidelines */}
+            {details && <EventRulesSection rules={details.rules} />}
+
+            {/* FAQs */}
+            {details && <EventFaqsSection faqs={details.faqs} />}
+
+            {/* Event Host */}
+            <section id="host" className="space-y-3.5 scroll-mt-24">
+              <AccentHeading title="Event Host" />
+              <div className="bg-card border border-border rounded-2xl p-5 sm:p-6 space-y-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:shadow-[0_10px_28px_-18px_rgba(0,0,0,0.75)] hover:border-border-bright transition-colors">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    {(() => {
+                      const logo = campus?.logo;
+                      if (logo) {
+                        return (
+                          <div className="relative w-12 h-12 rounded-xl bg-white border border-border/40 shrink-0 overflow-hidden">
+                            <Image src={logo} alt="" fill className="object-contain p-1.5" sizes="48px" />
+                          </div>
+                        );
+                      }
+                      const college = event.organizer.organizerProfile?.college || "College";
+                      const words = college
+                        .replace(/\b(of|and|the|engineering|technology|college|institute|university)\b/gi, "")
+                        .trim()
+                        .split(/\s+/);
+                      const initials = words.length >= 2 ? words[0][0] + words[1][0] : words[0].substring(0, 3);
+                      return (
+                        <div className="w-12 h-12 rounded-xl bg-[color-mix(in_srgb,var(--color-lime)_12%,transparent)] border border-[color-mix(in_srgb,var(--color-lime)_24%,transparent)] flex items-center justify-center font-bold text-[var(--color-lime)] text-sm shrink-0">
+                          {initials.toUpperCase()}
+                        </div>
+                      );
+                    })()}
+                    <div className="min-w-0">
+                      {campus ? (
+                        <Link href={`/colleges/${campus.slug}`} className="text-[15px] font-bold text-text-main hover:text-[var(--color-lime)] hover:underline leading-tight transition-colors block break-words">
+                          {campus.name}
+                        </Link>
+                      ) : (
+                        <span className="text-[15px] font-bold text-text-main leading-tight block break-words">{hostName}</span>
+                      )}
+                      <span className="text-xs text-text-muted mt-0.5 block break-words">
+                        {event.organizer.name} · {event.organizer.organizerProfile?.position || "Coordinator"}
+                      </span>
+                    </div>
+                  </div>
+                  {event.organizer.organizerProfile?.verificationStatus === "APPROVED" && (
+                    <span className="shrink-0 text-[var(--color-lime)] flex items-center gap-1 text-[10.5px] font-bold bg-[color-mix(in_srgb,var(--color-lime)_12%,transparent)] border border-[color-mix(in_srgb,var(--color-lime)_24%,transparent)] px-2 py-0.5 rounded-full">
+                      <CheckCircle className="w-3 h-3" aria-hidden /> Verified Host
+                    </span>
+                  )}
+                </div>
+
+                {event.organizer.organizerProfile?.description && (
+                  <p className="text-xs text-text-muted leading-relaxed border-l-2 border-border pl-3">
+                    {event.organizer.organizerProfile.description}
+                  </p>
+                )}
+
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-border/60 text-xs">
+                  <div className="space-y-1 text-text-muted min-w-0">
+                    <a href={`mailto:${event.organizer.email}`} className="flex items-center gap-1.5 hover:text-[var(--color-lime)] transition-colors truncate">
+                      <Mail className="w-3.5 h-3.5 text-text-faint shrink-0" aria-hidden />
+                      <span className="truncate">{event.organizer.email}</span>
+                    </a>
+                    <p className="flex items-center gap-1.5">
+                      <BookOpen className="w-3.5 h-3.5 text-text-faint shrink-0" aria-hidden />
+                      <span>{event.organizer.organizerProfile?.department || "General"}</span>
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    {event.organizer.organizerProfile?.website && (
+                      <a
+                        href={event.organizer.organizerProfile.website.startsWith("http") ? event.organizer.organizerProfile.website : `https://${event.organizer.organizerProfile.website}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-3 py-1.5 rounded-lg bg-[var(--color-bg-elevated)] border border-border hover:border-border-bright font-bold transition-colors text-[11px] inline-flex items-center gap-1"
+                      >
+                        <Globe className="w-3.5 h-3.5 text-text-faint" aria-hidden /> Website ↗
+                      </a>
+                    )}
+                    {event.organizer.organizerProfile?.instagram && (
+                      <a
+                        href={`https://instagram.com/${event.organizer.organizerProfile.instagram}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label="Instagram"
+                        className="w-8 h-8 rounded-lg bg-[var(--color-bg-elevated)] border border-border hover:border-border-bright flex items-center justify-center text-text-muted hover:text-text-main transition-colors"
+                      >
+                        <Instagram className="w-3.5 h-3.5" />
+                      </a>
+                    )}
+                    {event.organizer.organizerProfile?.linkedin && (
+                      <a
+                        href={event.organizer.organizerProfile.linkedin.startsWith("http") ? event.organizer.organizerProfile.linkedin : `https://linkedin.com/in/${event.organizer.organizerProfile.linkedin}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label="LinkedIn"
+                        className="w-8 h-8 rounded-lg bg-[var(--color-bg-elevated)] border border-border hover:border-border-bright flex items-center justify-center text-text-muted hover:text-text-main transition-colors"
+                      >
+                        <Linkedin className="w-3.5 h-3.5" />
+                      </a>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            {/* Sponsors & Coordinator */}
+            {details && <EventSponsorsAndContactSection details={details} />}
           </div>
         </div>
 
@@ -900,6 +954,28 @@ export function EventDetailClient({
       />
 
       <Footer />
+
+      {lightboxUrl && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Gallery image preview"
+          onClick={() => setLightboxUrl(null)}
+          className="fixed inset-0 z-[120] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4"
+        >
+          <button
+            type="button"
+            onClick={() => setLightboxUrl(null)}
+            aria-label="Close preview"
+            className="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center cursor-pointer"
+          >
+            <X className="w-5 h-5" />
+          </button>
+          <div className="relative max-w-4xl w-full max-h-[85vh] aspect-video" onClick={(e) => e.stopPropagation()}>
+            <Image src={lightboxUrl} alt={event.title} fill className="object-contain" sizes="90vw" />
+          </div>
+        </div>
+      )}
 
       {/* Mobile: pinned bar with the price and the one action that matters */}
       {(() => {
@@ -958,7 +1034,7 @@ function LoginPrompt({ onClose, onGoogle, emailHref, message }: { onClose: () =>
           <button ref={first} type="button" onClick={onGoogle} className="btn-primary cursor-pointer rounded-xl py-3 text-[15px]">
             Continue with Google
           </button>
-          <Link href={emailHref} className="rounded-xl border border-border py-3 text-center text-[15px] font-semibold hover:bg-white/5">
+          <Link href={emailHref} className="rounded-xl border border-border py-3 text-center text-[15px] font-semibold hover:bg-card-hover">
             Log in with email
           </Link>
           <button type="button" onClick={onClose} className="cursor-pointer py-2 text-sm text-[var(--color-text-muted)] hover:text-foreground">

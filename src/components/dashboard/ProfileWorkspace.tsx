@@ -1,18 +1,23 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import {
   Bookmark,
   Calendar,
+  Camera,
   CheckCircle2,
+  Loader2,
   LogOut,
   Settings,
   Ticket,
   User as UserIcon,
 } from "lucide-react";
+import { toast } from "sonner";
 import { authClient } from "@/lib/auth-client";
+import { uploadImage } from "@/lib/uploadImage";
+import { updateStudentProfileImage } from "@/actions/profile";
 import { ProfileForm } from "@/components/dashboard/ProfileForm";
 import { RegistrationHistory } from "@/components/dashboard/RegistrationHistory";
 
@@ -58,20 +63,40 @@ export function ProfileWorkspace({
   registrations,
 }: ProfileWorkspaceProps) {
   const [mobileTab, setMobileTab] = useState<"details" | "activity">("details");
+  const [uploadedAvatar, setUploadedAvatar] = useState<string | null>(null);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const avatarInputRef = useRef<HTMLInputElement>(null);
 
-  const avatarUrl = profile?.profileImage || user.image || null;
+  const avatarUrl = uploadedAvatar ?? profile?.profileImage ?? user.image ?? null;
   const activeTicketsCount = registrations.filter((r) => r.status !== "CANCELLED" && r.ticket).length;
 
-  // Profile completeness score (6 key student signals)
+  const handleAvatarFile = async (file?: File) => {
+    if (!file) return;
+    setUploadingPhoto(true);
+    try {
+      const url = await uploadImage(file, "profiles");
+      const res = await updateStudentProfileImage(url);
+      if (res.error) {
+        toast.error(res.error);
+        return;
+      }
+      setUploadedAvatar(url);
+      toast.success("Profile photo updated!");
+    } catch (err) {
+      toast.error((err as Error)?.message || "Could not upload photo.");
+    } finally {
+      setUploadingPhoto(false);
+    }
+  };
+
+  // Profile completeness score (4 key student signals)
   const completedFields = [
     Boolean(user.name?.trim()),
     Boolean(profile?.college?.trim() && profile?.branch?.trim() && profile?.academicYear?.trim()),
     Boolean(profile?.gender?.trim()),
     Boolean(profile?.phoneNumber?.trim()),
-    Boolean(profile?.bio?.trim()),
-    (profile?.interests?.length ?? 0) > 0,
   ].filter(Boolean).length;
-  const completeness = Math.round((completedFields / 6) * 100);
+  const completeness = Math.round((completedFields / 4) * 100);
 
   const handleLogout = async () => {
     await authClient.signOut();
@@ -84,20 +109,43 @@ export function ProfileWorkspace({
       <section className="rounded-[24px] border border-border bg-card p-5 sm:p-6 shadow-sm">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-5">
           <div className="flex items-center gap-4 min-w-0">
-            <div className="relative w-16 h-16 sm:w-[72px] sm:h-[72px] rounded-2xl overflow-hidden bg-bg-elevated border border-border-bright shrink-0 flex items-center justify-center">
-              {avatarUrl ? (
-                <Image
-                  src={avatarUrl}
-                  alt={user.name}
-                  fill
-                  sizes="72px"
-                  className="object-cover"
-                />
-              ) : (
-                <span className="font-anton text-2xl text-[var(--color-lime)]">
-                  {user.name.charAt(0).toUpperCase()}
-                </span>
-              )}
+            <div className="relative shrink-0">
+              <div className="relative w-16 h-16 sm:w-[72px] sm:h-[72px] rounded-2xl overflow-hidden bg-bg-elevated border border-border-bright flex items-center justify-center">
+                {avatarUrl ? (
+                  <Image
+                    src={avatarUrl}
+                    alt={user.name}
+                    fill
+                    sizes="72px"
+                    className="object-cover"
+                  />
+                ) : (
+                  <span className="font-anton text-2xl text-[var(--color-lime)]">
+                    {user.name.charAt(0).toUpperCase()}
+                  </span>
+                )}
+              </div>
+              <button
+                type="button"
+                disabled={uploadingPhoto}
+                onClick={() => avatarInputRef.current?.click()}
+                aria-label="Upload profile photo"
+                title="Upload profile photo (512 × 512 px recommended)"
+                className="absolute -bottom-1.5 -right-1.5 w-7 h-7 rounded-full bg-[var(--color-lime)] text-white border-2 border-card flex items-center justify-center shadow-sm hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-60"
+              >
+                {uploadingPhoto ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Camera className="w-3.5 h-3.5" />}
+              </button>
+              <input
+                ref={avatarInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                className="sr-only"
+                aria-label="Profile photo file"
+                onChange={(e) => {
+                  void handleAvatarFile(e.target.files?.[0]);
+                  e.target.value = "";
+                }}
+              />
             </div>
 
             <div className="min-w-0">
@@ -141,7 +189,7 @@ export function ProfileWorkspace({
             <p className="text-[11px] text-text-faint mt-1.5">
               {completeness === 100
                 ? "Ready for 1-tap event registration"
-                : "Add phone, bio & interests for 1-tap signups"}
+                : "Add phone number for 1-tap signups"}
             </p>
           </div>
         </div>

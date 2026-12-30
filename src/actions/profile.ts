@@ -4,6 +4,8 @@ import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
 import { getRequestSession } from "@/lib/session-cache";
+import { revalidatePath } from "next/cache";
+import { isImageUrl } from "@/utils/imageUrl";
 import { z } from "zod";
 
 async function getCurrentUser() {
@@ -140,6 +142,31 @@ export async function updateStudentProfile(data: ProfileFormData) {
   } catch (error) {
     console.error("Failed to update student profile:", error);
     return { error: (error as Error)?.message || "Failed to update profile details." };
+  }
+}
+
+/** Update only the signed-in user's profile avatar URL. */
+export async function updateStudentProfileImage(imageUrl: string) {
+  try {
+    const user = await getCurrentUser();
+    if (!user) return { error: "You must be logged in to update your profile photo." };
+
+    const clean = imageUrl.trim();
+    if (clean && !isImageUrl(clean)) {
+      return { error: "Invalid image URL." };
+    }
+
+    await Promise.all([
+      prisma.user.update({ where: { id: user.id }, data: { image: clean || null } }),
+      prisma.studentProfile.updateMany({ where: { userId: user.id }, data: { profileImage: clean || null } }),
+    ]);
+
+    revalidatePath("/dashboard/profile");
+    revalidatePath("/dashboard");
+    return { success: true };
+  } catch (error) {
+    console.error("Failed to update profile photo:", error);
+    return { error: "Could not save profile photo. Please try again." };
   }
 }
 

@@ -577,10 +577,10 @@ export function QuickEventForm({ categories, initial }: { categories: Category[]
 
         <div>
           <span className="block text-[13px] font-semibold text-white/80 mb-1.5">
-            Banner image <span className="text-white/40 font-normal">(optional, recommended)</span>
+            Banner image <span className="text-white/40 font-normal">(16:9 · 1920 × 1080 px recommended)</span>
           </span>
           {banner ? (
-            <div className="relative rounded-xl overflow-hidden border border-white/10 aspect-[21/9] bg-[#181818]">
+            <div className="relative rounded-xl overflow-hidden border border-white/10 aspect-[16/9] bg-[#181818]">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={banner} alt="Banner preview" className="w-full h-full object-cover" onError={() => setErrors((e) => ({ ...e, banner: "We couldn't load that image." }))} />
               <button type="button" onClick={() => setBanner("")} aria-label="Remove banner" className="absolute top-2 right-2 p-2 rounded-lg bg-black/70 text-white hover:bg-black cursor-pointer">
@@ -596,7 +596,7 @@ export function QuickEventForm({ categories, initial }: { categories: Category[]
             >
               {uploading ? <Loader2 className="w-6 h-6 animate-spin" /> : <ImagePlus className="w-6 h-6" />}
               <span className="text-[13.5px] font-semibold">{uploading ? "Uploading…" : "Upload a banner image"}</span>
-              <span className="text-[12px] text-white/40">JPG, PNG or WebP · up to 4 MB</span>
+              <span className="text-[12px] text-white/40">1920 × 1080 px (or 1280 × 720 px, 16:9) · JPG, PNG, WebP · max 4 MB</span>
             </button>
           )}
           <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" aria-label="Upload banner image" onChange={(e) => onFile(e.target.files?.[0])} />

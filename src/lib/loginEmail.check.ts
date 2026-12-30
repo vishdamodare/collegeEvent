@@ -31,7 +31,10 @@ async function runTemplateAndSenderChecks() {
 
   const organizer = buildLoginWelcomeEmail({ name: "Rohan", role: "ORGANIZER", college: "IIT Bombay" });
   assert(organizer.html.includes("/admin"), "organizer CTA points to /admin");
-  assert(organizer.html.includes("IIT Bombay"), "organizer header includes college branding");
+  assert(
+    !organizer.html.includes("IIT Bombay") && !organizer.html.includes("&times;"),
+    "login email omits college co-branding and shows only CollegeEvent"
+  );
 
   const xss = buildLoginWelcomeEmail({ name: "<script>alert(1)</script>", role: "STUDENT" });
   assert(!xss.html.includes("<script>"), "HTML escapes special characters in name");

@@ -385,11 +385,10 @@ export function dashboardPathForRole(role?: string | null): string {
   return "/dashboard";
 }
 
-/** Builds the congratulatory login/welcome-back email using the original CollegeEvent emailWrapper. */
+/** Builds the congratulatory login/welcome-back email using CollegeEvent-only branding. */
 export function buildLoginWelcomeEmail({
   name,
   role,
-  college,
 }: {
   name?: string | null;
   role?: string | null;
@@ -445,7 +444,7 @@ export function buildLoginWelcomeEmail({
 
   return {
     subject: `Welcome back to CollegeEvent, ${rawFirst}! 🎉`,
-    html: emailWrapper(`Welcome back, ${first}!`, content, college),
+    html: emailWrapper(`Welcome back, ${first}!`, content, null),
     text,
   };
 }
