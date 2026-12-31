@@ -13,11 +13,14 @@ import type { PublicEventDetails } from "@/components/events/EventExtraDetails";
 import { eventEndsAt, getEventLifecycleStatus, isEventExpired } from "@/lib/event-flags";
 import { cache } from "react";
 import { JsonLd } from "@/components/seo/JsonLd";
-import { absoluteUrl, breadcrumbLd, clip, istDate } from "@/lib/seo";
+import { SITE_NAME, absoluteUrl, breadcrumbLd, clip, istDate } from "@/lib/seo";
 import { campusFor } from "@/lib/campuses";
 
-// generateMetadata and the page both need the event — fetch it once per request
+// generateMetadata and the page both need the event & details — fetch once per request
 const getEvent = cache(getEventBySlug);
+const getEventDetails = cache((id: string) =>
+  prisma.event.findUnique({ where: { id }, select: { details: true } })
+);
 
 interface EventDetailPageProps {
   params: Promise<{ slug: string }>;
@@ -31,31 +34,54 @@ export async function generateMetadata({ params }: EventDetailPageProps): Promis
     return { title: "Event not found — CollegeEvent", robots: { index: false, follow: true } };
   }
 
-  const heroImage = event.images.find((i) => i.isHero)?.url || event.images[0]?.url;
+  const [row] = await Promise.all([getEventDetails(event.id)]);
+  const rawDetails = row?.details as { seo?: { title?: string; description?: string; keywords?: string[] } } | null;
+  const seo = rawDetails?.seo;
+
+  const rawHero = event.images.find((i) => i.isHero)?.url || event.images[0]?.url;
+  const heroImage = rawHero ? (rawHero.startsWith("http") ? rawHero : absoluteUrl(rawHero)) : undefined;
   const college = campusFor(event.organizer.organizerProfile?.college)?.name ?? event.organizer.organizerProfile?.college;
   const isPublic = event.status === "PUBLISHED" || event.status === "COMPLETED";
-  const lifecycle = getEventLifecycleStatus(event, null);
+  const lifecycle = getEventLifecycleStatus(event, row?.details ?? null);
   const statusPrefix = lifecycle === "EXPIRED" ? "Event Ended — " : lifecycle === "CANCELLED" ? "Event Cancelled — " : "";
   // e.g. "Tue, 15 Dec 2026 at IIT Bombay. Perceptron is Techfest's flagship AI hackathon…"
-  const description = clip(`${statusPrefix}${istDate(event.date)}${college ? ` at ${college}` : ""}. ${event.description}`);
+  const fallbackDescription = clip(`${statusPrefix}${istDate(event.date)}${college ? ` at ${college}` : ""}. ${event.description}`);
+  const description = seo?.description?.trim() || fallbackDescription;
+  const fallbackTitle = `${event.title}${college && !event.title.toLowerCase().includes(college.toLowerCase().split(" ")[0]) ? ` — ${college}` : ""} | CollegeEvent`;
+  const title = seo?.title?.trim() || fallbackTitle;
+  const socialTitle = seo?.title?.trim() || event.title;
+  const keywords = seo?.keywords?.length
+    ? seo.keywords
+    : [
+        event.title,
+        event.category.name,
+        ...(college ? [college] : []),
+        event.location,
+        `${event.category.name} ${new Date(event.date).getFullYear()}`,
+        SITE_NAME,
+      ].filter(Boolean);
   const path = `/events/${event.slug}`;
+  const canonicalUrl = absoluteUrl(path);
 
   return {
-    title: `${event.title}${college && !event.title.toLowerCase().includes(college.toLowerCase().split(" ")[0]) ? ` — ${college}` : ""} | CollegeEvent`,
+    title,
     description,
-    alternates: { canonical: path },
+    keywords,
+    alternates: { canonical: canonicalUrl },
     // Drafts / cancelled / archived are organizer-only previews: never index them
     robots: isPublic ? undefined : { index: false, follow: false },
     openGraph: {
-      title: event.title,
+      title: socialTitle,
       description,
-      url: path,
+      url: canonicalUrl,
+      siteName: SITE_NAME,
+      locale: "en_IN",
       type: "website",
-      images: heroImage ? [{ url: heroImage, alt: event.title }] : undefined,
+      images: heroImage ? [{ url: heroImage, alt: `${event.title} banner` }] : undefined,
     },
     twitter: {
       card: "summary_large_image",
-      title: event.title,
+      title: socialTitle,
       description,
       images: heroImage ? [heroImage] : undefined,
     },
@@ -74,10 +100,7 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
   const [relatedEvents, session, row] = await Promise.all([
     getEventsByOrganizer(event.organizerId, event.id),
     auth.api.getSession({ headers: await headers() }),
-    prisma.event.findUnique({
-      where: { id: event.id },
-      select: { details: true }, // explicit select overrides the global omit
-    }),
+    getEventDetails(event.id),
   ]);
   const user = session?.user;
 
@@ -234,10 +257,13 @@ type EventForLd = NonNullable<Awaited<ReturnType<typeof getEventBySlug>>>;
 /** schema.org Event + breadcrumbs, built only from real data the page also shows. */
 function eventJsonLd(event: EventForLd, details: unknown) {
   // schema.org Event, built only from real data the page also shows (Google event results: date, venue, image)
-  const heroImage = event.images.find((i) => i.isHero)?.url || event.images[0]?.url;
+  const rawHero = event.images.find((i) => i.isHero)?.url || event.images[0]?.url;
+  const heroImage = rawHero ? (rawHero.startsWith("http") ? rawHero : absoluteUrl(rawHero)) : undefined;
   const raw = details as {
     schedule?: { end?: string; registrationOpens?: string; registrationCloses?: string };
     venue?: { address?: string; venueType?: string };
+    pricing?: { isFree?: boolean; fee?: number };
+    registration?: { externalUrl?: string };
     rules?: { prizes?: unknown[] };
   } | null;
   const campus = campusFor(event.organizer.organizerProfile?.college);
@@ -258,6 +284,11 @@ function eventJsonLd(event: EventForLd, details: unknown) {
     lifecycle === "CANCELLED"
       ? "https://schema.org/EventCancelled"
       : "https://schema.org/EventScheduled";
+  const isFree = raw?.pricing?.isFree ?? true;
+  const fee = isFree ? 0 : Number(raw?.pricing?.fee) || 0;
+  const offerUrl = raw?.registration?.externalUrl && /^https:\/\//.test(raw.registration.externalUrl)
+    ? raw.registration.externalUrl
+    : url;
 
   return [
     {
@@ -286,14 +317,13 @@ function eventJsonLd(event: EventForLd, details: unknown) {
         name: campus?.name ?? event.organizer.organizerProfile?.college ?? event.organizer.name,
         ...(campus ? { url: absoluteUrl(`/colleges/${campus.slug}`) } : {}),
       },
-      isAccessibleForFree: true,
-      // Registration on CollegeEvent is free; only advertise an offer while it can actually be used
+      isAccessibleForFree: isFree,
       ...(upcoming
         ? {
             offers: {
               "@type": "Offer",
-              url,
-              price: 0,
+              url: offerUrl,
+              price: fee,
               priceCurrency: "INR",
               availability: regOpen && event._count.registrations < event.capacity ? "https://schema.org/InStock" : "https://schema.org/SoldOut",
               ...(raw?.schedule?.registrationOpens ? { validFrom: new Date(raw.schedule.registrationOpens).toISOString() } : {}),
@@ -303,5 +333,4 @@ function eventJsonLd(event: EventForLd, details: unknown) {
     },
     breadcrumbLd([["Home", "/"], ["Events", "/events"], [event.title, `/events/${event.slug}`]]),
   ];
-
 }
