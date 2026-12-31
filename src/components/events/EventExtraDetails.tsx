@@ -399,19 +399,19 @@ export function EventRulesSection({ rules: rawRules }: { rules: PublicEventDetai
   return (
     <section id="rules" className="space-y-3.5 scroll-mt-24">
       <AccentHeading title="Rules & Guidelines" />
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 md:[&>*:last-child:nth-child(odd)]:col-span-2">
+      <div className="space-y-3">
         {keys.map((k) => {
           const meta = RULE_META[k];
           const Icon = meta.icon;
           return (
-            <div key={k} className={`${card} flex items-start gap-3.5`}>
-              <span className="w-9 h-9 rounded-xl shrink-0 flex items-center justify-center bg-[color-mix(in_srgb,var(--color-lime)_12%,var(--color-bg-elevated))] border border-[color-mix(in_srgb,var(--color-lime)_22%,transparent)] text-[var(--color-lime)] mt-0.5">
-                <Icon className="w-4 h-4" aria-hidden />
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="text-[13.5px] font-bold text-text-main mb-1.5">{meta.label}</p>
-                <EventDescription text={rawRules[k]} className="space-y-1.5 text-[13px] text-text-muted leading-relaxed" />
+            <div key={k} className={`${card} space-y-3`}>
+              <div className="flex items-center gap-2.5 pb-2.5 border-b border-border/60">
+                <span className="w-8 h-8 rounded-xl shrink-0 flex items-center justify-center bg-[color-mix(in_srgb,var(--color-lime)_12%,var(--color-bg-elevated))] border border-[color-mix(in_srgb,var(--color-lime)_22%,transparent)] text-[var(--color-lime)]">
+                  <Icon className="w-4 h-4" aria-hidden />
+                </span>
+                <p className="text-[14px] font-bold text-text-main">{meta.label}</p>
               </div>
+              <EventDescription text={rawRules[k]} className="space-y-2 text-[13.5px] text-text-muted leading-relaxed" />
             </div>
           );
         })}
