@@ -1,3 +1,5 @@
+"use client";
+
 import Link from "next/link";
 import { format } from "date-fns";
 import { ArrowRight, CalendarOff, Compass, MapPin, QrCode, Search, Sparkles } from "lucide-react";
@@ -5,8 +7,9 @@ import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { EventGridCard } from "@/components/events/EventGridCard";
 import { SnowCap, SantaHat } from "@/components/shared/ChristmasIcons";
+import { NewYearSparkBadge } from "@/components/shared/NewYearIcons";
 import { StatusBadge } from "@/components/shared/StatusBadge";
-import { CHRISTMAS_THEME_ENABLED } from "@/lib/seasonal-theme";
+import { useNewYearState } from "@/lib/use-new-year-state";
 
 export interface SimilarEventItem {
   id: string;
@@ -39,6 +42,7 @@ interface ExpiredEventViewProps {
 }
 
 export function ExpiredEventView({ event, isRegistered = false, similarEvents }: ExpiredEventViewProps) {
+  const { unlocked: isNewYear } = useNewYearState();
   const categoryHref = event?.categorySlug ? `/events?category=${event.categorySlug}` : "/events";
   const formattedDate = event ? format(new Date(event.date), "d MMMM yyyy") : "";
   const isCancelled = event?.status === "CANCELLED";
@@ -51,14 +55,15 @@ export function ExpiredEventView({ event, isRegistered = false, similarEvents }:
         <div className="max-w-[1360px] mx-auto px-4 sm:px-10">
           {/* Expired / Unavailable Hero Card */}
           <section className="relative overflow-hidden rounded-3xl border border-[var(--color-border-bright)] bg-[var(--color-card)] px-5 py-8 sm:px-10 sm:py-12 shadow-[0_24px_60px_-24px_rgba(0,0,0,0.4)]">
-            <SnowCap className="absolute top-0 inset-x-0 z-[3]" />
-
-            {CHRISTMAS_THEME_ENABLED && (
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 bg-[radial-gradient(50%_70%_at_15%_10%,rgba(230,41,53,0.12),transparent_70%),radial-gradient(50%_70%_at_90%_90%,rgba(214,184,117,0.10),transparent_70%)]"
-              />
-            )}
+            {!isNewYear && <SnowCap className="absolute top-0 inset-x-0 z-[3]" />}
+            <div
+              aria-hidden="true"
+              className={
+                isNewYear
+                  ? "pointer-events-none absolute inset-0 bg-[radial-gradient(50%_70%_at_15%_10%,rgba(229,193,88,0.12),transparent_70%),radial-gradient(50%_70%_at_90%_90%,rgba(139,92,246,0.09),transparent_70%)]"
+                  : "pointer-events-none absolute inset-0 bg-[radial-gradient(50%_70%_at_15%_10%,rgba(230,41,53,0.12),transparent_70%),radial-gradient(50%_70%_at_90%_90%,rgba(214,184,117,0.10),transparent_70%)]"
+              }
+            />
 
             <div className="relative z-[1] max-w-[720px]">
               <div className="flex flex-wrap items-center gap-2.5 mb-5">
@@ -73,7 +78,9 @@ export function ExpiredEventView({ event, isRegistered = false, similarEvents }:
 
               <h1 className="text-[28px] sm:text-[42px] font-bold leading-[1.12] tracking-[-0.02em]">
                 <span className="relative inline-block">
-                  {CHRISTMAS_THEME_ENABLED && (
+                  {isNewYear ? (
+                    <NewYearSparkBadge className="w-4 h-4 absolute -top-2 -right-5" />
+                  ) : (
                     <SantaHat className="w-6 h-5 sm:w-7 sm:h-5 absolute -top-3.5 -left-2.5 sm:-top-4 sm:-left-3 -rotate-12" />
                   )}
                   {isCancelled ? "This event has been cancelled." : event ? "This event has ended." : "This event is no longer live."}
@@ -129,13 +136,6 @@ export function ExpiredEventView({ event, isRegistered = false, similarEvents }:
                 >
                   <Compass className="w-4 h-4" aria-hidden="true" />
                   All upcoming events
-                </Link>
-
-                <Link
-                  href="/events/past"
-                  className="btn btn-glass !rounded-full !px-6 !py-3 !text-[14.5px] inline-flex items-center justify-center gap-2"
-                >
-                  Past Events Archive
                 </Link>
               </div>
             </div>

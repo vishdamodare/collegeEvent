@@ -8,8 +8,8 @@ import { ActivityTracker } from "@/components/shared/ActivityTracker";
 import { OfflineMonitor } from "@/components/shared/OfflineMonitor";
 import { RouteTransitionLoader } from "@/components/shared/RouteTransitionLoader";
 import { MobileBottomNav } from "@/components/layout/MobileBottomNav";
-import { ChristmasAtmosphere } from "@/components/shared/ChristmasAtmosphere";
-import { CHRISTMAS_THEME_ENABLED } from "@/lib/seasonal-theme";
+import { SeasonalAtmosphere } from "@/components/shared/SeasonalAtmosphere";
+import { NEW_YEAR_UNLOCK_AT_MS, isNewYearUnlocked } from "@/lib/seasonal-theme";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { SAME_AS, SITE_NAME, absoluteUrl } from "@/lib/seo";
 
@@ -74,7 +74,7 @@ export default function RootLayout({
     // data-palette="christmas" activates the removable Winter Wonderland seasonal layer
     <html
       lang="en-IN"
-      data-palette={CHRISTMAS_THEME_ENABLED ? "christmas" : undefined}
+      data-palette={isNewYearUnlocked() ? "new-year" : "christmas"}
       data-scroll-behavior="smooth"
       suppressHydrationWarning
     >
@@ -100,6 +100,8 @@ export default function RootLayout({
                 let theme = 'dark'; try { theme = localStorage.getItem('theme') || 'dark'; } catch (e) {}
                 document.documentElement.setAttribute('data-theme', theme);
                 document.documentElement.style.colorScheme = theme === 'light' ? 'light' : 'dark';
+                var isNY = Date.now() >= ${NEW_YEAR_UNLOCK_AT_MS} || (location.search && location.search.indexOf('preview=2027') !== -1);
+                document.documentElement.setAttribute('data-palette', isNY ? 'new-year' : 'christmas');
               })()
             `,
           }}
@@ -107,7 +109,7 @@ export default function RootLayout({
       </head>
       <body className="antialiased bg-[var(--color-background)] text-[var(--color-text-main)]">
         <JsonLd data={siteLd} />
-        <ChristmasAtmosphere />
+        <SeasonalAtmosphere />
         <div className="relative z-[2]">{children}</div>
         <MobileBottomNav />
         <WhatsAppWelcome />

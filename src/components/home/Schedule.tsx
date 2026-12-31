@@ -12,6 +12,7 @@ import { SaveButton } from "@/components/shared/SaveButton";
 import { CategoryIcon } from "@/components/shared/CategoryIcon";
 import { AdaptiveEventImage } from "@/components/events/AdaptiveEventImage";
 import { SantaHat, SnowCap } from "@/components/shared/ChristmasIcons";
+import { useNewYearState } from "@/lib/use-new-year-state";
 
 export interface DiscoveryCategory {
   name: string;
@@ -186,6 +187,7 @@ export function Schedule({
   const [viewMode, setViewMode] = useState<"grid" | "timeline">("grid");
   const [showAllEvents, setShowAllEvents] = useState(false);
   const reduce = useReducedMotion();
+  const { unlocked: isNewYear } = useNewYearState();
 
   if (totalEventsCount === 0) {
     return (
@@ -223,24 +225,42 @@ export function Schedule({
   return (
     <section id="events" className="pt-2 sm:pt-6 pb-10 sm:pb-16">
       <div className="max-w-[1360px] mx-auto px-4 sm:px-10">
-        {/* Google-Search-Style Horizontal Underline Category Tabs */}
-        <div className="md:sticky md:top-[69px] z-[40] -mx-4 px-4 sm:mx-0 sm:px-0 bg-[color-mix(in_srgb,var(--color-background)_95%,transparent)] md:backdrop-blur-md">
+        {/* Category Filter Bar: underline tabs before midnight, tactile pill chips after */}
+        <div
+          className={
+            isNewYear
+              ? "md:sticky md:top-[69px] z-[40] -mx-4 px-4 sm:mx-0 sm:px-0 py-2 bg-[color-mix(in_srgb,var(--color-background)_92%,transparent)] md:backdrop-blur-md border-b border-[var(--color-border)]/70"
+              : "md:sticky md:top-[69px] z-[40] -mx-4 px-4 sm:mx-0 sm:px-0 bg-[color-mix(in_srgb,var(--color-background)_95%,transparent)] md:backdrop-blur-md"
+          }
+        >
           <div
             role="group"
             aria-label="Filter events by category"
-            className="-mx-4 px-4 sm:mx-0 sm:px-0 flex items-center gap-5 sm:gap-6 overflow-x-auto scrollbar-hide overscroll-x-contain border-b border-[var(--color-border)] [mask-image:linear-gradient(to_right,#000_92%,transparent)] sm:[mask-image:none]"
+            className={
+              isNewYear
+                ? "-mx-4 px-4 sm:mx-0 sm:px-0 flex items-center gap-2 overflow-x-auto scrollbar-hide overscroll-x-contain py-1"
+                : "-mx-4 px-4 sm:mx-0 sm:px-0 flex items-center gap-5 sm:gap-6 overflow-x-auto scrollbar-hide overscroll-x-contain border-b border-[var(--color-border)] [mask-image:linear-gradient(to_right,#000_92%,transparent)] sm:[mask-image:none]"
+            }
           >
             <button
               type="button"
               aria-pressed={selectedCategory === ""}
               onClick={() => onSelectCategory("")}
-              className={`relative shrink-0 py-3 text-[14px] font-semibold transition-colors cursor-pointer touch-manipulation ${
-                selectedCategory === ""
-                  ? "text-[var(--color-text-main)] after:absolute after:inset-x-0 after:bottom-0 after:h-[2.5px] after:rounded-full after:bg-[var(--color-lime)]"
-                  : "text-[var(--color-text-muted)] hover:text-[var(--color-text-main)]"
-              }`}
+              className={
+                isNewYear
+                  ? `shrink-0 px-4 py-2 rounded-full text-[13px] sm:text-[13.5px] font-bold border transition-all duration-200 cursor-pointer touch-manipulation ${
+                      selectedCategory === ""
+                        ? "bg-[var(--color-lime)] text-[#070913] [[data-theme=light]_&]:text-white border-[var(--color-lime)] shadow-[0_6px_18px_-6px_rgba(var(--lime-rgb),0.48)]"
+                        : "bg-[var(--color-card)] border-[var(--color-border)] text-[var(--color-text-muted)] hover:border-[var(--color-lime)]/45 hover:text-[var(--color-text-main)] hover:bg-[var(--color-card-hover)]"
+                    }`
+                  : `relative shrink-0 py-3 text-[14px] font-semibold transition-colors cursor-pointer touch-manipulation ${
+                      selectedCategory === ""
+                        ? "text-[var(--color-text-main)] after:absolute after:inset-x-0 after:bottom-0 after:h-[2.5px] after:rounded-full after:bg-[var(--color-lime)]"
+                        : "text-[var(--color-text-muted)] hover:text-[var(--color-text-main)]"
+                    }`
+              }
             >
-              All
+              {isNewYear ? "All Events" : "All"}
             </button>
             {liveCategories.map((cat) => {
               const active = selectedCategory === cat.slug;
@@ -250,13 +270,24 @@ export function Schedule({
                   type="button"
                   aria-pressed={active}
                   onClick={() => onSelectCategory(active ? "" : cat.slug)}
-                  className={`relative shrink-0 py-3 inline-flex items-center gap-1.5 text-[14px] font-semibold transition-colors cursor-pointer touch-manipulation ${
-                    active
-                      ? "text-[var(--color-text-main)] after:absolute after:inset-x-0 after:bottom-0 after:h-[2.5px] after:rounded-full after:bg-[var(--color-lime)]"
-                      : "text-[var(--color-text-muted)] hover:text-[var(--color-text-main)]"
-                  }`}
+                  className={
+                    isNewYear
+                      ? `shrink-0 px-3.5 py-2 rounded-full inline-flex items-center gap-2 text-[13px] sm:text-[13.5px] font-semibold border transition-all duration-200 cursor-pointer touch-manipulation ${
+                          active
+                            ? "bg-[var(--color-lime)] text-[#070913] [[data-theme=light]_&]:text-white border-[var(--color-lime)] shadow-[0_6px_18px_-6px_rgba(var(--lime-rgb),0.48)]"
+                            : "bg-[var(--color-card)] border-[var(--color-border)] text-[var(--color-text-muted)] hover:border-[var(--color-lime)]/45 hover:text-[var(--color-text-main)] hover:bg-[var(--color-card-hover)]"
+                        }`
+                      : `relative shrink-0 py-3 inline-flex items-center gap-1.5 text-[14px] font-semibold transition-colors cursor-pointer touch-manipulation ${
+                          active
+                            ? "text-[var(--color-text-main)] after:absolute after:inset-x-0 after:bottom-0 after:h-[2.5px] after:rounded-full after:bg-[var(--color-lime)]"
+                            : "text-[var(--color-text-muted)] hover:text-[var(--color-text-main)]"
+                        }`
+                  }
                 >
-                  <CategoryIcon slug={cat.slug} className="w-3.5 h-3.5 shrink-0" />
+                  <CategoryIcon
+                    slug={cat.slug}
+                    className={`w-3.5 h-3.5 shrink-0 ${isNewYear && !active ? "text-[var(--color-lime)] opacity-85" : ""}`}
+                  />
                   <span>{cat.name}</span>
                 </button>
               );
@@ -387,9 +418,6 @@ export function Schedule({
               <Link href={exploreAllHref} className="btn btn-primary !py-2.5 !px-5 !text-[14px]">
                 Search all events
               </Link>
-              <Link href="/events/past" className="btn btn-glass !py-2.5 !px-5 !text-[14px]">
-                Past Events Archive
-              </Link>
             </div>
           </div>
         ) : viewMode === "grid" ? (
@@ -407,9 +435,9 @@ export function Schedule({
                     whileHover={reduce ? undefined : { y: -4, scale: 1.015 }}
                     whileTap={reduce ? undefined : { scale: 0.985 }}
                     transition={{ type: "spring", stiffness: 380, damping: 24 }}
-                    className="xmas-card-accent group relative overflow-hidden rounded-2xl border border-[var(--color-border)] bg-[var(--color-card)] p-3.5 pt-4 transition-colors hover:border-[var(--color-lime)]/55 hover:bg-[var(--color-card-hover)] hover:!shadow-[0_18px_40px_-14px_rgba(var(--lime-rgb),0.22),0_12px_28px_-14px_rgba(10,16,36,0.22)] active:bg-[var(--color-card-hover)]"
+                    className={`${isNewYear ? "ny-card-accent" : "xmas-card-accent"} group relative overflow-hidden rounded-2xl border border-[var(--color-border)] bg-[var(--color-card)] p-3.5 pt-4 transition-colors hover:border-[var(--color-lime)]/55 hover:bg-[var(--color-card-hover)] hover:!shadow-[0_18px_40px_-14px_rgba(var(--lime-rgb),0.22),0_12px_28px_-14px_rgba(10,16,36,0.22)] active:bg-[var(--color-card-hover)]`}
                   >
-                    <SnowCap className="absolute top-0 inset-x-0 z-[3]" />
+                    {!isNewYear && <SnowCap className="absolute top-0 inset-x-0 z-[3]" />}
                     {/* Google-style Source Line (College + Date) */}
                     <div className="flex items-center justify-between gap-2 mb-2">
                       <div className="flex items-center gap-2 min-w-0">
@@ -472,7 +500,9 @@ export function Schedule({
                       </div>
 
                       <div className="relative shrink-0">
-                        <SantaHat className="w-5 h-4 absolute -top-2 -right-1.5 rotate-12 z-[4] drop-shadow-[0_2px_4px_rgba(0,0,0,0.3)]" />
+                        {!isNewYear && (
+                          <SantaHat className="w-5 h-4 absolute -top-2 -right-1.5 rotate-12 z-[4] drop-shadow-[0_2px_4px_rgba(0,0,0,0.3)]" />
+                        )}
                         <div className="relative w-[84px] h-[84px] rounded-xl overflow-hidden bg-[var(--color-bg-elevated)] border border-[var(--color-border)]">
                           {event.img ? (
                             <AdaptiveEventImage
@@ -515,9 +545,9 @@ export function Schedule({
                     whileHover={reduce ? undefined : { y: -5, scale: 1.015 }}
                     whileTap={reduce ? undefined : { scale: 0.99 }}
                     transition={{ type: "spring", stiffness: 360, damping: 24 }}
-                    className="xmas-card-accent group relative flex flex-col rounded-2xl border border-[var(--color-border)] bg-[var(--color-card)] overflow-hidden hover:border-[var(--color-lime)]/55 hover:bg-[var(--color-card-hover)] hover:!shadow-[0_22px_48px_-16px_rgba(var(--lime-rgb),0.22),0_14px_32px_-16px_rgba(10,16,36,0.28)] transition-colors"
+                    className={`${isNewYear ? "ny-card-accent" : "xmas-card-accent"} group relative flex flex-col rounded-2xl border border-[var(--color-border)] bg-[var(--color-card)] overflow-hidden hover:border-[var(--color-lime)]/55 hover:bg-[var(--color-card-hover)] hover:!shadow-[0_22px_48px_-16px_rgba(var(--lime-rgb),0.22),0_14px_32px_-16px_rgba(10,16,36,0.28)] transition-colors`}
                   >
-                    <SnowCap className="absolute top-0 inset-x-0 z-[3]" />
+                    {!isNewYear && <SnowCap className="absolute top-0 inset-x-0 z-[3]" />}
                     <div className="relative aspect-[16/9] bg-[var(--color-bg-elevated)] overflow-hidden">
                       {event.img ? (
                         <AdaptiveEventImage

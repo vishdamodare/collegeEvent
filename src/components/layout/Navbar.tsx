@@ -9,7 +9,8 @@ import { cn } from "@/utils/cn";
 import { authClient } from "@/lib/auth-client";
 import { ThemeToggle } from "@/components/shared/ThemeToggle";
 import { ChristmasLights, SantaHat } from "@/components/shared/ChristmasIcons";
-import { CHRISTMAS_THEME_ENABLED } from "@/lib/seasonal-theme";
+import { NewYearRibbon, NewYearSparkBadge } from "@/components/shared/NewYearIcons";
+import { useNewYearState } from "@/lib/use-new-year-state";
 
 const subscribeNoop = () => () => {};
 
@@ -29,6 +30,7 @@ interface NavbarProps {
 
 export function Navbar({ isAuthenticated: propIsAuthenticated, onLogout: propOnLogout }: NavbarProps) {
   const router = useRouter();
+  const { unlocked: isNewYear, countdown } = useNewYearState();
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -99,30 +101,49 @@ export function Navbar({ isAuthenticated: propIsAuthenticated, onLogout: propOnL
           scrolled
             ? cn(
                 "bg-[color-mix(in_srgb,var(--color-background)_88%,transparent)] backdrop-blur-[18px] backdrop-saturate-[160%] py-[14px]",
-                CHRISTMAS_THEME_ENABLED
-                  ? "border-[#D6B875]/25 shadow-[0_8px_30px_-16px_rgba(214,184,117,0.22)]"
-                  : "border-[var(--color-border)]"
+                isNewYear
+                  ? "border-[#E5C158]/25 shadow-[0_8px_30px_-16px_rgba(229,193,88,0.22)]"
+                  : "border-[#D6B875]/25 shadow-[0_8px_30px_-16px_rgba(214,184,117,0.22)]"
               )
             : "py-[22px] border-transparent"
         )}
       >
-        {CHRISTMAS_THEME_ENABLED && (
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-[#D6B875]/55 to-transparent"
-          />
-        )}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-[#D6B875]/55 to-transparent"
+        />
         <div className="max-w-[1360px] mx-auto px-4 sm:px-10">
           <nav className="flex items-center justify-between gap-2">
-            <Link href="/" className="flex items-center gap-2 sm:gap-[10px] font-archivo font-bold text-[17px] sm:text-[19px] shrink-0 group">
-              <span className="relative inline-flex items-center justify-center">
-                <Image src="/logo-mark.png" alt="CollegeEvent logo" width={34} height={34} className="logo-mark w-[30px] h-[30px] sm:w-[34px] sm:h-[34px] transition-transform duration-300 group-hover:scale-105" priority />
-                {CHRISTMAS_THEME_ENABLED && (
-                  <SantaHat className="w-6 h-5 sm:w-7 sm:h-5 absolute -top-3 -right-2.5 rotate-12 drop-shadow-[0_2px_6px_rgba(0,0,0,0.35)]" />
-                )}
-              </span>
-              <span>CollegeEvent</span>
-            </Link>
+            <div className="flex items-center gap-2 shrink-0">
+              <Link href="/" className="flex items-center gap-2 sm:gap-[10px] font-archivo font-bold text-[17px] sm:text-[19px] shrink-0 group">
+                <span className="relative inline-flex items-center justify-center">
+                  <Image src="/logo-mark.png" alt="CollegeEvent logo" width={34} height={34} className="logo-mark w-[30px] h-[30px] sm:w-[34px] sm:h-[34px] transition-transform duration-300 group-hover:scale-105" priority />
+                  {isNewYear ? (
+                    <NewYearSparkBadge className="w-4 h-4 absolute -top-1.5 -right-2" />
+                  ) : (
+                    <SantaHat className="w-6 h-5 sm:w-7 sm:h-5 absolute -top-3 -right-2.5 rotate-12 drop-shadow-[0_2px_6px_rgba(0,0,0,0.35)]" />
+                  )}
+                </span>
+                <span>CollegeEvent</span>
+              </Link>
+              {isNewYear ? (
+                <button
+                  type="button"
+                  title="Celebrate 2027"
+                  onClick={() => window.dispatchEvent(new Event("collegeevent:fireworks"))}
+                  className="inline-flex items-center gap-1 rounded-full border border-[var(--color-lime)]/45 bg-gradient-to-r from-[var(--color-lime)]/15 to-[var(--color-coral)]/10 px-2 py-0.5 text-[10px] font-extrabold tracking-wider text-[var(--color-lime)] hover:brightness-110 transition-all cursor-pointer"
+                >
+                  ✦ 2027
+                </button>
+              ) : countdown ? (
+                <span
+                  title="Countdown to New Year 2027 theme"
+                  className="inline-flex items-center gap-1 rounded-full border border-[#D6B875]/40 bg-[#D6B875]/10 px-2 py-0.5 text-[10px] sm:text-[10.5px] font-bold tracking-wide text-[#D6B875] [[data-theme=light]_&]:text-[#9A6E1C] tabular-nums"
+                >
+                  {countdown}
+                </span>
+              ) : null}
+            </div>
 
             <div className="hidden lg:flex items-center gap-[38px]">
               {NAV_LINKS.map(({ label, href }) => (
@@ -222,7 +243,11 @@ export function Navbar({ isAuthenticated: propIsAuthenticated, onLogout: propOnL
             </div>
           </nav>
         </div>
-        <ChristmasLights className="absolute left-0 right-0 top-full" />
+        {isNewYear ? (
+          <NewYearRibbon className="absolute left-0 right-0 top-full" />
+        ) : (
+          <ChristmasLights className="absolute left-0 right-0 top-full" />
+        )}
       </header>
 
       {/* Mobile Drawer Overlay */}

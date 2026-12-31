@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback } from "react";
 import { Navbar } from "@/components/layout/Navbar";
@@ -122,12 +121,6 @@ export function EventsClient({
               Hackathons, cultural nights, sports meets and more at colleges across India.
             </p>
           </div>
-          <Link
-            href="/events/past"
-            className="inline-flex items-center gap-2 self-start sm:self-auto px-4 py-2.5 rounded-xl border border-border-bright text-sm font-semibold text-text-muted hover:text-text-main hover:border-lime/50 transition-colors"
-          >
-            Past Events Archive
-          </Link>
         </div>
 
         {/* Search + Sort row */}

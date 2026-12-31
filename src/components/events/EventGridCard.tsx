@@ -8,6 +8,7 @@ import { StatusBadge } from "@/components/shared/StatusBadge";
 import { SaveButton } from "@/components/shared/SaveButton";
 import { AdaptiveEventImage } from "@/components/events/AdaptiveEventImage";
 import { SnowCap } from "@/components/shared/ChristmasIcons";
+import { useNewYearState } from "@/lib/use-new-year-state";
 
 interface EventGridCardProps {
   id: string;
@@ -63,14 +64,15 @@ export function EventGridCard({
         : lifecycle === "ONGOING"
           ? "ONGOING"
           : status;
+  const { unlocked: isNewYear } = useNewYearState();
   const d = new Date(date);
 
   return (
     <Link
       href={`/events/${slug}`}
-      className="xmas-card-accent group relative flex flex-col h-full rounded-2xl border border-border bg-[var(--color-bg-elevated)] [[data-theme=light]_&]:bg-white overflow-hidden hover:border-border-bright transition-colors"
+      className={`${isNewYear ? "ny-card-accent" : "xmas-card-accent"} group relative flex flex-col h-full rounded-2xl border border-border bg-[var(--color-bg-elevated)] [[data-theme=light]_&]:bg-white overflow-hidden hover:border-border-bright transition-colors`}
     >
-      <SnowCap className="absolute top-0 inset-x-0 z-[3]" />
+      {!isNewYear && <SnowCap className="absolute top-0 inset-x-0 z-[3]" />}
       <div className="relative aspect-[16/10] overflow-hidden bg-card-hover">
         {imageUrl ? (
           <AdaptiveEventImage

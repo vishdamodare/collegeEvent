@@ -1,14 +1,19 @@
+"use client";
+
 import Link from "next/link";
 import Image from "next/image";
 import { WhatsAppCard } from "@/components/shared/WhatsAppCard";
 import { ChristmasFooterDecoration, ChristmasTree, SantaHat } from "@/components/shared/ChristmasIcons";
-import { CHRISTMAS_THEME_ENABLED } from "@/lib/seasonal-theme";
+import { NewYearFirework, NewYearFooterDecoration, NewYearSparkBadge } from "@/components/shared/NewYearIcons";
+import { useNewYearState } from "@/lib/use-new-year-state";
 import { OFFICIAL_EMAILS } from "@/lib/contact-emails";
 
 export function Footer() {
+  const { unlocked: isNewYear } = useNewYearState();
+
   return (
     <footer id="footer" className="relative overflow-hidden border-t border-[var(--color-border)] pt-14 sm:pt-[80px] pb-[30px]">
-      <ChristmasFooterDecoration />
+      {isNewYear ? <NewYearFooterDecoration /> : <ChristmasFooterDecoration />}
       <div className="relative z-[1] max-w-[1360px] mx-auto px-4 sm:px-10">
         <WhatsAppCard className="mb-12 sm:mb-[60px]" />
 
@@ -19,7 +24,9 @@ export function Footer() {
             <Link href="/" className="inline-flex items-center gap-[10px] font-archivo font-bold text-[19px]">
               <span className="relative inline-flex items-center justify-center">
                 <Image src="/logo-mark.png" alt="CollegeEvent logo" width={30} height={30} className="logo-mark w-[30px] h-[30px]" />
-                {CHRISTMAS_THEME_ENABLED && (
+                {isNewYear ? (
+                  <NewYearSparkBadge className="w-3.5 h-3.5 absolute -top-1.5 -right-2" />
+                ) : (
                   <SantaHat className="w-5 h-4 absolute -top-2.5 -right-2 rotate-12" />
                 )}
               </span>
@@ -28,7 +35,19 @@ export function Footer() {
             <p className="text-[var(--color-text-faint)] text-[14px] my-4 max-w-[280px] leading-[1.6]">
               Upcoming college fests, hackathons, and competitions across India.
             </p>
-            {CHRISTMAS_THEME_ENABLED && (
+            {isNewYear ? (
+              <div className="mt-3 inline-flex items-center gap-3 rounded-2xl border border-[var(--color-border-bright)] bg-[var(--color-card)] px-3.5 py-2 shadow-sm">
+                <NewYearFirework className="w-8 h-8 shrink-0" />
+                <div>
+                  <span className="block text-[12px] font-bold text-[var(--color-text-main)] leading-tight">
+                    New Year &rsquo;27 Edition
+                  </span>
+                  <span className="block text-[11px] text-[var(--color-text-faint)]">
+                    2027 Campus Season
+                  </span>
+                </div>
+              </div>
+            ) : (
               <div className="mt-3 flex items-center gap-3">
                 <ChristmasTree className="w-10 h-12 shrink-0" />
                 <span className="text-[12.5px] text-[var(--color-text-muted)] font-medium">
@@ -86,13 +105,11 @@ export function Footer() {
 
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center pt-[26px] border-t border-[var(--color-border)] text-[13px] text-[var(--color-text-faint)] gap-4">
           <span className="inline-flex items-center gap-2">
-            © 2026 CollegeEvent
-            {CHRISTMAS_THEME_ENABLED && (
-              <>
-                <span aria-hidden>·</span>
-                <span className="text-[var(--color-text-muted)] font-medium">Holiday Edition</span>
-              </>
-            )}
+            © {isNewYear ? "2027" : "2026"} CollegeEvent
+            <span aria-hidden>·</span>
+            <span className="text-[var(--color-text-muted)] font-medium">
+              {isNewYear ? "New Year Edition" : "Holiday Edition"}
+            </span>
           </span>
           <a href="mailto:contact@collegeevent.in" className="hover:text-[var(--color-text-main)] transition-colors break-all">
             contact@collegeevent.in
