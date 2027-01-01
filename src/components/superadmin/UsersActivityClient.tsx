@@ -583,7 +583,7 @@ export function UsersActivityClient({
             type="button"
             aria-pressed={card.isSelected}
             onClick={() => applyFilters(card.nextFilters)}
-            className={`w-full text-left rounded-2xl border p-4 sm:p-5 transition cursor-pointer ${
+            className={`w-full text-left rounded-2xl border p-4 sm:p-5 transition cursor-pointer last:col-span-2 sm:last:col-span-1 ${
               card.isSelected
                 ? "border-[var(--color-lime)] bg-[var(--color-lime)]/[0.06]"
                 : "border-sa-fg/10 bg-gradient-to-b from-sa-fg/[0.04] to-transparent hover:border-sa-fg/25"
@@ -700,8 +700,8 @@ export function UsersActivityClient({
         </p>
       ) : (
         <div className={`rounded-2xl border border-sa-fg/10 bg-sa-card/60 overflow-hidden transition-opacity ${filtering ? "opacity-60" : ""}`}>
-          {/* Desktop Table Header */}
-          <div className="hidden lg:grid lg:grid-cols-[minmax(0,2.2fr)_110px_130px_130px_170px_120px] gap-4 px-5 py-3 border-b border-sa-fg/10 text-[11.5px] font-bold uppercase tracking-wider text-sa-fg/45">
+          {/* Desktop Table Header (xl+ where sidebar + 6 columns fit comfortably) */}
+          <div className="hidden xl:grid xl:grid-cols-[minmax(260px,2.2fr)_116px_104px_112px_150px_118px] gap-4 px-5 py-3 border-b border-sa-fg/10 text-[11.5px] font-bold uppercase tracking-wider text-sa-fg/45">
             <span>User</span>
             <span>Activity</span>
             <span>Visits</span>
@@ -714,65 +714,86 @@ export function UsersActivityClient({
             {users.map((u) => (
               <li
                 key={u.id}
-                className="px-5 py-4 hover:bg-sa-fg/[0.02] transition-colors flex flex-col lg:grid lg:grid-cols-[minmax(0,2.2fr)_110px_130px_130px_170px_120px] gap-3 lg:gap-4 lg:items-center"
+                className="px-4 sm:px-5 py-4 hover:bg-sa-fg/[0.02] transition-colors flex flex-col xl:grid xl:grid-cols-[minmax(260px,2.2fr)_116px_104px_112px_150px_118px] gap-3.5 xl:gap-4 xl:items-center"
               >
                 {/* User Identity */}
-                <div className="min-w-0 flex items-center gap-3">
-                  <Monogram name={u.name} size={40} />
-                  <div className="min-w-0">
-                    <p className="font-semibold flex items-center gap-2 flex-wrap">
-                      <span className="truncate">{u.name}</span>
-                      <StatusBadge value={u.role} />
-                      {u.isOnline && <OnlineBadge />}
+                <div className="min-w-0 flex items-start sm:items-center justify-between gap-3">
+                  <div className="min-w-0 flex items-center gap-3 flex-1">
+                    <span className="shrink-0">
+                      <Monogram name={u.name} size={40} />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="font-semibold flex items-center gap-2 flex-wrap">
+                        <span className="truncate">{u.name}</span>
+                        <StatusBadge value={u.role} />
+                        {u.isOnline && <OnlineBadge />}
+                      </p>
+                      <p className="text-[13px] text-sa-fg/60 truncate">{u.email}</p>
+                      <p className="text-[11.5px] text-sa-fg/45 mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                        <span>{u.provider === "google" ? "Google" : "Email & password"}</span>
+                        <span aria-hidden>·</span>
+                        <span>{u.emailVerified ? "verified" : "not verified"}</span>
+                        <span aria-hidden>·</span>
+                        <span className="whitespace-nowrap">Joined {fmtDate(u.createdAt)}</span>
+                      </p>
+                    </div>
+                  </div>
+                  <div className="xl:hidden shrink-0">
+                    <ActivityBadge tier={u.tier} />
+                  </div>
+                </div>
+
+                {/* Activity Tier (Desktop table cell) */}
+                <div className="hidden xl:block">
+                  <ActivityBadge tier={u.tier} />
+                </div>
+
+                {/* Mobile/Tablet grouped metrics strip (< xl) */}
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 rounded-xl bg-sa-fg/[0.03] border border-sa-fg/10 p-3 xl:contents">
+                  {/* Visits (Total + 30d) */}
+                  <div className="text-[13px]">
+                    <span className="xl:hidden block text-[10.5px] font-bold uppercase tracking-wider text-sa-fg/40 mb-0.5">
+                      Visits
+                    </span>
+                    <p className="font-semibold tabular-nums">
+                      {u.totalVisits} {u.totalVisits === 1 ? "visit" : "visits"}
                     </p>
-                    <p className="text-[13px] text-sa-fg/60 truncate">{u.email}</p>
-                    <p className="text-[11.5px] text-sa-fg/40 mt-0.5">
-                      {u.provider === "google" ? "Google" : "Email & password"} ·{" "}
-                      {u.emailVerified ? "verified" : "not verified"} · Joined {fmtDate(u.createdAt)}
+                    <p className="text-[12px] text-sa-fg/45 tabular-nums">
+                      {u.visitsLast30d} in last 30d
+                    </p>
+                  </div>
+
+                  {/* Active Days (30d + Total) */}
+                  <div className="text-[13px]">
+                    <span className="xl:hidden block text-[10.5px] font-bold uppercase tracking-wider text-sa-fg/40 mb-0.5">
+                      Active Days
+                    </span>
+                    <p className="font-semibold tabular-nums">
+                      {u.activeDays30d} {u.activeDays30d === 1 ? "day" : "days"} (30d)
+                    </p>
+                    <p className="text-[12px] text-sa-fg/45 tabular-nums">
+                      {u.totalActiveDays} all-time
+                    </p>
+                  </div>
+
+                  {/* Last Active & First Visit */}
+                  <div className="text-[12.5px] col-span-2 sm:col-span-1">
+                    <span className="xl:hidden block text-[10.5px] font-bold uppercase tracking-wider text-sa-fg/40 mb-0.5">
+                      Last Active
+                    </span>
+                    <p className="text-sa-fg/85 font-medium">{fmtDateTime(u.lastVisitAt)}</p>
+                    <p className="text-[11.5px] text-sa-fg/40">
+                      First: {fmtDate(u.firstVisitAt)}
                     </p>
                   </div>
                 </div>
 
-                {/* Activity Tier */}
-                <div className="flex items-center gap-2 lg:block">
-                  <span className="lg:hidden text-[12px] text-sa-fg/45">Activity:</span>
-                  <ActivityBadge tier={u.tier} />
-                </div>
-
-                {/* Visits (Total + 30d) */}
-                <div className="text-[13px]">
-                  <p className="font-semibold tabular-nums">
-                    {u.totalVisits} {u.totalVisits === 1 ? "visit" : "visits"}
-                  </p>
-                  <p className="text-[12px] text-sa-fg/45 tabular-nums">
-                    {u.visitsLast30d} in last 30d
-                  </p>
-                </div>
-
-                {/* Active Days (30d + Total) */}
-                <div className="text-[13px]">
-                  <p className="font-semibold tabular-nums">
-                    {u.activeDays30d} {u.activeDays30d === 1 ? "day" : "days"} (30d)
-                  </p>
-                  <p className="text-[12px] text-sa-fg/45 tabular-nums">
-                    {u.totalActiveDays} all-time
-                  </p>
-                </div>
-
-                {/* Last Active & First Visit */}
-                <div className="text-[12.5px]">
-                  <p className="text-sa-fg/85 font-medium">{fmtDateTime(u.lastVisitAt)}</p>
-                  <p className="text-[11.5px] text-sa-fg/40">
-                    First: {fmtDate(u.firstVisitAt)}
-                  </p>
-                </div>
-
                 {/* Visit History Trigger */}
-                <div className="lg:text-right">
+                <div className="xl:text-right">
                   <button
                     type="button"
                     onClick={() => openHistory(u.id)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-sa-fg/15 text-[12.5px] font-semibold text-sa-fg/85 hover:text-sa-fg hover:bg-sa-fg/5 cursor-pointer"
+                    className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-sa-fg/15 text-[12.5px] font-semibold text-sa-fg/85 hover:text-sa-fg hover:bg-sa-fg/5 cursor-pointer"
                   >
                     <History className="w-3.5 h-3.5" aria-hidden />
                     Visit history
