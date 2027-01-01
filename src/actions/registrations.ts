@@ -817,7 +817,7 @@ export async function clearNotifications() {
 /**
  * Validates check-in ticket references from scanned QR code.
  */
-export async function verifyCheckInTicket(ticketIdentifier: string, verificationToken?: string) {
+export async function verifyCheckInTicket(ticketIdentifier: string, verificationToken?: string, expectedEventId?: string) {
   try {
     const user = await getCurrentUser();
     if (!user) {
@@ -861,6 +861,9 @@ export async function verifyCheckInTicket(ticketIdentifier: string, verification
     // Verify organizer permission
     if (!who.isSuper && ticket.event.organizerId !== who.ownerId) {
       return { error: "This ticket belongs to another organizer's event." };
+    }
+    if (expectedEventId && ticket.eventId !== expectedEventId) {
+      return { error: `Wrong event — this ticket is for "${ticket.event.title}".` };
     }
 
     let checkedInByName = "";
@@ -1042,7 +1045,8 @@ export type ScanResult = {
 export async function scanCheckIn(
   ticketIdentifier: string,
   verificationToken: string,
-  device: string = "Scanner"
+  device: string = "Scanner",
+  expectedEventId?: string
 ): Promise<ScanResult> {
   try {
     const user = await getCurrentUser();
@@ -1068,6 +1072,7 @@ export async function scanCheckIn(
         checkedIn: boolean;
         checkedInAt: Date | null;
         teamName: string | null;
+        eventId: string;
         eventTitle: string;
         eventSlug: string;
         organizerId: string;
@@ -1080,7 +1085,7 @@ export async function scanCheckIn(
       WITH t AS (
         SELECT tk.id, tk."registrationId", tk."ticketNumber", tk.status AS "ticketStatus",
                r.status::text AS "regStatus", r."checkedIn", r."checkedInAt", r."teamName",
-               e.title AS "eventTitle", e.slug AS "eventSlug", e."organizerId",
+               e.id AS "eventId", e.title AS "eventTitle", e.slug AS "eventSlug", e."organizerId",
                sp.college, sp."userId" AS "studentUserId", u.name AS "studentName"
         FROM "Ticket" tk
         JOIN "Registration" r ON r.id = tk."registrationId"
@@ -1108,6 +1113,7 @@ export async function scanCheckIn(
           AND r.status <> 'CANCELLED'
           AND t."ticketStatus" = 'ACTIVE'
           AND (${isSuper} OR t."organizerId" = ${who.ownerId})
+          AND (${expectedEventId ?? null}::text IS NULL OR t."eventId" = ${expectedEventId ?? null})
         RETURNING r.id, r."checkedInAt"
       ),
       used AS (
@@ -1116,7 +1122,7 @@ export async function scanCheckIn(
         RETURNING tk.id
       )
       SELECT t."ticketNumber", t."ticketStatus", t."regStatus", t."checkedIn", t."checkedInAt", t."teamName",
-             t."eventTitle", t."eventSlug", t."organizerId", t.college, t."studentUserId", t."studentName",
+             t."eventId", t."eventTitle", t."eventSlug", t."organizerId", t.college, t."studentUserId", t."studentName",
              (SELECT claim."checkedInAt" FROM claim) AS "claimedAt",
              (SELECT count(*) FROM used) AS "_used"
       FROM t
@@ -1131,6 +1137,13 @@ export async function scanCheckIn(
       eventTitle: ticket.eventTitle,
       teamName: ticket.teamName,
     };
+    if (expectedEventId && ticket.eventId !== expectedEventId) {
+      return {
+        state: "invalid",
+        message: `Wrong event — this ticket is for "${ticket.eventTitle}".`,
+        ...info,
+      };
+    }
     const alreadyUsed = (when: Date | null) => ({
       state: "used" as const,
       message: `Already checked in${when ? ` at ${when.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" })}` : ""}.`,

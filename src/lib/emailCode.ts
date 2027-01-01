@@ -1,6 +1,6 @@
 import { createHmac, randomInt, timingSafeEqual } from "crypto";
 import { prisma } from "@/lib/prisma";
-import { sendEmail, sendSignupCodeEmail } from "@/lib/email";
+import { sendSignupCodeEmail } from "@/lib/email";
 
 // One-time 4-digit email codes, kept in the (otherwise unused) OtpVerification table under the key "email:<address>".
 // Only an HMAC of the code is stored. A code lives 10 minutes, works once, and allows 5 guesses.
@@ -13,17 +13,55 @@ const digest = (email: string, code: string) =>
   createHmac("sha256", process.env.BETTER_AUTH_SECRET ?? "").update(`${keyOf(email)}:${code}`).digest("hex");
 
 /** Creates a fresh code (replacing any earlier one) and emails it. Returns an error message instead of throwing. */
-export async function sendEmailCode(email: string): Promise<{ error?: string; resendAfterSec?: number }> {
+export async function sendEmailCode(
+  email: string,
+  ipKey?: string
+): Promise<{ error?: string; resendAfterSec?: number }> {
   const key = keyOf(email);
-  const last = await prisma.otpVerification.findFirst({ where: { phone: key }, orderBy: { createdAt: "desc" }, select: { createdAt: true } });
-  if (last && Date.now() - last.createdAt.getTime() < RESEND_AFTER_MS) {
-    const wait = Math.ceil((RESEND_AFTER_MS - (Date.now() - last.createdAt.getTime())) / 1000);
+  const now = Date.now();
+  const oneHourAgo = new Date(now - 3600_000);
+
+  // Batch pre-checks in parallel (1 DB round-trip instead of 4 sequential ones)
+  const [existingUser, ipCount, last] = await Promise.all([
+    prisma.user.findUnique({ where: { email }, select: { id: true } }),
+    ipKey
+      ? prisma.otpVerification.count({ where: { phone: ipKey, createdAt: { gte: oneHourAgo } } })
+      : Promise.resolve(0),
+    prisma.otpVerification.findFirst({
+      where: { phone: key },
+      orderBy: { createdAt: "desc" },
+      select: { createdAt: true },
+    }),
+  ]);
+
+  if (existingUser) {
+    return { error: "An account with this email already exists" };
+  }
+  if (ipKey && ipCount >= 10) {
+    return { error: "Too many code requests from this network. Please try again in an hour." };
+  }
+  if (last && now - last.createdAt.getTime() < RESEND_AFTER_MS) {
+    const wait = Math.ceil((RESEND_AFTER_MS - (now - last.createdAt.getTime())) / 1000);
     return { error: `Please wait ${wait}s before asking for another code.`, resendAfterSec: wait };
   }
 
   const code = String(randomInt(0, 10000)).padStart(4, "0");
-  await prisma.otpVerification.deleteMany({ where: { phone: key } }); // a new code kills the old one
-  await prisma.otpVerification.create({ data: { phone: key, code: digest(email, code), expiresAt: new Date(Date.now() + TTL_MS) } });
+
+  // Single transaction for DB writes + expired IP cleanup (1 DB round-trip instead of 3)
+  await prisma.$transaction([
+    prisma.otpVerification.deleteMany({ where: { phone: key } }),
+    prisma.otpVerification.create({
+      data: { phone: key, code: digest(email, code), expiresAt: new Date(now + TTL_MS) },
+    }),
+    ...(ipKey
+      ? [
+          prisma.otpVerification.deleteMany({ where: { phone: ipKey, createdAt: { lt: oneHourAgo } } }),
+          prisma.otpVerification.create({
+            data: { phone: ipKey, code: "-", expiresAt: new Date(now + 3600_000) },
+          }),
+        ]
+      : []),
+  ]);
 
   const sent = await sendSignupCodeEmail(email.trim(), code);
   if (!sent.success) {
@@ -68,14 +106,16 @@ export async function verifyAndMarkEmail(email: string, code: string): Promise<{
   const res = await consumeEmailCode(email, code);
   if (!res.ok) return res;
   const vKey = verifiedKeyOf(email);
-  await prisma.otpVerification.deleteMany({ where: { phone: vKey } });
-  await prisma.otpVerification.create({
-    data: {
-      phone: vKey,
-      code: digest(vKey, "verified"),
-      expiresAt: new Date(Date.now() + VERIFIED_TTL_MS),
-    },
-  });
+  await prisma.$transaction([
+    prisma.otpVerification.deleteMany({ where: { phone: vKey } }),
+    prisma.otpVerification.create({
+      data: {
+        phone: vKey,
+        code: digest(vKey, "verified"),
+        expiresAt: new Date(Date.now() + VERIFIED_TTL_MS),
+      },
+    }),
+  ]);
   return { ok: true };
 }
 

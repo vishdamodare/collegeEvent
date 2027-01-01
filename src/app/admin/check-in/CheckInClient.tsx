@@ -13,10 +13,19 @@ import { toast } from "sonner";
 import { cn } from "@/utils/cn";
 
 interface CheckInClientProps {
+  events: Array<{
+    id: string;
+    title: string;
+    dateISO: string;
+    totalRegistered: number;
+    checkedIn: number;
+  }>;
+  initialEventId?: string;
   demoTickets: Array<{
     ticketNumber: string;
     token: string;
     studentName: string;
+    eventId: string;
     eventName: string;
     teamName: string;
   }>;
@@ -157,8 +166,9 @@ function PhaseIcon({ phase, className }: { phase: keyof typeof PHASE_STYLE; clas
   return <XCircle className={className} />;
 }
 
-export function CheckInClient({ demoTickets }: CheckInClientProps) {
+export function CheckInClient({ events, initialEventId = "", demoTickets }: CheckInClientProps) {
   const mounted = useSyncExternalStore(subscribeNoop, () => true, () => false);
+  const [selectedEventId, setSelectedEventId] = useState(initialEventId);
   const [activeTab, setActiveTab] = useState<"camera" | "upload" | "manual">("camera");
   const [ticketSearch, setTicketSearch] = useState("");
   const [tokenSearch, setTokenSearch] = useState("");
@@ -218,7 +228,7 @@ export function CheckInClient({ demoTickets }: CheckInClientProps) {
     try { navigator.vibrate?.(30); } catch {}
 
     const device = navigator.userAgent.includes("Mobile") ? "Mobile Scanner" : "Desktop Terminal";
-    const result = await scanCheckIn(payload.identifier, payload.token, device);
+    const result = await scanCheckIn(payload.identifier, payload.token, device, selectedEventId || undefined);
     const next = { phase: result.state, result } as const;
     setScan(next);
     setLastScan(next);
@@ -233,7 +243,7 @@ export function CheckInClient({ demoTickets }: CheckInClientProps) {
       setScan({ phase: "idle" });
       busyRef.current = false;
     }, RESULT_MS[result.state]);
-  }, []);
+  }, [selectedEventId]);
 
   useEffect(() => () => window.clearTimeout(resetTimer.current), []);
 
@@ -250,7 +260,7 @@ export function CheckInClient({ demoTickets }: CheckInClientProps) {
     setLastScan(null);
 
     try {
-      const res = await verifyCheckInTicket(ticketNum, token);
+      const res = await verifyCheckInTicket(ticketNum, token, selectedEventId || undefined);
       setIsVerifying(false);
 
       if (!res.success) {
@@ -466,8 +476,64 @@ export function CheckInClient({ demoTickets }: CheckInClientProps) {
 
   if (!mounted) return null;
 
+  const activeEvent = events.find((e) => e.id === selectedEventId) ?? null;
+  const filteredDemoTickets = selectedEventId
+    ? demoTickets.filter((t) => t.eventId === selectedEventId)
+    : demoTickets;
+  const checkInPct =
+    activeEvent && activeEvent.totalRegistered > 0
+      ? Math.round((activeEvent.checkedIn / activeEvent.totalRegistered) * 100)
+      : 0;
+
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-[0.8fr_1.2fr] gap-8 items-start relative">
+    <div className="space-y-6">
+      {/* Event-wise Check-In Filter Bar */}
+      {events.length > 0 && (
+        <div className="rounded-2xl bg-[var(--desk-raised)] border border-[var(--desk-line)] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="min-w-0 flex-1 space-y-1.5">
+            <label htmlFor="checkin-event-select" className="block text-[11.5px] font-bold uppercase tracking-wider text-[var(--ink-3)]">
+              Check-in scope
+            </label>
+            <select
+              id="checkin-event-select"
+              value={selectedEventId}
+              onChange={(e) => {
+                setSelectedEventId(e.target.value);
+                setScannedDetails(null);
+                setErrorMsg(null);
+                setLastScan(null);
+              }}
+              className="w-full sm:max-w-md px-3.5 py-2.5 rounded-xl bg-[var(--desk-inset)] border border-[var(--desk-line)] text-[var(--ink)] text-sm font-semibold outline-none focus:border-[var(--color-lime)] cursor-pointer"
+            >
+              <option value="">All your events (any valid ticket)</option>
+              {events.map((ev) => (
+                <option key={ev.id} value={ev.id}>
+                  {ev.title} ({ev.checkedIn}/{ev.totalRegistered} checked in)
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {activeEvent && (
+            <div className="sm:w-56 shrink-0 space-y-1.5">
+              <div className="flex items-center justify-between text-xs font-semibold">
+                <span className="text-[var(--ink-3)]">Event check-ins</span>
+                <span className="text-[var(--ink)] tabular-nums">
+                  {activeEvent.checkedIn} / {activeEvent.totalRegistered} ({checkInPct}%)
+                </span>
+              </div>
+              <div className="h-2 rounded-full bg-[var(--desk-inset)] overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-[var(--color-lime)] transition-all duration-300"
+                  style={{ width: `${checkInPct}%` }}
+                />
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 lg:grid-cols-[0.8fr_1.2fr] gap-8 items-start relative">
       
       {/* Scanner Control Panel */}
       <div className="space-y-6 bg-card border border-border rounded-2xl p-5 md:p-6 shadow-xl">
@@ -650,13 +716,13 @@ export function CheckInClient({ demoTickets }: CheckInClientProps) {
         )}
 
         {/* Demo Fast-Scan Shortcuts: dev only. One tap performs a real check-in, so never show it in production. */}
-        {process.env.NODE_ENV !== "production" && demoTickets.length > 0 && (
+        {process.env.NODE_ENV !== "production" && filteredDemoTickets.length > 0 && (
           <div className="border-t border-border/50 pt-4">
             <p className="text-[11px] font-bold text-text-faint uppercase tracking-wider mb-2">
               Recent tickets (tap to look up):
             </p>
             <div className="flex flex-wrap gap-2">
-              {demoTickets.slice(0, 4).map(t => (
+              {filteredDemoTickets.slice(0, 4).map(t => (
                 <button
                   key={t.ticketNumber}
                   onClick={() => handleDemoScan(t.ticketNumber, t.token)}
@@ -791,6 +857,7 @@ export function CheckInClient({ demoTickets }: CheckInClientProps) {
           </div>
         )}
       </div>
+    </div>
     </div>
   );
 }

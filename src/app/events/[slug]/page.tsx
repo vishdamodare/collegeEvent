@@ -241,6 +241,11 @@ function toPublicDetails(raw: unknown, isRegistered: boolean): PublicEventDetail
       email: d.contact?.coordinatorEmail || "",
       phone: d.contact?.coordinatorPhone || "",
     },
+    contacts: Array.isArray((d.contact as unknown as { contacts?: { name?: string; email?: string; phone?: string }[] } | undefined)?.contacts)
+      ? ((d.contact as unknown as { contacts: { name?: string; email?: string; phone?: string }[] }).contacts)
+          .map((c) => ({ name: c?.name || "", email: c?.email || "", phone: c?.phone || "" }))
+          .filter((c) => c.name || c.email || c.phone)
+      : undefined,
     sponsors: (d.sponsors || [])
       .filter((s) => s?.name && s.visibility !== false)
       .map((s) => ({ name: s.name, category: s.category, logoUrl: s.logoUrl || "", websiteUrl: s.websiteUrl || "" })),

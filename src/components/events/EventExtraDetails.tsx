@@ -50,6 +50,7 @@ export interface PublicEventDetails {
   prizes: { title: string; cashPrize?: number; goodies?: string; description?: string }[];
   faqs: { question: string; answer: string }[];
   contact: { name: string; email: string; phone: string };
+  contacts?: { name: string; email: string; phone: string }[];
   sponsors: { name: string; category: string; logoUrl: string; websiteUrl: string }[];
   links: { promoVideo: string; brochure: string; rulebook: string };
 }
@@ -481,7 +482,13 @@ export function EventFaqsSection({ faqs }: { faqs: PublicEventDetails["faqs"] })
 
 export function EventSponsorsAndContactSection({ details: d }: { details: PublicEventDetails }) {
   const hasSponsors = d.sponsors.length > 0;
-  const hasContact = Boolean(d.contact.name || d.contact.email || d.contact.phone);
+  const contactList =
+    d.contacts && d.contacts.length > 0
+      ? d.contacts
+      : d.contact.name || d.contact.email || d.contact.phone
+        ? [d.contact]
+        : [];
+  const hasContact = contactList.length > 0;
   if (!hasSponsors && !hasContact) return null;
 
   return (
@@ -519,42 +526,46 @@ export function EventSponsorsAndContactSection({ details: d }: { details: Public
 
       {hasContact && (
         <section className="space-y-3">
-          <AccentHeading title="Event Coordinator" />
-          <div className={`${card} text-[13px] space-y-3`}>
-            {d.contact.name && (
-              <div className="flex items-center gap-3">
-                <span className="w-9 h-9 rounded-xl shrink-0 flex items-center justify-center bg-[color-mix(in_srgb,var(--color-lime)_12%,var(--color-bg-elevated))] border border-[color-mix(in_srgb,var(--color-lime)_22%,transparent)] text-[var(--color-lime)] font-bold text-xs uppercase">
-                  {d.contact.name.trim().slice(0, 2)}
-                </span>
-                <p className="font-bold text-text-main text-sm break-words">{d.contact.name}</p>
-              </div>
-            )}
-            <div className="flex flex-wrap gap-2">
-              {d.contact.email && (
-                <a
-                  href={`mailto:${d.contact.email}`}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--color-bg-elevated)] border border-border text-xs font-semibold text-text-main hover:border-[var(--color-lime)] hover:text-[var(--color-lime)] transition-colors break-all"
-                >
-                  <Mail className="w-3.5 h-3.5 text-[var(--color-lime)] shrink-0" aria-hidden />
-                  {d.contact.email}
-                </a>
-              )}
-              {d.contact.phone &&
-                d.contact.phone
-                  .split(/[\/,]/)
-                  .map((p) => p.trim())
-                  .filter(Boolean)
-                  .map((phone) => (
+          <AccentHeading title={contactList.length > 1 ? "Event Coordinators" : "Event Coordinator"} />
+          <div className="space-y-3">
+            {contactList.map((c, idx) => (
+              <div key={idx} className={`${card} text-[13px] space-y-3`}>
+                {c.name && (
+                  <div className="flex items-center gap-3">
+                    <span className="w-9 h-9 rounded-xl shrink-0 flex items-center justify-center bg-[color-mix(in_srgb,var(--color-lime)_12%,var(--color-bg-elevated))] border border-[color-mix(in_srgb,var(--color-lime)_22%,transparent)] text-[var(--color-lime)] font-bold text-xs uppercase">
+                      {c.name.trim().slice(0, 2)}
+                    </span>
+                    <p className="font-bold text-text-main text-sm break-words">{c.name}</p>
+                  </div>
+                )}
+                <div className="flex flex-wrap gap-2">
+                  {c.email && (
                     <a
-                      key={phone}
-                      href={`tel:${phone.replace(/\s+/g, "")}`}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--color-bg-elevated)] border border-border text-xs font-semibold text-text-main hover:border-[var(--color-lime)] hover:text-[var(--color-lime)] transition-colors"
+                      href={`mailto:${c.email}`}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--color-bg-elevated)] border border-border text-xs font-semibold text-text-main hover:border-[var(--color-lime)] hover:text-[var(--color-lime)] transition-colors break-all"
                     >
-                      <Phone className="w-3.5 h-3.5 text-[var(--color-lime)] shrink-0" aria-hidden />
-                      {phone}
+                      <Mail className="w-3.5 h-3.5 text-[var(--color-lime)] shrink-0" aria-hidden />
+                      {c.email}
                     </a>
-                  ))}
-            </div>
+                  )}
+                  {c.phone &&
+                    c.phone
+                      .split(/[\/,]/)
+                      .map((p) => p.trim())
+                      .filter(Boolean)
+                      .map((phone) => (
+                        <a
+                          key={phone}
+                          href={`tel:${phone.replace(/\s+/g, "")}`}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--color-bg-elevated)] border border-border text-xs font-semibold text-text-main hover:border-[var(--color-lime)] hover:text-[var(--color-lime)] transition-colors"
+                        >
+                          <Phone className="w-3.5 h-3.5 text-[var(--color-lime)] shrink-0" aria-hidden />
+                          {phone}
+                        </a>
+                      ))}
+                </div>
+              </div>
+            ))}
           </div>
         </section>
       )}

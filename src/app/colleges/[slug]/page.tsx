@@ -120,7 +120,13 @@ export default async function CollegeDetailPage({ params }: CollegePageProps) {
   // Only organizers who actually run events are listed as the team (no demo/placeholder accounts)
   const team = campusOrgs
     .filter((org) => org.user.events.some((e) => e.status === "PUBLISHED" || e.status === "COMPLETED" || (e.status === "ARCHIVED" && e.images.length > 0)))
-    .map((org) => ({ name: org.user.name, role: org.position, img: org.user.image }));
+    .map((org) => ({
+      name: org.user.name,
+      role: org.position,
+      department: org.department,
+      verified: org.verificationStatus === "APPROVED",
+      img: org.user.image,
+    }));
 
   // Gallery images from events
   const seen = new Set<string>();
@@ -165,7 +171,9 @@ export default async function CollegeDetailPage({ params }: CollegePageProps) {
     : (campus.brand?.credentials ?? []);
   const logo = cms.pageLogo || campus.logo;
   const heroImg = cms.pageHero || campus.img;
-  const site = normalizeWebsite(cms.website) ?? campus.site;
+  const rawCmsSite = normalizeWebsite(cms.website);
+  const isThirdPartyPlatform = rawCmsSite && /\b(unstop\.com|devfolio\.co|lu\.ma|eventbrite\.|konfhub\.com|townscript\.com)\b/i.test(rawCmsSite);
+  const site = (isThirdPartyPlatform ? undefined : rawCmsSite) ?? campus.site;
   const tagline = cms.pageTagline || `Fests, hackathons and competitions${campus.area ? ` from ${campus.area}` : ""}. Find what is on, then register free.`;
   const about = cms.description || `${collegeName} hosts its fests, technical events and competitions on CollegeEvent. Browse the schedule, pick an event and register in a minute.`;
   const upcoming = [...upcomingEvents].sort((a, b) => +new Date(a.date) - +new Date(b.date));
@@ -177,13 +185,13 @@ export default async function CollegeDetailPage({ params }: CollegePageProps) {
   const mapQuery = encodeURIComponent([campus.name, campus.area].filter(Boolean).join(", "));
 
   const nav: [string, string][] = [
-    ["About", "#about"],
     ["Events", "#events"],
+    ["About", "#about"],
     ...(gallery.length ? ([["Gallery", "#gallery"]] as [string, string][]) : []),
     ...(team.length ? ([["Team", "#team"]] as [string, string][]) : []),
     ["Contact", "#contact"],
   ];
-  const btn = "inline-flex items-center justify-center gap-2 rounded-md px-5 py-3 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2";
+  const btn = "inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold transition-all focus-visible:outline-2 focus-visible:outline-offset-2";
 
   return (
     <div
@@ -193,111 +201,130 @@ export default async function CollegeDetailPage({ params }: CollegePageProps) {
       <JsonLd data={ld} />
       {campus.slug === "atharva-university" && <Project50Celebration />}
 
-      {/* Header */}
-      <header className="sticky top-0 z-30 border-b border-[color:var(--c-line)] bg-[color-mix(in_srgb,var(--c-bg)_92%,transparent)] backdrop-blur">
-        <div className="max-w-7xl mx-auto px-4 md:px-8 py-3 flex flex-wrap items-center gap-x-6 gap-y-2">
-          <a href="#top" className="flex items-center gap-3 min-w-0 flex-1 md:flex-none">
-            <span className="relative w-12 h-12 sm:w-14 sm:h-14 shrink-0 rounded-lg bg-white overflow-hidden">
-              {logo ? (
-                <Image src={logo} alt={`${collegeName} logo`} fill className="object-contain p-0.5" sizes="56px" priority />
-              ) : (
-                <span className="w-12 h-12 rounded-lg bg-[var(--a)] text-white flex items-center justify-center text-xl font-anton">{campus.short.charAt(0)}</span>
-              )}
-            </span>
-            <span className="min-w-0">
-              <span className="block font-anton text-base sm:text-lg leading-tight truncate">{collegeName}</span>
-              {campus.area && <span className="block text-xs text-[color:var(--c-faint)]">{campus.area}</span>}
-            </span>
-          </a>
-          <nav aria-label="College sections" className="order-3 md:order-none w-full md:w-auto md:ml-auto flex items-center gap-6 overflow-x-auto whitespace-nowrap py-1 text-sm font-medium text-[color:var(--c-muted)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      {/* Clean Single-Row Sticky Header */}
+      <header className="sticky top-0 z-30 border-b border-[color:var(--c-line)] bg-[color-mix(in_srgb,var(--c-bg)_92%,transparent)] backdrop-blur-md">
+        <div className="max-w-6xl mx-auto px-4 sm:px-8 h-16 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+            <Link
+              href="/colleges"
+              aria-label="Back to all colleges"
+              className="w-9 h-9 shrink-0 rounded-full border border-[color:var(--c-line)] bg-[color:var(--c-card)] flex items-center justify-center text-[color:var(--c-muted)] hover:text-[var(--dt)] hover:border-[var(--d)] transition-colors"
+            >
+              <ArrowLeft className="w-4 h-4" />
+            </Link>
+            <a href="#top" className="flex items-center gap-2.5 min-w-0">
+              <span className="relative w-9 h-9 shrink-0 rounded-xl bg-white border border-[color:var(--c-line)] overflow-hidden">
+                {logo ? (
+                  <Image src={logo} alt={`${collegeName} logo`} fill className="object-contain p-1" sizes="36px" priority />
+                ) : (
+                  <span className="w-9 h-9 bg-[var(--a)] text-white flex items-center justify-center text-sm font-anton">{campus.short.charAt(0)}</span>
+                )}
+              </span>
+              <span className="min-w-0">
+                <span className="block font-bold text-sm sm:text-[15px] leading-tight truncate">{campus.short || collegeName}</span>
+                {campus.area && <span className="hidden sm:block text-[11px] text-[color:var(--c-faint)] truncate">{campus.area}</span>}
+              </span>
+            </a>
+          </div>
+
+          <nav aria-label="College sections" className="hidden md:flex items-center gap-6 text-sm font-medium text-[color:var(--c-muted)]">
             {nav.map(([label, href]) => (
-              <a key={href} href={href} className="hover:text-[var(--dt)]">{label}</a>
+              <a key={href} href={href} className="hover:text-[var(--dt)] transition-colors">{label}</a>
             ))}
           </nav>
-          {upcoming.length > 0 && (
-            <a href="#events" className={`${btn} max-md:hidden bg-[var(--d)] text-white hover:brightness-110 py-2`}>
-              Register for an event
-            </a>
-          )}
-          <ThemeToggle />
+
+          <div className="flex items-center gap-2 shrink-0">
+            {upcoming.length > 0 && (
+              <a href="#events" className={`${btn} hidden sm:inline-flex bg-[var(--d)] text-white hover:brightness-110 !py-2 !px-4 !text-xs`}>
+                Explore Events
+              </a>
+            )}
+            <ThemeToggle />
+          </div>
         </div>
       </header>
 
       <main id="top">
-        <div className="max-w-7xl mx-auto px-4 md:px-8 pt-4">
-          <Link href="/colleges" className="group inline-flex items-center gap-2 rounded-full border border-[color:var(--c-line2)] bg-[color:var(--c-soft)] pl-3 pr-4 h-9 text-sm font-semibold text-[color:var(--c-fg)] transition-colors hover:border-[var(--d)] hover:text-[var(--dt)] active:scale-95">
-            <ArrowLeft className="w-4 h-4 transition-transform group-hover:-translate-x-0.5" /> All colleges
-          </Link>
-        </div>
-        {/* Hero */}
-        <section className="relative">
-          <div className="max-w-7xl mx-auto grid lg:grid-cols-[1fr_1.05fr]">
-            <div className="px-4 md:px-8 pt-8 pb-8 lg:py-20 flex flex-col justify-center order-2 lg:order-1">
-              {organizer.verificationStatus === "APPROVED" && (
-                <p className="inline-flex items-center gap-1.5 text-sm font-medium text-[var(--dt)] mb-5">
-                  <BadgeCheck className="w-4 h-4" /> Verified campus on CollegeEvent
-                </p>
-              )}
-              <h1 className="font-anton text-[clamp(40px,6vw,84px)] leading-[0.95] tracking-tight">{collegeName}</h1>
-              <p className="mt-5 max-w-[46ch] text-lg leading-relaxed text-[color:var(--c-muted)]">
-                {tagline}
-              </p>
-              <div className="mt-8 flex flex-col sm:flex-row sm:flex-wrap gap-3 [&>a]:w-full sm:[&>a]:w-auto">
-                <a href="#events" className={`${btn} bg-[var(--d)] text-white hover:brightness-110`}>
-                  {upcoming.length === 0 && showcaseEvents.length > 0 ? "See events hosted here" : "See upcoming events"}
-                </a>
-                {site && (
-                  <a href={site} target="_blank" rel="noopener noreferrer" className={`${btn} border border-[color:var(--c-line2)] hover:border-[var(--d)] hover:text-[var(--dt)]`}>
-                    Visit {siteHost} <ArrowUpRight className="w-4 h-4" />
-                  </a>
+        {/* Clean Balanced Hero */}
+        <section className="max-w-6xl mx-auto px-4 sm:px-8 pt-6 pb-10 sm:pt-10 sm:pb-14">
+          <div className="grid grid-cols-1 lg:grid-cols-[1.1fr_0.9fr] gap-6 lg:gap-10 items-center">
+            <div className="min-w-0 order-2 lg:order-1">
+              <div className="flex flex-wrap items-center gap-2 mb-3.5">
+                {organizer.verificationStatus === "APPROVED" && (
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-[color:var(--c-line2)] bg-[color:var(--c-card)] px-3 py-1 text-xs font-semibold text-[var(--dt)]">
+                    <BadgeCheck className="w-3.5 h-3.5" /> Verified Campus
+                  </span>
+                )}
+                {campus.area && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[color:var(--c-soft)] px-3 py-1 text-xs font-medium text-[color:var(--c-muted)]">
+                    <MapPin className="w-3.5 h-3.5 text-[var(--dt)]" /> {campus.area}
+                  </span>
                 )}
               </div>
-              <dl className="mt-8 lg:mt-12 grid grid-cols-2 sm:flex sm:flex-wrap gap-3 sm:gap-x-10 sm:gap-y-4">
+
+              <h1 className="font-anton text-[28px] sm:text-[38px] lg:text-[46px] leading-[1.06] tracking-tight text-balance">
+                {collegeName}
+              </h1>
+              <p className="mt-3.5 max-w-[50ch] text-[15px] sm:text-[16.5px] leading-relaxed text-[color:var(--c-muted)]">
+                {tagline}
+              </p>
+
+              <div className="mt-6 flex flex-col sm:flex-row sm:flex-wrap gap-3">
+                <a href="#events" className={`${btn} bg-[var(--d)] text-white hover:brightness-110 w-full sm:w-auto`}>
+                  {upcoming.length === 0 && showcaseEvents.length > 0 ? "See events hosted here" : "See upcoming events"}
+                </a>
+              </div>
+
+              <dl className="mt-7 grid grid-cols-2 sm:flex sm:flex-wrap gap-2.5 sm:gap-3">
                 {[
                   upcoming.length === 0 && showcaseEvents.length > 0
                     ? { label: "Events hosted", value: showcaseEvents.length, show: true }
                     : { label: "Live events", value: upcoming.length, show: true },
-                  { label: "Event categories", value: categoryCount, show: categoryCount > 1 },
+                  { label: "Categories", value: categoryCount, show: categoryCount > 1 },
                   { label: "Past events", value: pastEvents.length, show: pastEvents.length > 0 },
                   { label: "Registrations", value: totalRegistrations, show: totalRegistrations >= 25 },
                 ]
                   .filter((x) => x.show)
                   .map((x) => (
-                    <div key={x.label} className="max-sm:rounded-xl max-sm:border max-sm:border-[color:var(--c-line)] max-sm:bg-[color:var(--c-card)] max-sm:px-4 max-sm:py-3">
-                      <dt className="text-[13px] sm:text-sm text-[color:var(--c-faint)]">{x.label}</dt>
-                      <dd className="font-anton text-3xl sm:text-4xl leading-none mt-1">{x.value}</dd>
+                    <div key={x.label} className="rounded-2xl border border-[color:var(--c-line)] bg-[color:var(--c-card)] px-4 py-2.5 min-w-[110px]">
+                      <dt className="text-[11.5px] font-medium text-[color:var(--c-faint)]">{x.label}</dt>
+                      <dd className="font-anton text-2xl sm:text-[26px] leading-none mt-1 tabular-nums">{x.value}</dd>
                     </div>
                   ))}
               </dl>
             </div>
 
-            <div className="relative order-1 lg:order-2 lg:py-12 lg:pr-8">
-              {/* Photo: its own box on mobile, fills the column on desktop */}
-              <div className="relative h-[240px] sm:h-[340px] lg:h-full lg:min-h-[560px] lg:rounded-[32px] overflow-hidden bg-[color:var(--c-thumb)]">
+            <div className="order-1 lg:order-2 space-y-3">
+              <div className="relative aspect-[16/10] sm:aspect-[16/9] lg:aspect-[4/3] rounded-3xl overflow-hidden bg-[color:var(--c-thumb)] border border-[color:var(--c-line)] shadow-sm">
                 {heroImg ? (
-                  <Image src={heroImg} alt={`${collegeName} campus`} fill priority sizes="(min-width:1024px) 55vw, 100vw" className="object-cover" />
+                  <Image src={heroImg} alt={`${collegeName} campus`} fill priority sizes="(min-width:1024px) 45vw, 100vw" className="object-cover" />
                 ) : (
-                  <div className="absolute inset-0 bg-[var(--a)]/15" />
+                  <div className="absolute inset-0 bg-gradient-to-br from-[var(--a)]/20 via-[color:var(--c-soft)] to-transparent flex items-center justify-center">
+                    <span className="font-anton text-4xl text-[var(--dt)]/40">{campus.short}</span>
+                  </div>
                 )}
                 {!cms.pageHero && campus.credit && (
-                  <a href={campus.credit.url} target="_blank" rel="noopener noreferrer" className="absolute top-3 right-4 text-[10px] text-white/80 hover:text-white [text-shadow:0_1px_2px_rgba(0,0,0,.8)]">
+                  <a href={campus.credit.url} target="_blank" rel="noopener noreferrer" className="absolute bottom-2.5 right-3 rounded-md bg-black/55 px-2 py-0.5 text-[10px] text-white/85 hover:text-white">
                     {campus.credit.text}
                   </a>
                 )}
               </div>
+
               {next && (
                 <Link
                   href={`/events/${next.slug}`}
-                  className="relative z-10 -mt-6 mx-4 sm:mx-8 lg:mx-0 lg:mt-0 lg:absolute lg:right-14 lg:bottom-[72px] lg:w-[340px] rounded-xl bg-[color:var(--c-card)] p-2.5 sm:p-4 shadow-[0_18px_50px_-12px_rgba(35,35,43,.45)] border border-[color:var(--c-line)] flex gap-3 sm:gap-4 items-center group"
+                  className="rounded-2xl bg-[color:var(--c-card)] p-3.5 border border-[color:var(--c-line)] hover:border-[var(--d)] transition-colors flex gap-3.5 items-center group shadow-sm"
                 >
-                  <span className="shrink-0 w-12 sm:w-16 rounded-lg bg-[var(--a)] text-white text-center py-1.5 sm:py-2">
-                    <span className="block text-xs font-medium">{fmt(next.date, { month: "short" })}</span>
-                    <span className="block font-anton text-2xl sm:text-3xl leading-none">{fmt(next.date, { day: "numeric" })}</span>
+                  <span className="shrink-0 w-12 rounded-xl bg-[var(--a)] text-white text-center py-1.5">
+                    <span className="block text-[10.5px] font-bold uppercase">{fmt(next.date, { month: "short" })}</span>
+                    <span className="block font-anton text-xl leading-none mt-0.5">{fmt(next.date, { day: "numeric" })}</span>
                   </span>
-                  <span className="min-w-0">
-                    <span className="block text-[11px] sm:text-xs text-[color:var(--c-faint)]">Next at {campus.short}</span>
-                    <span className="block text-sm sm:text-base font-bold leading-snug line-clamp-2 group-hover:text-[var(--dt)]">{next.title}</span>
-                    <span className="hidden sm:block text-xs text-[var(--dt)] font-semibold mt-1">Register free</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[11px] font-semibold uppercase tracking-wider text-[color:var(--c-faint)]">Next at {campus.short}</span>
+                    <span className="block text-sm font-bold leading-snug truncate group-hover:text-[var(--dt)] transition-colors">{next.title}</span>
+                  </span>
+                  <span className="shrink-0 text-xs font-bold text-[var(--dt)] inline-flex items-center gap-1">
+                    View <ArrowUpRight className="w-3.5 h-3.5" />
                   </span>
                 </Link>
               )}
@@ -305,39 +332,19 @@ export default async function CollegeDetailPage({ params }: CollegePageProps) {
           </div>
         </section>
 
-        {/* Credentials */}
-        {credentials.length > 0 && (
-          <section aria-label="Accreditation" className="bg-[color:var(--c-tint)] border-y border-[color:var(--c-tintline)]">
-            <div className="max-w-7xl mx-auto px-4 md:px-8 py-4 sm:py-6 flex gap-3 overflow-x-auto snap-x scroll-px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:grid sm:grid-cols-3 sm:gap-6 sm:overflow-visible">
-              {credentials.map(([a, b]) => (
-                <div key={a} className="flex items-center gap-2.5 sm:gap-3 shrink-0 snap-start max-sm:rounded-xl max-sm:border max-sm:border-[color:var(--c-tintline)] max-sm:bg-[color:var(--c-card)] max-sm:px-3.5 max-sm:py-2.5">
-                  <BadgeCheck className="w-6 h-6 sm:w-8 sm:h-8 text-[var(--a)] shrink-0" aria-hidden="true" />
-                  <p><span className="block font-anton text-[15px] sm:text-lg leading-tight whitespace-nowrap">{a}</span><span className="block text-xs sm:text-sm text-[color:var(--c-faint)] whitespace-nowrap">{b}</span></p>
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
-
-        {/* About */}
-        <section id="about" className="scroll-mt-20 max-w-7xl mx-auto px-4 md:px-8 py-10 md:py-16 grid md:grid-cols-[1fr_1.2fr] gap-8 md:gap-16">
-          <h2 className="font-anton text-[clamp(28px,3.4vw,44px)] leading-tight">What is happening at {campus.short}</h2>
-          <p className="text-lg leading-relaxed text-[color:var(--c-muted)] max-w-[62ch]">
-            {about}
-          </p>
-        </section>
-
         {/* Events */}
         <section id="events" className="scroll-mt-20 bg-[color:var(--c-soft)] border-y border-[color:var(--c-line)]">
-          <div className="max-w-7xl mx-auto px-4 md:px-8 py-10 md:py-16">
+          <div className="max-w-6xl mx-auto px-4 sm:px-8 py-10 sm:py-14">
             {(upcoming.length > 0 || showcaseEvents.length === 0) && (
               <>
-                <div className="flex flex-wrap items-end justify-between gap-3 mb-8">
-                  <h2 className="font-anton text-[clamp(28px,3.4vw,44px)] leading-tight">Upcoming events</h2>
-                  <p className="text-[color:var(--c-faint)]">{upcoming.length} open for registration</p>
+                <div className="flex flex-wrap items-end justify-between gap-3 mb-7">
+                  <div>
+                    <h2 className="font-anton text-[26px] sm:text-[34px] leading-tight">Upcoming events</h2>
+                    <p className="text-sm text-[color:var(--c-muted)] mt-1">{upcoming.length} open for registration</p>
+                  </div>
                 </div>
                 {upcoming.length === 0 ? (
-                  <p className="rounded-lg border border-dashed border-[color:var(--c-line2)] bg-[color:var(--c-card)] p-10 text-center text-[color:var(--c-faint)]">No events are scheduled right now. Check back soon.</p>
+                  <p className="rounded-2xl border border-dashed border-[color:var(--c-line2)] bg-[color:var(--c-card)] p-8 sm:p-10 text-center text-sm text-[color:var(--c-faint)]">No events are scheduled right now. Check back soon.</p>
                 ) : (
                   <EventTimeline
                     events={upcoming.map((e) => ({
@@ -356,13 +363,13 @@ export default async function CollegeDetailPage({ params }: CollegePageProps) {
             )}
 
             {showcaseEvents.length > 0 && (
-              <div className={upcoming.length > 0 ? "mt-14 pt-12 border-t border-[color:var(--c-line)]" : ""}>
-                <div className="flex flex-wrap items-end justify-between gap-3 mb-8">
+              <div className={upcoming.length > 0 ? "mt-12 pt-10 border-t border-[color:var(--c-line)]" : ""}>
+                <div className="flex flex-wrap items-end justify-between gap-3 mb-7">
                   <div>
-                    <h2 className="font-anton text-[clamp(28px,3.4vw,44px)] leading-tight">Events at {campus.short}</h2>
-                    <p className="mt-1.5 text-[color:var(--c-muted)]">The kind of competitions, fests and showcases hosted on campus.</p>
+                    <h2 className="font-anton text-[26px] sm:text-[34px] leading-tight">Events at {campus.short}</h2>
+                    <p className="mt-1 text-sm text-[color:var(--c-muted)]">The kind of competitions, fests and showcases hosted on campus.</p>
                   </div>
-                  <p className="text-[color:var(--c-faint)]">{showcaseEvents.length} {showcaseEvents.length === 1 ? "event" : "events"}</p>
+                  <p className="text-xs font-semibold text-[color:var(--c-faint)]">{showcaseEvents.length} {showcaseEvents.length === 1 ? "event" : "events"}</p>
                 </div>
                 <ShowcaseEventGrid
                   events={showcaseEvents.map((evt) => {
@@ -404,13 +411,13 @@ export default async function CollegeDetailPage({ params }: CollegePageProps) {
             )}
 
             {pastEvents.length > 0 && (
-              <div className="mt-12">
-                <h3 className="font-anton text-2xl mb-4">Past events</h3>
-                <ul className="grid sm:grid-cols-2 gap-x-8">
+              <div className="mt-10 pt-8 border-t border-[color:var(--c-line)]">
+                <h3 className="font-anton text-xl sm:text-2xl mb-4">Past events</h3>
+                <ul className="grid sm:grid-cols-2 gap-2.5">
                   {pastEvents.map((evt) => (
-                    <li key={evt.id} className="py-2.5 border-b border-[color:var(--c-line)] flex justify-between gap-4 text-sm">
-                      <span className="font-medium">{evt.title}</span>
-                      <span className="text-[color:var(--c-faint)] shrink-0">{fmt(evt.date, { month: "short", year: "numeric" })}</span>
+                    <li key={evt.id} className="rounded-xl border border-[color:var(--c-line)] bg-[color:var(--c-card)] px-4 py-3 flex justify-between items-center gap-3 text-sm">
+                      <span className="font-medium truncate">{evt.title}</span>
+                      <span className="text-xs text-[color:var(--c-faint)] shrink-0 tabular-nums">{fmt(evt.date, { month: "short", year: "numeric" })}</span>
                     </li>
                   ))}
                 </ul>
@@ -419,17 +426,42 @@ export default async function CollegeDetailPage({ params }: CollegePageProps) {
           </div>
         </section>
 
+        {/* About & Highlights */}
+        <section id="about" className="scroll-mt-20 max-w-6xl mx-auto px-4 sm:px-8 py-10 sm:py-14">
+          <div className="rounded-3xl border border-[color:var(--c-line)] bg-[color:var(--c-card)] p-6 sm:p-8 space-y-6">
+            <div className="grid md:grid-cols-[0.9fr_1.3fr] gap-4 md:gap-10 items-start">
+              <h2 className="font-anton text-[26px] sm:text-[32px] leading-tight">About {campus.short}</h2>
+              <p className="text-[15px] sm:text-[16px] leading-relaxed text-[color:var(--c-muted)]">
+                {about}
+              </p>
+            </div>
+            {credentials.length > 0 && (
+              <div className="pt-5 border-t border-[color:var(--c-line)] grid grid-cols-1 sm:grid-cols-3 gap-3">
+                {credentials.map(([a, b]) => (
+                  <div key={a} className="flex items-center gap-3 rounded-2xl border border-[color:var(--c-line)] bg-[color:var(--c-soft)] px-4 py-3">
+                    <BadgeCheck className="w-5 h-5 text-[var(--a)] shrink-0" aria-hidden="true" />
+                    <div className="min-w-0">
+                      <span className="block font-bold text-sm leading-tight truncate">{a}</span>
+                      <span className="block text-xs text-[color:var(--c-faint)] truncate">{b}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
+
         {/* Gallery */}
         {gallery.length > 0 && (
-          <section id="gallery" className="scroll-mt-20 max-w-7xl mx-auto px-4 md:px-8 py-10 md:py-16">
-            <div className="flex flex-wrap items-end justify-between gap-3 mb-8">
-              <h2 className="font-anton text-[clamp(28px,3.4vw,44px)] leading-tight">From the events</h2>
+          <section id="gallery" className="scroll-mt-20 max-w-6xl mx-auto px-4 sm:px-8 pb-10 sm:pb-14">
+            <div className="flex flex-wrap items-end justify-between gap-3 mb-6">
+              <h2 className="font-anton text-[26px] sm:text-[32px] leading-tight">Event gallery</h2>
               <a href="#events" className="text-sm font-semibold text-[var(--dt)] hover:underline underline-offset-2">See the schedule</a>
             </div>
-            <ul className="grid grid-cols-2 md:grid-cols-4 auto-rows-[150px] md:auto-rows-[200px] gap-3">
+            <ul className="grid grid-cols-2 md:grid-cols-4 auto-rows-[140px] sm:auto-rows-[180px] gap-3">
               {gallery.map((g, i) => (
                 <li key={g.url} className={i === 0 ? "col-span-2 row-span-2" : i === 3 || (i === 6 && gallery.length === 7) ? "md:col-span-2" : ""}>
-                  <Link href={`/events/${g.slug}`} className="group relative block h-full overflow-hidden rounded-xl bg-[color:var(--c-thumb)] focus-visible:outline-2 focus-visible:outline-offset-2">
+                  <Link href={`/events/${g.slug}`} className="group relative block h-full overflow-hidden rounded-2xl bg-[color:var(--c-thumb)] border border-[color:var(--c-line)] focus-visible:outline-2 focus-visible:outline-offset-2">
                     <Image
                       src={g.url}
                       alt={`${g.title} at ${collegeName}`}
@@ -437,9 +469,9 @@ export default async function CollegeDetailPage({ params }: CollegePageProps) {
                       className="object-cover transition-transform duration-500 group-hover:scale-105"
                       sizes={i === 0 ? "(min-width:768px) 50vw, 100vw" : "(min-width:768px) 25vw, 50vw"}
                     />
-                    <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent p-3 md:p-4 pt-14 text-white">
-                      <span className="block text-xs text-white/80">{g.category}</span>
-                      <span className={`block font-bold leading-snug line-clamp-2 ${i === 0 ? "text-base md:text-xl" : "text-[13px] md:text-sm"}`}>{g.title}</span>
+                    <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent p-3 md:p-4 pt-12 text-white">
+                      <span className="block text-[11px] text-white/80">{g.category}</span>
+                      <span className={`block font-bold leading-snug line-clamp-2 ${i === 0 ? "text-base md:text-lg" : "text-[13px]"}`}>{g.title}</span>
                     </span>
                   </Link>
                 </li>
@@ -450,15 +482,44 @@ export default async function CollegeDetailPage({ params }: CollegePageProps) {
 
         {/* Team */}
         {team.length > 0 && (
-          <section id="team" className="scroll-mt-20 max-w-7xl mx-auto px-4 md:px-8 py-10 md:py-16 border-t border-[color:var(--c-line)]">
-            <h2 className="font-anton text-[clamp(28px,3.4vw,44px)] leading-tight mb-8">Who runs the events</h2>
-            <ul className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <section id="team" className="scroll-mt-20 max-w-6xl mx-auto px-4 sm:px-8 pb-10 sm:pb-14">
+            <div className="flex flex-wrap items-end justify-between gap-2 mb-5">
+              <div>
+                <h2 className="font-anton text-[26px] sm:text-[32px] leading-tight">Organizers</h2>
+                <p className="text-sm text-[color:var(--c-muted)] mt-0.5">Official student committees &amp; campus leads</p>
+              </div>
+            </div>
+            <ul
+              className={`grid gap-3.5 ${
+                team.length === 1
+                  ? "grid-cols-1 max-w-xl"
+                  : team.length === 2
+                    ? "grid-cols-1 sm:grid-cols-2"
+                    : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3"
+              }`}
+            >
               {team.map((t, i) => (
-                <li key={i} className="flex items-center gap-4 rounded-xl border border-[color:var(--c-line)] p-4">
-                  <span className="relative w-12 h-12 rounded-full overflow-hidden shrink-0 bg-[color:var(--c-tint)] text-[var(--dt)] flex items-center justify-center font-anton text-xl">
-                    {t.img ? <Image src={t.img} alt="" fill className="object-cover" sizes="48px" /> : t.name.charAt(0)}
-                  </span>
-                  <span><span className="block font-bold">{t.name}</span><span className="text-sm text-[color:var(--c-faint)]">{t.role}</span></span>
+                <li
+                  key={i}
+                  className="flex items-center justify-between gap-4 rounded-2xl border border-[color:var(--c-line)] bg-[color:var(--c-card)] p-4 sm:p-5 shadow-sm"
+                >
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <span className="relative w-12 h-12 rounded-2xl overflow-hidden shrink-0 bg-gradient-to-br from-[var(--a)]/20 to-[var(--d)]/10 border border-[color:var(--c-line2)] text-[var(--dt)] flex items-center justify-center font-anton text-lg">
+                      {t.img ? <Image src={t.img} alt="" fill className="object-cover" sizes="48px" /> : t.name.charAt(0)}
+                    </span>
+                    <div className="min-w-0">
+                      <span className="block font-bold text-sm sm:text-[15px] leading-snug truncate">{t.name}</span>
+                      <span className="block text-xs text-[color:var(--c-muted)] truncate mt-0.5">
+                        {[t.role, t.department].filter(Boolean).join(" · ")}
+                      </span>
+                    </div>
+                  </div>
+                  {t.verified && (
+                    <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-[color:var(--c-soft)] border border-[color:var(--c-line)] px-2.5 py-1 text-[11px] font-semibold text-[var(--dt)]">
+                      <BadgeCheck className="w-3.5 h-3.5" aria-hidden="true" />
+                      Verified
+                    </span>
+                  )}
                 </li>
               ))}
             </ul>
@@ -467,28 +528,62 @@ export default async function CollegeDetailPage({ params }: CollegePageProps) {
 
         {/* Contact */}
         <section id="contact" className="scroll-mt-20 bg-[color:var(--c-soft)] border-t border-[color:var(--c-line)]">
-          <div className="max-w-7xl mx-auto px-4 md:px-8 py-10 md:py-16 grid lg:grid-cols-[1fr_1.3fr] gap-10">
-            <div>
-              <h2 className="font-anton text-[clamp(28px,3.4vw,44px)] leading-tight mb-8">Find us</h2>
-              <ul className="space-y-5">
-                <li className="flex gap-3"><MapPin className="w-5 h-5 text-[var(--dt)] mt-0.5 shrink-0" /><span>{collegeName}<br /><span className="text-[color:var(--c-faint)]">{[campus.area, state].filter(Boolean).join(", ")}</span></span></li>
-                <li className="flex gap-3"><Mail className="w-5 h-5 text-[var(--dt)] mt-0.5 shrink-0" /><a href={`mailto:${organizer.user.email}`} className="hover:text-[var(--dt)] break-all">{organizer.user.email}</a></li>
-                <li className="flex gap-3"><BookOpen className="w-5 h-5 text-[var(--dt)] mt-0.5 shrink-0" /><span>{organizer.department}</span></li>
-                {site && (
-                  <li className="flex gap-3"><Globe className="w-5 h-5 text-[var(--dt)] mt-0.5 shrink-0" /><a href={site} target="_blank" rel="noopener noreferrer" className="hover:text-[var(--dt)]">{siteHost}</a></li>
-                )}
-                <li className="flex gap-4 pt-1">
-                  {organizer.instagram && <a href={`https://instagram.com/${organizer.instagram}`} target="_blank" rel="noopener noreferrer" aria-label="Instagram" className="text-[color:var(--c-muted)] hover:text-[var(--dt)]"><Instagram className="w-5 h-5" /></a>}
-                  {organizer.linkedin && <a href={organizer.linkedin.startsWith("http") ? organizer.linkedin : `https://linkedin.com/in/${organizer.linkedin}`} target="_blank" rel="noopener noreferrer" aria-label="LinkedIn" className="text-[color:var(--c-muted)] hover:text-[var(--dt)]"><Linkedin className="w-5 h-5" /></a>}
+          <div className="max-w-6xl mx-auto px-4 sm:px-8 py-10 sm:py-14 grid lg:grid-cols-[1fr_1.25fr] gap-8 items-start">
+            <div className="rounded-3xl border border-[color:var(--c-line)] bg-[color:var(--c-card)] p-6 space-y-5">
+              <h2 className="font-anton text-[26px] sm:text-[30px] leading-tight">Campus contact</h2>
+              <ul className="space-y-4 text-sm">
+                <li className="flex items-start gap-3">
+                  <span className="w-9 h-9 rounded-xl bg-[color:var(--c-soft)] border border-[color:var(--c-line)] flex items-center justify-center shrink-0 text-[var(--dt)]">
+                    <MapPin className="w-4 h-4" />
+                  </span>
+                  <div>
+                    <span className="font-semibold block">{collegeName}</span>
+                    <span className="text-xs text-[color:var(--c-faint)]">{[campus.area, state].filter(Boolean).join(", ")}</span>
+                  </div>
                 </li>
+                <li className="flex items-center gap-3">
+                  <span className="w-9 h-9 rounded-xl bg-[color:var(--c-soft)] border border-[color:var(--c-line)] flex items-center justify-center shrink-0 text-[var(--dt)]">
+                    <Mail className="w-4 h-4" />
+                  </span>
+                  <a href={`mailto:${organizer.user.email}`} className="font-medium hover:text-[var(--dt)] break-all">{organizer.user.email}</a>
+                </li>
+                <li className="flex items-center gap-3">
+                  <span className="w-9 h-9 rounded-xl bg-[color:var(--c-soft)] border border-[color:var(--c-line)] flex items-center justify-center shrink-0 text-[var(--dt)]">
+                    <BookOpen className="w-4 h-4" />
+                  </span>
+                  <span className="text-[color:var(--c-muted)]">{organizer.department}</span>
+                </li>
+                {site && (
+                  <li className="flex items-center gap-3">
+                    <span className="w-9 h-9 rounded-xl bg-[color:var(--c-soft)] border border-[color:var(--c-line)] flex items-center justify-center shrink-0 text-[var(--dt)]">
+                      <Globe className="w-4 h-4" />
+                    </span>
+                    <a href={site} target="_blank" rel="noopener noreferrer" className="font-medium hover:text-[var(--dt)] break-all">{siteHost}</a>
+                  </li>
+                )}
               </ul>
+              {(organizer.instagram || organizer.linkedin) && (
+                <div className="pt-3 border-t border-[color:var(--c-line)] flex items-center gap-2.5">
+                  {organizer.instagram && (
+                    <a href={`https://instagram.com/${organizer.instagram}`} target="_blank" rel="noopener noreferrer" aria-label="Instagram" className="w-9 h-9 rounded-xl border border-[color:var(--c-line)] bg-[color:var(--c-soft)] flex items-center justify-center text-[color:var(--c-muted)] hover:text-[var(--dt)] hover:border-[var(--d)] transition-colors">
+                      <Instagram className="w-4 h-4" />
+                    </a>
+                  )}
+                  {organizer.linkedin && (
+                    <a href={organizer.linkedin.startsWith("http") ? organizer.linkedin : `https://linkedin.com/in/${organizer.linkedin}`} target="_blank" rel="noopener noreferrer" aria-label="LinkedIn" className="w-9 h-9 rounded-xl border border-[color:var(--c-line)] bg-[color:var(--c-soft)] flex items-center justify-center text-[color:var(--c-muted)] hover:text-[var(--dt)] hover:border-[var(--d)] transition-colors">
+                      <Linkedin className="w-4 h-4" />
+                    </a>
+                  )}
+                </div>
+              )}
             </div>
+
             <iframe
               title={`Map of ${collegeName}`}
               src={`https://maps.google.com/maps?q=${mapQuery}&output=embed`}
               loading="lazy"
               referrerPolicy="no-referrer-when-downgrade"
-              className="w-full h-72 lg:h-full min-h-72 rounded-xl border border-[color:var(--c-line)]"
+              className="w-full h-72 lg:h-full min-h-[300px] rounded-3xl border border-[color:var(--c-line)] bg-[color:var(--c-card)]"
             />
           </div>
         </section>
@@ -496,14 +591,14 @@ export default async function CollegeDetailPage({ params }: CollegePageProps) {
 
       {/* Footer: small co-brand strip */}
       <footer className="bg-[color:var(--c-footer)] text-white/80 border-t-2 border-[var(--a)]">
-        <div className="max-w-7xl mx-auto px-4 md:px-8 py-6 flex flex-wrap items-center justify-between gap-x-8 gap-y-4">
+        <div className="max-w-6xl mx-auto px-4 sm:px-8 py-6 flex flex-wrap items-center justify-between gap-x-8 gap-y-4">
           <div className="flex items-center gap-3">
-            <span className="relative w-11 h-11 rounded-lg bg-white shrink-0 flex items-center justify-center text-black font-anton text-lg">
-              {logo ? <Image src={logo} alt={`${collegeName} logo`} fill className="object-contain p-1" sizes="44px" /> : campus.short.charAt(0)}
+            <span className="relative w-10 h-10 rounded-xl bg-white shrink-0 flex items-center justify-center text-black font-anton text-base overflow-hidden">
+              {logo ? <Image src={logo} alt={`${collegeName} logo`} fill className="object-contain p-1" sizes="40px" /> : campus.short.charAt(0)}
             </span>
             <span className="font-anton text-xl text-white/40 leading-none" aria-hidden="true">×</span>
             <Link href="/" aria-label="CollegeEvent home" className="flex items-center gap-2 rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
-              <Image src="/logo-mark.png" alt="" width={36} height={36} className="w-9 h-9" />
+              <Image src="/logo-mark.png" alt="" width={32} height={32} className="logo-mark-on-dark w-8 h-8" />
               <span className="font-anton text-lg text-white tracking-tight">CollegeEvent</span>
             </Link>
           </div>
