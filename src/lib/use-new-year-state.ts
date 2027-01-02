@@ -1,7 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { NEW_YEAR_THEME_ENABLED, NEW_YEAR_UNLOCK_AT_MS } from "@/lib/seasonal-theme";
+import { NEW_YEAR_THEME_ENABLED, NEW_YEAR_UNLOCK_AT_MS, isNewYearUnlocked } from "@/lib/seasonal-theme";
 
 export interface NewYearState {
   /** True once 2027-01-01 00:00:00 IST is reached (or ?preview=2027 / completed demo) */
@@ -10,7 +10,7 @@ export interface NewYearState {
   countdown: string | null;
 }
 
-const SERVER_SNAPSHOT: NewYearState = { unlocked: false, countdown: null };
+const SERVER_SNAPSHOT: NewYearState = { unlocked: isNewYearUnlocked(), countdown: null };
 
 function formatRemaining(ms: number): string {
   const totalSec = Math.max(0, Math.ceil(ms / 1000));

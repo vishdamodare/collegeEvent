@@ -30,6 +30,7 @@ export default async function AdminCommunitiesPage() {
           memberCount: true,
           postCount: true,
           logoUrl: true,
+          coverUrl: true,
           _count: {
             select: {
               events: true,
@@ -92,10 +93,41 @@ export default async function AdminCommunitiesPage() {
           {memberships.map(({ community, role }) => (
             <div
               key={community.id}
-              className="rounded-2xl border border-[var(--desk-line)] bg-[var(--desk-raised)] p-5 flex flex-col justify-between gap-4"
+              className="rounded-2xl border border-[var(--desk-line)] bg-[var(--desk-raised)] overflow-hidden flex flex-col justify-between"
             >
               <div>
-                <div className="flex items-start justify-between gap-3">
+                <div className="h-24 w-full bg-[var(--desk)] overflow-hidden relative">
+                  {community.coverUrl ? (
+                    <img
+                      src={community.coverUrl}
+                      alt={`${community.name} banner`}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <div className="w-full h-full bg-gradient-to-br from-[#7C3AED]/25 via-[var(--desk)] to-[var(--color-lime)]/10" />
+                  )}
+                </div>
+
+                <div className="p-5 pt-0">
+                  <div className="flex items-end justify-between gap-3 -mt-6 mb-3 relative z-10">
+                    <div className="w-12 h-12 rounded-xl border-2 border-[var(--desk-raised)] bg-[var(--desk)] overflow-hidden flex items-center justify-center shrink-0">
+                      {community.logoUrl ? (
+                        <img
+                          src={community.logoUrl}
+                          alt={`${community.name} logo`}
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <span className="text-[14px] font-bold text-[var(--ink)]">
+                          {community.name.slice(0, 2).toUpperCase()}
+                        </span>
+                      )}
+                    </div>
+                    <span className="px-2.5 py-0.5 rounded-full text-[10.5px] font-bold bg-[#8B5CF6]/15 text-[#A78BFA] shrink-0">
+                      {role}
+                    </span>
+                  </div>
+
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
                       <h3 className="text-[16px] font-bold text-[var(--ink)] truncate">
@@ -109,10 +141,6 @@ export default async function AdminCommunitiesPage() {
                       {community.collegeName || community.category}
                     </p>
                   </div>
-                  <span className="px-2.5 py-0.5 rounded-full text-[10.5px] font-bold bg-[#8B5CF6]/15 text-[#A78BFA] shrink-0">
-                    {role}
-                  </span>
-                </div>
 
                 <div className="mt-4 grid grid-cols-3 gap-2 text-center">
                   <div className="p-2.5 rounded-xl border border-[var(--desk-line)] bg-[var(--desk)]">
@@ -150,8 +178,9 @@ export default async function AdminCommunitiesPage() {
                   </div>
                 )}
               </div>
+              </div>
 
-              <div className="pt-3 border-t border-[var(--desk-line)] flex items-center gap-2">
+              <div className="px-5 pb-5 pt-3 border-t border-[var(--desk-line)] flex items-center gap-2">
                 <Link
                   href={`/communities/${community.slug}`}
                   className="flex-1 h-9 px-3 rounded-xl border border-[var(--desk-line-strong)] text-[12.5px] font-semibold text-[var(--ink)] hover:bg-[var(--desk)] inline-flex items-center justify-center gap-1.5"

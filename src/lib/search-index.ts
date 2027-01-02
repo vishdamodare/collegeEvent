@@ -1,4 +1,4 @@
-import { revalidateTag, unstable_cache } from "next/cache";
+import { unstable_cache, updateTag } from "next/cache";
 import { EventStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getDynamicColleges } from "@/actions/events";
@@ -26,6 +26,12 @@ interface SearchCorpus {
 }
 
 const cacheKey = process.env.VERCEL_GIT_COMMIT_SHA ?? "dev";
+
+const getCachedCollegesForSearch = unstable_cache(
+  () => getDynamicColleges(),
+  ["search-dynamic-colleges", cacheKey],
+  { revalidate: 3600, tags: ["search-corpus", "events"] },
+);
 
 const loadSearchCorpus = unstable_cache(
   async (): Promise<SearchCorpus> => {
@@ -59,7 +65,7 @@ const loadSearchCorpus = unstable_cache(
           },
         },
       }),
-      getDynamicColleges(),
+      getCachedCollegesForSearch(),
       allCampuses(),
       prisma.category.findMany({
         where: { isArchived: false },
@@ -151,7 +157,7 @@ const loadSearchCorpus = unstable_cache(
 /** Invalidate the cached search corpus whenever events, registrations, or colleges change. */
 export function invalidateSearchCache() {
   try {
-    revalidateTag("search-corpus", "max");
+    updateTag("search-corpus");
   } catch {
     // Safe no-op outside Next.js request/action context (e.g. standalone scripts)
   }

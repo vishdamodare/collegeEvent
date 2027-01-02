@@ -1,12 +1,20 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useNewYearState } from "@/lib/use-new-year-state";
-import { ChristmasAtmosphere } from "@/components/shared/ChristmasAtmosphere";
-import { NewYearAtmosphere } from "@/components/shared/NewYearAtmosphere";
+
+const ChristmasAtmosphere = dynamic(
+  () => import("@/components/shared/ChristmasAtmosphere").then((m) => m.ChristmasAtmosphere),
+  { ssr: false },
+);
+const NewYearAtmosphere = dynamic(
+  () => import("@/components/shared/NewYearAtmosphere").then((m) => m.NewYearAtmosphere),
+  { ssr: false },
+);
 
 /**
- * Renders the current seasonal atmosphere before midnight IST,
- * and seamlessly switches to New Year 2027 fireworks at 00:00:00 IST.
+ * Renders the current seasonal atmosphere lazily after hydration so decorative canvas/particles
+ * never block initial FCP/LCP or main-thread hydration.
  */
 export function SeasonalAtmosphere() {
   const { unlocked } = useNewYearState();

@@ -1,7 +1,7 @@
 "use server";
 
 import { randomUUID } from "crypto";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import type { CommunityMemberRole, ReportStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getRequestSession } from "@/lib/session-cache";
@@ -167,6 +167,7 @@ export async function updateCommunitySettings(rawInput: unknown) {
   revalidatePath(`/communities/${membership!.community.slug}`);
   revalidatePath(`/communities/${membership!.community.slug}/settings`);
   revalidatePath("/communities");
+  updateTag("communities");
   return { ok: true };
 }
 
@@ -560,5 +561,6 @@ export async function deleteCommunity(communityId: string) {
   revalidatePath("/communities");
   revalidatePath("/my-communities");
   revalidatePath("/sitemap.xml");
+  updateTag("communities");
   return { ok: true };
 }

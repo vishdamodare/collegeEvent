@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import {
   ArrowUpRight,
@@ -74,17 +75,24 @@ export function CommunityCard({
     COMMUNITY_TYPE_META[community.communityType]?.badge ?? "Community";
 
   return (
-    <div className="group relative flex flex-col rounded-[24px] bg-[var(--color-card)] border border-[var(--color-border)] hover:border-[#8B5CF6]/50 overflow-hidden transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_18px_40px_-20px_rgba(139,92,246,0.35)]">
+    <div
+      onClick={() => router.push(`/communities/${community.slug}`)}
+      className="group relative flex flex-col rounded-[24px] bg-[var(--color-card)] border border-[var(--color-border)] hover:border-[#8B5CF6]/50 overflow-hidden transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_18px_40px_-20px_rgba(139,92,246,0.35)] cursor-pointer"
+    >
       {/* Cover */}
       <Link
         href={`/communities/${community.slug}`}
+        prefetch
+        onClick={(e) => e.stopPropagation()}
         className="block relative h-28 w-full overflow-hidden bg-[var(--color-bg-elevated)]"
       >
         {community.coverUrl ? (
-          <img
+          <Image
             src={community.coverUrl}
             alt={`${community.name} cover`}
-            className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+            fill
+            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 320px"
+            className="object-cover transition-transform duration-500 group-hover:scale-105"
           />
         ) : (
           <div className="w-full h-full bg-gradient-to-br from-[#7C3AED]/30 via-[#8B5CF6]/10 to-[var(--color-lime)]/15" />
@@ -115,13 +123,17 @@ export function CommunityCard({
         <div className="flex items-end justify-between gap-3 -mt-8 mb-3 relative z-10">
           <Link
             href={`/communities/${community.slug}`}
-            className="w-16 h-16 rounded-2xl bg-[var(--color-bg-elevated)] border-[3px] border-[var(--color-background)] overflow-hidden flex items-center justify-center shrink-0 shadow-lg"
+            prefetch
+            onClick={(e) => e.stopPropagation()}
+            className="relative w-16 h-16 rounded-2xl bg-[var(--color-bg-elevated)] border-[3px] border-[var(--color-background)] overflow-hidden flex items-center justify-center shrink-0 shadow-lg"
           >
             {community.logoUrl ? (
-              <img
+              <Image
                 src={community.logoUrl}
                 alt={`${community.name} logo`}
-                className="w-full h-full object-cover"
+                fill
+                sizes="64px"
+                className="object-cover"
               />
             ) : (
               <span className="text-[18px] font-extrabold font-[family-name:var(--font-anton)] text-[var(--color-text-main)]">
@@ -132,6 +144,8 @@ export function CommunityCard({
 
           <Link
             href={`/communities/${community.slug}`}
+            prefetch
+            onClick={(e) => e.stopPropagation()}
             aria-label={`Open ${community.name}`}
             className="w-8 h-8 rounded-full bg-[var(--color-bg-elevated)] border border-[var(--color-border)] flex items-center justify-center text-[var(--color-text-faint)] group-hover:text-[var(--color-text-main)] group-hover:border-[var(--color-border-bright)] transition-colors"
           >
@@ -139,7 +153,12 @@ export function CommunityCard({
           </Link>
         </div>
 
-        <Link href={`/communities/${community.slug}`} className="group/title block">
+        <Link
+          href={`/communities/${community.slug}`}
+          prefetch
+          onClick={(e) => e.stopPropagation()}
+          className="group/title block"
+        >
           <div className="flex items-center gap-1.5">
             <h3 className="text-[17.5px] font-bold text-[var(--color-text-main)] group-hover/title:text-[#8B5CF6] transition-colors line-clamp-1">
               {community.name}

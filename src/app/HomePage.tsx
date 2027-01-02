@@ -1,6 +1,8 @@
 import { isUnlimited } from "@/lib/event-flags";
 import { getHomeEvents, getCategoryRecommendations, getDynamicColleges, getStudentHomeContext } from "@/actions/events";
 import { HomeClient } from "./HomeClient";
+import { AboutSection } from "@/components/home/AboutSection";
+import { Footer } from "@/components/layout/Footer";
 import { format } from "date-fns";
 import type { Event } from "@/types";
 import { unstable_cache } from "next/cache";
@@ -117,6 +119,8 @@ export async function HomePage({ personal }: { personal: boolean }) {
       categories={categories}
       colleges={dbColleges}
       qr={qr}
+      aboutSection={<AboutSection />}
+      footer={<Footer />}
       studentContext={studentContext}
     />
   );

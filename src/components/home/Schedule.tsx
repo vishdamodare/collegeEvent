@@ -1,12 +1,25 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Bookmark, CalendarDays, CheckCircle2, LayoutGrid, List, MapPin, Search, Tag, Users, X } from "lucide-react";
-import { motion, useInView, useReducedMotion, useScroll, useSpring } from "framer-motion";
 import { toast } from "sonner";
+
+const subscribeNoop = () => () => {};
+function usePrefersReducedMotion(): boolean {
+  return useSyncExternalStore(
+    (cb) => {
+      if (typeof window === "undefined") return subscribeNoop();
+      const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+      mq.addEventListener("change", cb);
+      return () => mq.removeEventListener("change", cb);
+    },
+    () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+    () => false,
+  );
+}
 import type { Event } from "@/types";
 import { SaveButton } from "@/components/shared/SaveButton";
 import { CategoryIcon } from "@/components/shared/CategoryIcon";
@@ -186,7 +199,7 @@ export function Schedule({
 }: ScheduleProps) {
   const [viewMode, setViewMode] = useState<"grid" | "timeline">("grid");
   const [showAllEvents, setShowAllEvents] = useState(false);
-  const reduce = useReducedMotion();
+  const reduce = usePrefersReducedMotion();
   const { unlocked: isNewYear } = useNewYearState();
 
   if (totalEventsCount === 0) {
@@ -430,12 +443,9 @@ export function Schedule({
                 const collegeInitial = (event.college || "C").charAt(0).toUpperCase();
 
                 return (
-                  <motion.article
+                  <article
                     key={event.id}
-                    whileHover={reduce ? undefined : { y: -4, scale: 1.015 }}
-                    whileTap={reduce ? undefined : { scale: 0.985 }}
-                    transition={{ type: "spring", stiffness: 380, damping: 24 }}
-                    className={`${isNewYear ? "ny-card-accent" : "xmas-card-accent"} group relative overflow-hidden rounded-2xl border border-[var(--color-border)] bg-[var(--color-card)] p-3.5 pt-4 transition-colors hover:border-[var(--color-lime)]/55 hover:bg-[var(--color-card-hover)] hover:!shadow-[0_18px_40px_-14px_rgba(var(--lime-rgb),0.22),0_12px_28px_-14px_rgba(10,16,36,0.22)] active:bg-[var(--color-card-hover)]`}
+                    className={`${isNewYear ? "ny-card-accent" : "xmas-card-accent"} group relative overflow-hidden rounded-2xl border border-[var(--color-border)] bg-[var(--color-card)] p-3.5 pt-4 transition-all duration-200 hover:-translate-y-1 hover:scale-[1.015] active:scale-[0.985] motion-reduce:transform-none hover:border-[var(--color-lime)]/55 hover:bg-[var(--color-card-hover)] hover:!shadow-[0_18px_40px_-14px_rgba(var(--lime-rgb),0.22),0_12px_28px_-14px_rgba(10,16,36,0.22)] active:bg-[var(--color-card-hover)]`}
                   >
                     {!isNewYear && <SnowCap className="absolute top-0 inset-x-0 z-[3]" />}
                     {/* Google-style Source Line (College + Date) */}
@@ -528,7 +538,7 @@ export function Schedule({
                         <EventActionPill event={event} soldOut={soldOut} onOpenRegister={onOpenRegister} compact />
                       </div>
                     </div>
-                  </motion.article>
+                  </article>
                 );
               })}
             </div>
@@ -540,12 +550,9 @@ export function Schedule({
                 const { soldOut, text: seatText, tone: seatTone } = getSeatMeta(event);
 
                 return (
-                  <motion.article
+                  <article
                     key={event.id}
-                    whileHover={reduce ? undefined : { y: -5, scale: 1.015 }}
-                    whileTap={reduce ? undefined : { scale: 0.99 }}
-                    transition={{ type: "spring", stiffness: 360, damping: 24 }}
-                    className={`${isNewYear ? "ny-card-accent" : "xmas-card-accent"} group relative flex flex-col rounded-2xl border border-[var(--color-border)] bg-[var(--color-card)] overflow-hidden hover:border-[var(--color-lime)]/55 hover:bg-[var(--color-card-hover)] hover:!shadow-[0_22px_48px_-16px_rgba(var(--lime-rgb),0.22),0_14px_32px_-16px_rgba(10,16,36,0.28)] transition-colors`}
+                    className={`${isNewYear ? "ny-card-accent" : "xmas-card-accent"} group relative flex flex-col rounded-2xl border border-[var(--color-border)] bg-[var(--color-card)] overflow-hidden hover:border-[var(--color-lime)]/55 hover:bg-[var(--color-card-hover)] hover:-translate-y-1 hover:scale-[1.015] active:scale-[0.99] motion-reduce:transform-none hover:!shadow-[0_22px_48px_-16px_rgba(var(--lime-rgb),0.22),0_14px_32px_-16px_rgba(10,16,36,0.28)] transition-all duration-200`}
                   >
                     {!isNewYear && <SnowCap className="absolute top-0 inset-x-0 z-[3]" />}
                     <div className="relative aspect-[16/9] bg-[var(--color-bg-elevated)] overflow-hidden">
@@ -620,7 +627,7 @@ export function Schedule({
                         <EventActionPill event={event} soldOut={soldOut} onOpenRegister={onOpenRegister} />
                       </div>
                     </div>
-                  </motion.article>
+                  </article>
                 );
               })}
             </div>
@@ -671,15 +678,46 @@ function TimelineView({
   onOpenRegister: (eventId: string) => void;
 }) {
   const listRef = useRef<HTMLOListElement>(null);
-  const reduce = useReducedMotion();
-  const { scrollYProgress } = useScroll({ target: listRef, offset: ["start 65%", "end 60%"] });
-  const fill = useSpring(scrollYProgress, { stiffness: 120, damping: 26, mass: 0.4 });
+  const barRef = useRef<HTMLDivElement>(null);
+  const reduce = usePrefersReducedMotion();
   const days = groupByDay(events);
+
+  useEffect(() => {
+    if (reduce) return;
+    let raf = 0;
+    const update = () => {
+      raf = 0;
+      const el = listRef.current;
+      const bar = barRef.current;
+      if (!el || !bar) return;
+      const rect = el.getBoundingClientRect();
+      const vh = window.innerHeight;
+      const start = vh * 0.65;
+      const end = vh * 0.6;
+      const total = rect.height - (start - end);
+      const raw = total > 0 ? (start - rect.top) / total : 0;
+      const clamped = Math.max(0, Math.min(1, raw));
+      bar.style.transform = `scaleY(${clamped})`;
+    };
+    const onScroll = () => {
+      if (!raf) raf = requestAnimationFrame(update);
+    };
+    update();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      if (raf) cancelAnimationFrame(raf);
+      window.removeEventListener("scroll", onScroll);
+    };
+  }, [reduce]);
 
   return (
     <ol ref={listRef} className="relative mt-3">
       <div aria-hidden className="absolute left-[5px] md:left-[172px] top-[18px] bottom-[18px] w-px bg-[var(--color-border-bright)]">
-        <motion.div className="absolute inset-0 origin-top bg-[var(--color-lime)]" style={{ scaleY: reduce ? 1 : fill }} />
+        <div
+          ref={barRef}
+          className="absolute inset-0 origin-top bg-[var(--color-lime)] transition-transform duration-150 ease-out"
+          style={{ transform: reduce ? "scaleY(1)" : "scaleY(0)" }}
+        />
       </div>
 
       {days.map((day, dayIndex) => (
@@ -717,7 +755,24 @@ function Day({
 }) {
   const { month, day } = splitDate(date);
   const ref = useRef<HTMLLIElement>(null);
-  const reached = useInView(ref, { margin: "0px 0px -40% 0px", once: true });
+  const [reached, setReached] = useState(false);
+
+  useEffect(() => {
+    if (reduce || reached) return;
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const obs = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          setReached(true);
+          obs.disconnect();
+        }
+      },
+      { rootMargin: "0px 0px -40% 0px" },
+    );
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, [reduce, reached]);
 
   return (
     <li ref={ref} className="relative pl-7 md:pl-0 md:grid md:grid-cols-[132px_minmax(0,1fr)] md:gap-10 pb-10 last:pb-0">
@@ -734,7 +789,7 @@ function Day({
       </div>
 
       <div className="md:pl-10 space-y-3 overflow-x-clip">
-        {events.map((event, i) => {
+        {events.map((event) => {
           const eventHref = event.slug ? `/events/${event.slug}` : null;
           const rowInner = (
             <>
@@ -771,15 +826,9 @@ function Day({
           );
 
           return (
-            <motion.div
+            <div
               key={event.id}
-              initial={reduce ? false : { opacity: 0, x: 24 }}
-              whileInView={{ opacity: 1, x: 0 }}
-              whileHover={reduce ? undefined : { y: -3, scale: 1.01 }}
-              whileTap={reduce ? undefined : { scale: 0.99 }}
-              viewport={{ once: true, margin: "0px 0px -12% 0px" }}
-              transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1], delay: Math.min(i, 3) * 0.06 }}
-              className="group w-full flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-5 p-3 sm:p-4 rounded-2xl border border-[var(--color-border)] bg-[var(--color-card)] hover:border-[var(--color-lime)]/55 hover:bg-[var(--color-card-hover)] hover:!shadow-[0_16px_36px_-14px_rgba(var(--lime-rgb),0.2),0_10px_24px_-14px_rgba(10,16,36,0.2)] transition-colors"
+              className="group w-full flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-5 p-3 sm:p-4 rounded-2xl border border-[var(--color-border)] bg-[var(--color-card)] hover:border-[var(--color-lime)]/55 hover:bg-[var(--color-card-hover)] hover:-translate-y-0.5 hover:scale-[1.01] active:scale-[0.99] motion-reduce:transform-none hover:!shadow-[0_16px_36px_-14px_rgba(var(--lime-rgb),0.2),0_10px_24px_-14px_rgba(10,16,36,0.2)] transition-all duration-200"
               data-day={dayIndex}
             >
               {eventHref ? (
@@ -828,7 +877,7 @@ function Day({
                   </button>
                 )}
               </div>
-            </motion.div>
+            </div>
           );
         })}
       </div>

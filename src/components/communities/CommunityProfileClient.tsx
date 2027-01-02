@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import {
   BadgeCheck,
@@ -21,6 +22,7 @@ import {
 import { toast } from "sonner";
 import type { CommunityMemberRole } from "@prisma/client";
 import { cn } from "@/utils/cn";
+import { formatEventDateLong, formatEventDateShort } from "@/lib/date-ist";
 import {
   canManageCommunity,
   canModerateCommunity,
@@ -125,96 +127,47 @@ export function CommunityProfileClient({
   };
 
   return (
-    <div className="min-h-screen pb-24 pt-20">
-      {/* Cover Banner */}
-      <div className="relative h-48 sm:h-64 w-full bg-[var(--color-bg-elevated)] overflow-hidden border-b border-[var(--color-border)]">
-        {community.coverUrl ? (
-          <img
-            src={community.coverUrl}
-            alt={`${community.name} cover`}
-            className="w-full h-full object-cover"
-          />
-        ) : (
-          <div className="w-full h-full bg-gradient-to-br from-[#6D28D9]/30 via-[var(--color-bg-elevated)] to-[var(--color-lime)]/15" />
-        )}
-        <div className="absolute inset-0 bg-gradient-to-t from-[var(--color-background)] via-transparent to-black/25" />
-      </div>
-
+    <div className="min-h-screen pb-24 pt-24 sm:pt-28">
       <div className="max-w-[1160px] mx-auto px-4 sm:px-6">
-        {/* Profile Header */}
-        <div className="relative -mt-14 sm:-mt-16 pb-6 border-b border-[var(--color-border)]">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-5">
-            <div className="flex flex-col sm:flex-row sm:items-end gap-4">
-              <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-3xl bg-[var(--color-bg-elevated)] border-4 border-[var(--color-background)] overflow-hidden flex items-center justify-center shrink-0 shadow-xl">
-                {community.logoUrl ? (
-                  <img
-                    src={community.logoUrl}
-                    alt={`${community.name} logo`}
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  <span className="text-[28px] font-extrabold font-[family-name:var(--font-anton)]">
-                    {initials || "CE"}
-                  </span>
-                )}
-              </div>
+        {/* Contained Cover Banner — keeps 16:9 artwork framed cleanly on desktop & mobile */}
+        <div className="relative h-44 sm:h-64 md:h-72 lg:h-80 w-full rounded-2xl sm:rounded-3xl bg-[var(--color-bg-elevated)] overflow-hidden border border-[var(--color-border)]">
+          {community.coverUrl ? (
+            <Image
+              src={community.coverUrl}
+              alt={`${community.name} cover`}
+              fill
+              priority
+              sizes="(max-width: 1160px) 100vw, 1160px"
+              className="object-cover object-[center_22%]"
+            />
+          ) : (
+            <div className="w-full h-full bg-gradient-to-br from-[#6D28D9]/30 via-[var(--color-bg-elevated)] to-[var(--color-lime)]/15" />
+          )}
+          <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent" />
+        </div>
 
-              <div className="space-y-1.5">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h1 className="text-[26px] sm:text-[34px] font-extrabold font-[family-name:var(--font-anton)] leading-tight text-[var(--color-text-main)]">
-                    {community.name}
-                  </h1>
-                  {community.isVerified && (
-                    <BadgeCheck
-                      className="w-6 h-6 text-[#8B5CF6]"
-                      aria-label="Verified Community"
-                    />
-                  )}
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2 text-[13px] text-[var(--color-text-muted)]">
-                  <span className="px-2.5 py-0.5 rounded-full bg-[var(--color-card)] border border-[var(--color-border)] font-semibold">
-                    {community.category}
-                  </span>
-                  <span className="px-2.5 py-0.5 rounded-full bg-[var(--color-card)] border border-[var(--color-border)]">
-                    {COMMUNITY_TYPE_META[community.communityType].label}
-                  </span>
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[var(--color-card)] border border-[var(--color-border)]">
-                    {community.visibility === "PRIVATE" ? (
-                      <Lock className="w-3 h-3" />
-                    ) : (
-                      <ShieldCheck className="w-3 h-3" />
-                    )}
-                    {COMMUNITY_VISIBILITY_META[community.visibility].label}
-                  </span>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-4 pt-1 text-[13px] text-[var(--color-text-faint)]">
-                  {community.collegeName && (
-                    <span className="inline-flex items-center gap-1.5 text-[var(--color-text-muted)]">
-                      <Building2 className="w-4 h-4" />
-                      {community.collegeSlug ? (
-                        <Link
-                          href={`/colleges/${community.collegeSlug}`}
-                          className="hover:text-[var(--color-lime)] underline-offset-4 hover:underline"
-                        >
-                          {community.collegeName}
-                        </Link>
-                      ) : (
-                        community.collegeName
-                      )}
-                    </span>
-                  )}
-                  <span className="inline-flex items-center gap-1 font-semibold text-[var(--color-text-main)]">
-                    <Users className="w-4 h-4 text-[var(--color-text-faint)]" />
-                    {community.memberCount.toLocaleString()} members
-                  </span>
-                </div>
-              </div>
+        {/* Profile Header — clean left-aligned typography, action buttons opposite avatar */}
+        <div className="relative pb-6">
+          <div className="flex items-end justify-between gap-4 -mt-10 sm:-mt-12 px-1 sm:px-2 mb-4 relative z-10">
+            <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl sm:rounded-3xl bg-[var(--color-bg-elevated)] border-4 border-[var(--color-background)] overflow-hidden flex items-center justify-center shrink-0 shadow-xl relative">
+              {community.logoUrl ? (
+                <Image
+                  src={community.logoUrl}
+                  alt={`${community.name} logo`}
+                  fill
+                  priority
+                  sizes="96px"
+                  className="object-cover"
+                />
+              ) : (
+                <span className="text-[24px] font-extrabold font-[family-name:var(--font-anton)]">
+                  {initials || "CE"}
+                </span>
+              )}
             </div>
 
             {/* Header Actions */}
-            <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
               {viewerRole ? (
                 <>
                   {viewerRole !== "OWNER" && (
@@ -222,38 +175,38 @@ export function CommunityProfileClient({
                       type="button"
                       onClick={handleLeave}
                       disabled={isPending}
-                      className="h-10 px-4 rounded-full bg-[var(--color-card)] border border-[var(--color-border)] hover:border-[var(--color-coral)] text-[13px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                      className="h-9 px-3.5 rounded-full bg-[var(--color-card)] border border-[var(--color-border)] hover:border-[var(--color-coral)] text-[12.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                     >
-                      <LogOut className="w-3.5 h-3.5" /> Joined ({viewerRole})
+                      <LogOut className="w-3.5 h-3.5" /> Joined
                     </button>
                   )}
                   {canModerateCommunity(viewerRole) && (
                     <Link
                       href={`/communities/${community.slug}/settings`}
-                      className="h-10 px-4 rounded-full bg-[#8B5CF6] text-white text-[13px] font-bold inline-flex items-center gap-1.5"
+                      className="h-9 px-4 rounded-full bg-[#8B5CF6] text-white text-[12.5px] font-bold inline-flex items-center gap-1.5"
                     >
-                      <Settings className="w-4 h-4" />
+                      <Settings className="w-3.5 h-3.5" />
                       {canManageCommunity(viewerRole) ? "Manage" : "Moderation"}
                     </Link>
                   )}
                 </>
               ) : viewerRequestStatus === "PENDING" ? (
-                <span className="h-10 px-4 rounded-full bg-[var(--color-butter)]/15 border border-[var(--color-butter)]/30 text-[var(--color-butter)] text-[13px] font-bold inline-flex items-center gap-1.5">
-                  <Clock className="w-4 h-4" /> Request Pending
+                <span className="h-9 px-4 rounded-full bg-[var(--color-butter)]/15 border border-[var(--color-butter)]/30 text-[var(--color-butter)] text-[12.5px] font-bold inline-flex items-center gap-1.5">
+                  <Clock className="w-3.5 h-3.5" /> Pending
                 </span>
               ) : (
                 <button
                   type="button"
                   onClick={handleJoin}
                   disabled={isPending}
-                  className="h-10 px-5 rounded-full bg-[var(--color-lime)] text-[#0B0B08] text-[13.5px] font-bold cursor-pointer disabled:opacity-50"
+                  className="h-9 px-5 rounded-full bg-[var(--color-lime)] text-[#0B0B08] text-[13px] font-bold cursor-pointer disabled:opacity-50"
                 >
                   {hasValidInvite
-                    ? "Accept Invitation"
+                    ? "Accept Invite"
                     : community.visibility === "APPROVAL_REQUIRED"
                       ? "Request to Join"
                       : community.visibility === "PRIVATE"
-                        ? "Private (Invite Only)"
+                        ? "Private"
                         : "Join Community"}
                 </button>
               )}
@@ -261,16 +214,73 @@ export function CommunityProfileClient({
               <button
                 type="button"
                 onClick={handleShare}
-                className="h-10 px-4 rounded-full bg-[var(--color-card)] border border-[var(--color-border)] text-[13px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                aria-label="Share community"
+                className="h-9 px-3.5 rounded-full bg-[var(--color-card)] border border-[var(--color-border)] text-[12.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
               >
-                <Share2 className="w-4 h-4" /> Share
+                <Share2 className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Share</span>
               </button>
             </div>
           </div>
 
-          <p className="mt-4 text-[14.5px] text-[var(--color-text-muted)] max-w-3xl leading-relaxed">
-            {community.description}
-          </p>
+          <div className="space-y-2.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-[26px] sm:text-[32px] font-extrabold font-[family-name:var(--font-anton)] leading-tight text-[var(--color-text-main)]">
+                {community.name}
+              </h1>
+              {community.isVerified && (
+                <BadgeCheck
+                  className="w-5 h-5 sm:w-6 sm:h-6 text-[#8B5CF6]"
+                  aria-label="Verified Community"
+                />
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-[var(--color-text-muted)]">
+              <span className="font-semibold text-[var(--color-text-main)]">
+                {community.category}
+              </span>
+              <span aria-hidden className="text-[var(--color-text-faint)]">·</span>
+              <span>{COMMUNITY_TYPE_META[community.communityType].label}</span>
+              <span aria-hidden className="text-[var(--color-text-faint)]">·</span>
+              <span className="inline-flex items-center gap-1">
+                {community.visibility === "PRIVATE" ? (
+                  <Lock className="w-3.5 h-3.5" />
+                ) : (
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                )}
+                {COMMUNITY_VISIBILITY_META[community.visibility].label}
+              </span>
+              {community.collegeName && (
+                <>
+                  <span aria-hidden className="text-[var(--color-text-faint)]">·</span>
+                  <span className="inline-flex items-center gap-1">
+                    <Building2 className="w-3.5 h-3.5" />
+                    {community.collegeSlug ? (
+                      <Link
+                        href={`/colleges/${community.collegeSlug}`}
+                        className="hover:text-[var(--color-lime)] underline-offset-4 hover:underline"
+                      >
+                        {community.collegeName}
+                      </Link>
+                    ) : (
+                      community.collegeName
+                    )}
+                  </span>
+                </>
+              )}
+              <span aria-hidden className="text-[var(--color-text-faint)]">·</span>
+              <span className="inline-flex items-center gap-1 font-semibold text-[var(--color-text-main)]">
+                <Users className="w-3.5 h-3.5 text-[var(--color-text-faint)]" />
+                {community.memberCount.toLocaleString()}{" "}
+                {community.memberCount === 1 ? "member" : "members"}
+              </span>
+            </div>
+
+            <p className="text-[14.5px] text-[var(--color-text-muted)] max-w-3xl leading-relaxed pt-1">
+              {community.description}
+            </p>
+          </div>
         </div>
 
         {/* Private Gate */}
@@ -289,28 +299,31 @@ export function CommunityProfileClient({
           </div>
         ) : (
           <>
-            {/* Navigation Tabs */}
-            <div className="flex items-center gap-2 overflow-x-auto py-4 border-b border-[var(--color-border)] no-scrollbar">
+            {/* Clean Underline Navigation Tabs */}
+            <div className="grid grid-cols-4 sm:flex sm:items-center gap-1 sm:gap-6 border-b border-[var(--color-border)]">
               {(
                 [
-                  ["FEED", `Feed (${community.postCount})`],
-                  ["EVENTS", `Events (${data.events.length})`],
-                  ["MEMBERS", `Members (${community.memberCount})`],
-                  ["ABOUT", "About"],
+                  ["FEED", "Feed", community.postCount],
+                  ["EVENTS", "Events", data.events.length],
+                  ["MEMBERS", "Members", community.memberCount],
+                  ["ABOUT", "About", null],
                 ] as const
-              ).map(([key, label]) => (
+              ).map(([key, label, count]) => (
                 <button
                   key={key}
                   type="button"
                   onClick={() => setTab(key)}
                   className={cn(
-                    "px-4 py-2 rounded-full text-[13.5px] font-semibold whitespace-nowrap transition-colors cursor-pointer",
+                    "py-3 text-[13px] sm:text-[14px] font-semibold whitespace-nowrap transition-colors cursor-pointer text-center border-b-2 -mb-px",
                     tab === key
-                      ? "bg-[var(--color-text-main)] text-[var(--color-background)]"
-                      : "text-[var(--color-text-muted)] hover:text-[var(--color-text-main)] hover:bg-[var(--color-card)]"
+                      ? "border-[var(--color-lime)] text-[var(--color-text-main)]"
+                      : "border-transparent text-[var(--color-text-faint)] hover:text-[var(--color-text-main)]"
                   )}
                 >
                   {label}
+                  {count !== null ? (
+                    <span className="ml-1 text-[11.5px] opacity-70">({count})</span>
+                  ) : null}
                 </button>
               ))}
             </div>
@@ -395,11 +408,7 @@ export function CommunityProfileClient({
                               <div className="mt-2 space-y-1 text-[12px] text-[var(--color-text-faint)]">
                                 <div className="flex items-center gap-1.5">
                                   <Calendar className="w-3.5 h-3.5" />
-                                  {new Date(ev.date).toLocaleDateString("en-IN", {
-                                    day: "numeric",
-                                    month: "short",
-                                    year: "numeric",
-                                  })}
+                                  {formatEventDateShort(ev.date)}
                                 </div>
                                 <div className="flex items-center gap-1.5 truncate">
                                   <MapPin className="w-3.5 h-3.5 shrink-0" />
@@ -429,11 +438,7 @@ export function CommunityProfileClient({
                               {ev.title}
                             </h3>
                             <p className="mt-1 text-[12px] text-[var(--color-text-faint)]">
-                              {new Date(ev.date).toLocaleDateString("en-IN", {
-                                day: "numeric",
-                                month: "short",
-                                year: "numeric",
-                              })}
+                              {formatEventDateShort(ev.date)}
                             </p>
                           </Link>
                         ))}
@@ -566,11 +571,7 @@ export function CommunityProfileClient({
                           Created
                         </span>
                         <span className="font-semibold">
-                          {new Date(community.createdAt).toLocaleDateString("en-IN", {
-                            day: "numeric",
-                            month: "long",
-                            year: "numeric",
-                          })}
+                          {formatEventDateLong(community.createdAt)}
                         </span>
                       </div>
                       <div>

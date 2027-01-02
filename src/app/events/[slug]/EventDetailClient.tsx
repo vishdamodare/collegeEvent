@@ -21,7 +21,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { campusFor } from "@/lib/campuses";
 import { motion, MotionConfig } from "framer-motion";
-import { format, formatDistanceToNowStrict } from "date-fns";
+import { formatDistanceToNowStrict } from "date-fns";
+import { formatEventDateFull, formatEventDateShort, formatEventTime } from "@/lib/date-ist";
 import {
   ArrowLeft,
   ArrowRight,
@@ -415,11 +416,11 @@ export function EventDetailClient({
                 <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-1 text-xs sm:text-[13px] text-text-muted">
                   <span className="inline-flex items-center gap-1.5 font-medium text-text-main">
                     <Calendar className="w-4 h-4 text-[var(--color-lime)] shrink-0" aria-hidden />
-                    {format(new Date(event.date), "EEE, MMM d, yyyy")}
+                    {formatEventDateFull(event.date)}
                   </span>
                   <span className="inline-flex items-center gap-1.5">
                     <Clock className="w-4 h-4 text-[var(--color-lime)] shrink-0" aria-hidden />
-                    {format(new Date(event.date), "h:mm a")}
+                    {formatEventTime(event.date)}
                   </span>
                   <span className="inline-flex items-center gap-1.5 min-w-0">
                     <MapPin className="w-4 h-4 text-[var(--color-lime)] shrink-0" aria-hidden />
@@ -555,7 +556,7 @@ export function EventDetailClient({
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3">
                 {[
                   { icon: Users, label: "Organizer", value: hostName },
-                  { icon: Calendar, label: "Date", value: format(new Date(event.date), "d MMM yyyy") },
+                  { icon: Calendar, label: "Date", value: formatEventDateShort(event.date) },
                   { icon: Monitor, label: "Mode", value: modeLabel[0].toUpperCase() + modeLabel.slice(1) },
                   {
                     icon: UserCheck,
@@ -761,7 +762,7 @@ export function EventDetailClient({
                 {!isExpired && details?.registrationCloses && new Date(details.registrationCloses).getTime() > now && (
                   <p className="text-xs text-text-muted bg-[var(--color-bg-elevated)] border border-border rounded-xl px-3 py-2 flex items-center justify-between gap-2">
                     <span className="text-text-faint">Closes in</span>
-                    <span className="font-semibold text-[var(--color-lime)]">{formatDistanceToNowStrict(new Date(details.registrationCloses))}</span>
+                    <span className="font-semibold text-[var(--color-lime)]" suppressHydrationWarning>{formatDistanceToNowStrict(new Date(details.registrationCloses))}</span>
                   </p>
                 )}
 

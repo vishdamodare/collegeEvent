@@ -1,7 +1,8 @@
 "use server";
 
 import { randomUUID } from "crypto";
-import { revalidatePath } from "next/cache";
+import { cache } from "react";
+import { revalidatePath, unstable_cache, updateTag } from "next/cache";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getRequestSession } from "@/lib/session-cache";
@@ -24,6 +25,7 @@ export interface CommunityFilterInput {
   sort?: "popular" | "active" | "new" | "trending";
   page?: number;
   limit?: number;
+  skipSession?: boolean;
 }
 
 const communityCardSelect = {
@@ -86,7 +88,7 @@ async function attachViewerStatus<T extends { id: string }>(
 }
 
 export async function listCommunities(filters: CommunityFilterInput = {}) {
-  const session = await getRequestSession();
+  const session = filters.skipSession ? null : await getRequestSession();
   const userId = session?.user?.id ?? null;
 
   const page = Math.max(1, filters.page ?? 1);
@@ -164,8 +166,8 @@ export async function listCommunities(filters: CommunityFilterInput = {}) {
   };
 }
 
-export async function getDiscoveryHighlights() {
-  const session = await getRequestSession();
+export async function getDiscoveryHighlights(options?: { skipSession?: boolean }) {
+  const session = options?.skipSession ? null : await getRequestSession();
   const userId = session?.user?.id ?? null;
 
   let userCollege: string | null = null;
@@ -336,6 +338,7 @@ export async function createCommunity(rawInput: unknown) {
     revalidatePath("/communities");
     revalidatePath("/my-communities");
     revalidatePath("/sitemap.xml");
+    updateTag("communities");
     return { ok: true, slug: community.slug, id: community.id };
   } catch (err) {
     console.error("createCommunity failed:", err);
@@ -343,7 +346,7 @@ export async function createCommunity(rawInput: unknown) {
   }
 }
 
-export async function getCommunityProfile(slug: string, inviteToken?: string | null) {
+export const getCommunityProfile = cache(async (slug: string, inviteToken?: string | null) => {
   const session = await getRequestSession();
   const userId = session?.user?.id ?? null;
 
@@ -450,6 +453,279 @@ export async function getCommunityProfile(slug: string, inviteToken?: string | n
     members,
     events,
     verificationStatus: verificationRequest?.status ?? null,
+  };
+});
+
+const communityCacheKey = process.env.VERCEL_GIT_COMMIT_SHA ?? "dev";
+
+function hydratePublicCommunityBundle<
+  T extends {
+    community: {
+      createdAt: Date | string;
+      updatedAt: Date | string;
+      lastActivityAt: Date | string;
+      verifiedAt: Date | string | null;
+    };
+    members: Array<{ joinedAt: Date | string }>;
+    events: Array<{ date: Date | string; createdAt: Date | string; updatedAt: Date | string }>;
+    posts: Array<{
+      createdAt: Date | string;
+      updatedAt: Date | string;
+      poll: { createdAt: Date | string; endsAt: Date | string | null } | null;
+      linkedEvent: { date: Date | string } | null;
+      comments: Array<{ createdAt: Date | string; updatedAt: Date | string }>;
+    }>;
+  },
+>(bundle: T): T {
+  return {
+    ...bundle,
+    community: {
+      ...bundle.community,
+      createdAt: new Date(bundle.community.createdAt),
+      updatedAt: new Date(bundle.community.updatedAt),
+      lastActivityAt: new Date(bundle.community.lastActivityAt),
+      verifiedAt: bundle.community.verifiedAt ? new Date(bundle.community.verifiedAt) : null,
+    },
+    members: bundle.members.map((m) => ({ ...m, joinedAt: new Date(m.joinedAt) })),
+    events: bundle.events.map((e) => ({
+      ...e,
+      date: new Date(e.date),
+      createdAt: new Date(e.createdAt),
+      updatedAt: new Date(e.updatedAt),
+    })),
+    posts: bundle.posts.map((p) => ({
+      ...p,
+      createdAt: new Date(p.createdAt),
+      updatedAt: new Date(p.updatedAt),
+      poll: p.poll
+        ? {
+            ...p.poll,
+            createdAt: new Date(p.poll.createdAt),
+            endsAt: p.poll.endsAt ? new Date(p.poll.endsAt) : null,
+          }
+        : null,
+      linkedEvent: p.linkedEvent ? { ...p.linkedEvent, date: new Date(p.linkedEvent.date) } : null,
+      comments: p.comments.map((c) => ({
+        ...c,
+        createdAt: new Date(c.createdAt),
+        updatedAt: new Date(c.updatedAt),
+      })),
+    })),
+  };
+}
+
+/**
+ * Cached public community profile + initial 20 posts for PUBLIC and APPROVAL_REQUIRED communities.
+ * Never caches PRIVATE communities or any user-specific membership/reaction/bookmark/vote state.
+ */
+export const getCachedPublicCommunityPageBundle = cache(async (slug: string) => {
+  const cached = await unstable_cache(
+    async () => {
+      const community = await prisma.community.findUnique({
+        where: { slug },
+        include: {
+          creator: { select: { id: true, name: true, image: true } },
+          _count: {
+            select: {
+              members: true,
+              posts: true,
+              events: true,
+              joinRequests: { where: { status: "PENDING" } },
+              reports: { where: { status: "PENDING" } },
+            },
+          },
+        },
+      });
+
+      if (!community || community.visibility === "PRIVATE") return null;
+
+      const [members, events, verificationRequest, rawPosts] = await Promise.all([
+        prisma.communityMember.findMany({
+          where: { communityId: community.id },
+          include: {
+            user: {
+              select: {
+                id: true,
+                name: true,
+                image: true,
+                studentProfile: {
+                  select: { college: true, branch: true, academicYear: true, profileImage: true },
+                },
+              },
+            },
+          },
+          orderBy: [{ role: "asc" }, { joinedAt: "asc" }],
+          take: 60,
+        }),
+        prisma.event.findMany({
+          where: {
+            communityId: community.id,
+            status: { in: ["PUBLISHED", "COMPLETED"] },
+          },
+          include: {
+            category: true,
+            images: { where: { isHero: true }, take: 1 },
+            _count: { select: { registrations: true } },
+          },
+          orderBy: { date: "asc" },
+          take: 24,
+        }),
+        prisma.communityVerificationRequest.findFirst({
+          where: { communityId: community.id },
+          orderBy: { createdAt: "desc" },
+          select: { status: true, createdAt: true },
+        }),
+        prisma.communityPost.findMany({
+          where: { communityId: community.id },
+          include: {
+            author: {
+              select: {
+                id: true,
+                name: true,
+                image: true,
+                studentProfile: { select: { college: true, profileImage: true } },
+              },
+            },
+            linkedEvent: {
+              select: {
+                id: true,
+                title: true,
+                slug: true,
+                date: true,
+                location: true,
+                images: { where: { isHero: true }, take: 1 },
+              },
+            },
+            poll: {
+              include: {
+                options: { orderBy: { sortOrder: "asc" } },
+              },
+            },
+            comments: {
+              include: {
+                author: {
+                  select: {
+                    id: true,
+                    name: true,
+                    image: true,
+                    studentProfile: { select: { profileImage: true } },
+                  },
+                },
+              },
+              orderBy: { createdAt: "asc" },
+            },
+          },
+          orderBy: [{ isPinned: "desc" }, { createdAt: "desc" }],
+          take: 20,
+        }),
+      ]);
+
+      const roleMap = new Map(members.map((m) => [m.userId, m.role]));
+      const missingAuthorIds = Array.from(
+        new Set(rawPosts.map((p) => p.authorId).filter((id) => !roleMap.has(id))),
+      );
+      if (missingAuthorIds.length > 0) {
+        const extra = await prisma.communityMember.findMany({
+          where: { communityId: community.id, userId: { in: missingAuthorIds } },
+          select: { userId: true, role: true },
+        });
+        for (const m of extra) roleMap.set(m.userId, m.role);
+      }
+
+      const posts = rawPosts.map((p) => ({
+        ...p,
+        authorRole: roleMap.get(p.authorId) ?? ("MEMBER" as const),
+        viewerReaction: null as string | null,
+        isBookmarked: false,
+        viewerPollOptionId: null as string | null,
+      }));
+
+      return {
+        community,
+        viewerRole: null,
+        viewerRequestStatus: null,
+        hasValidInvite: false,
+        inviteToken: null,
+        isPrivateLocked: false,
+        members,
+        events,
+        verificationStatus: verificationRequest?.status ?? null,
+        posts,
+      };
+    },
+    ["public-community-page", communityCacheKey, slug],
+    { revalidate: 30, tags: ["communities", `community-${slug}`] },
+  )();
+
+  return cached ? hydratePublicCommunityBundle(cached) : null;
+});
+
+/**
+ * Per-user overlay for signed-in visitors viewing a cached public community:
+ * fetches only that user's membership, join request, reactions, bookmarks, and poll votes.
+ */
+export async function getCommunityViewerOverlay(params: {
+  communityId: string;
+  userId: string;
+  userEmail?: string | null;
+  inviteToken?: string | null;
+  postIds: string[];
+  pollIds: string[];
+}) {
+  const { communityId, userId, userEmail, inviteToken, postIds, pollIds } = params;
+  const [membership, joinRequest, invitation, reactions, bookmarks, pollVotes] = await Promise.all([
+    prisma.communityMember.findUnique({
+      where: { communityId_userId: { communityId, userId } },
+      select: { role: true },
+    }),
+    prisma.communityJoinRequest.findUnique({
+      where: { communityId_userId: { communityId, userId } },
+      select: { status: true },
+    }),
+    inviteToken
+      ? prisma.communityInvitation.findFirst({
+          where: { communityId, token: inviteToken, status: "PENDING", expiresAt: { gt: new Date() } },
+          select: { token: true },
+        })
+      : userEmail
+        ? prisma.communityInvitation.findFirst({
+            where: {
+              communityId,
+              inviteeEmail: { equals: userEmail, mode: "insensitive" },
+              status: "PENDING",
+              expiresAt: { gt: new Date() },
+            },
+            select: { token: true },
+          })
+        : Promise.resolve(null),
+    postIds.length > 0
+      ? prisma.communityReaction.findMany({
+          where: { userId, postId: { in: postIds } },
+          select: { postId: true, emoji: true },
+        })
+      : Promise.resolve([]),
+    postIds.length > 0
+      ? prisma.communityBookmark.findMany({
+          where: { userId, postId: { in: postIds } },
+          select: { postId: true },
+        })
+      : Promise.resolve([]),
+    pollIds.length > 0
+      ? prisma.communityPollVote.findMany({
+          where: { userId, pollId: { in: pollIds } },
+          select: { pollId: true, optionId: true },
+        })
+      : Promise.resolve([]),
+  ]);
+
+  return {
+    viewerRole: membership?.role ?? null,
+    viewerRequestStatus: joinRequest?.status ?? null,
+    hasValidInvite: !!invitation,
+    inviteToken: invitation?.token ?? null,
+    reactionMap: new Map(reactions.map((r) => [r.postId, r.emoji])),
+    bookmarkSet: new Set(bookmarks.map((b) => b.postId)),
+    voteMap: new Map(pollVotes.map((v) => [v.pollId, v.optionId])),
   };
 }
 

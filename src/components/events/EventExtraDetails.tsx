@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { format } from "date-fns";
+import { formatEventDayTime } from "@/lib/date-ist";
 import {
   Award,
   BookOpen,
@@ -65,7 +65,7 @@ const RULE_META: Record<keyof PublicEventDetails["rules"], { label: string; icon
 };
 
 const card = "rounded-2xl border border-border bg-card p-4 sm:p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:shadow-[0_10px_28px_-18px_rgba(0,0,0,0.75)] transition-all duration-200 hover:border-border-bright";
-const fmt = (d: string) => format(new Date(d), "EEE, MMM d · h:mm a");
+const fmt = (d: string) => formatEventDayTime(d);
 const safeUrl = (u: string) => (/^https?:\/\//i.test(u) ? u : "");
 
 export function AccentHeading({ title, meta }: { title: string; meta?: string }) {

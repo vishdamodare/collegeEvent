@@ -1,6 +1,22 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import Script from "next/script";
+import { Bricolage_Grotesque, Instrument_Sans } from "next/font/google";
 import { Toaster } from "sonner";
+
+const bricolage = Bricolage_Grotesque({
+  subsets: ["latin"],
+  weight: ["500", "600", "700", "800"],
+  variable: "--font-bricolage",
+  display: "swap",
+});
+
+const instrument = Instrument_Sans({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-instrument",
+  display: "swap",
+});
 import "./globals.css";
 import { appUrl } from "@/lib/app-url";
 import { WhatsAppWelcome } from "@/components/shared/WhatsAppWelcome";
@@ -19,6 +35,15 @@ export const metadata: Metadata = {
   title: "CollegeEvent — Discover & Register for College Events in India",
   description:
     "Find college fests, hackathons, technical events and cultural competitions across India. See dates and venues, and register free with an instant QR ticket.",
+  keywords: [
+    "college events",
+    "events mumbai student",
+    "Mumbai student events",
+    "student events in Mumbai",
+    "college events Mumbai",
+    "college fests India",
+    "hackathons India",
+  ],
   applicationName: SITE_NAME,
   openGraph: {
     siteName: SITE_NAME,
@@ -74,13 +99,13 @@ export default function RootLayout({
     // data-palette="christmas" activates the removable Winter Wonderland seasonal layer
     <html
       lang="en-IN"
+      className={`${bricolage.variable} ${instrument.variable}`}
       data-palette={isNewYearUnlocked() ? "new-year" : "christmas"}
       data-scroll-behavior="smooth"
       suppressHydrationWarning
     >
       <head>
         <meta name="color-scheme" content="dark light" />
-        <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-KJFFZVSS" />
         <script
           dangerouslySetInnerHTML={{
             __html: `
@@ -92,7 +117,6 @@ export default function RootLayout({
         />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
         <script
           dangerouslySetInnerHTML={{
             __html: `
@@ -114,6 +138,10 @@ export default function RootLayout({
         <MobileBottomNav />
         <WhatsAppWelcome />
         <ActivityTracker />
+        <Script
+          src="https://www.googletagmanager.com/gtm.js?id=GTM-KJFFZVSS"
+          strategy="lazyOnload"
+        />
         <Suspense fallback={null}>
           <RouteTransitionLoader />
         </Suspense>

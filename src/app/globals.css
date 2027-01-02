@@ -22,9 +22,9 @@
   --color-text-faint: #8C8C82;
 
   /* Text: Instrument Sans. Display: Bricolage Grotesque. --font-anton / --font-archivo keep their names so existing classes work. */
-  --font-sans: "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
-  --font-anton: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
-  --font-archivo: "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-instrument), "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-anton: var(--font-bricolage), "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  --font-archivo: var(--font-instrument), "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
 
   --ease-custom: cubic-bezier(.16,1,.3,1);
 }

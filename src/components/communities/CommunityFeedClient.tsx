@@ -1,14 +1,19 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import Image from "next/image";
 import Link from "next/link";
+import { formatEventDateShort } from "@/lib/date-ist";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   BarChart3,
   Bookmark,
   Calendar,
   ExternalLink,
   Flag,
+  Heart,
   Image as ImageIcon,
+  MessageCircle,
   MessageSquare,
   Pencil,
   Pin,
@@ -26,7 +31,6 @@ import {
   canPostInCommunity,
   canPublishAnnouncement,
   COMMUNITY_POST_TYPE_META,
-  REACTION_EMOJIS,
 } from "@/lib/communities";
 import {
   createCommunityComment,
@@ -150,13 +154,13 @@ export function CommunityFeedClient({
   };
 
   return (
-    <div className="space-y-6">
-      {/* Filter Pills + New Post Button */}
+    <div className="max-w-[700px] space-y-5">
+      {/* Filter Chips + New Post Button */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
+        <div className="flex items-center gap-1 overflow-x-auto sm:flex-wrap pb-0.5 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
           {(
             [
-              ["ALL", "All Posts"],
+              ["ALL", "All"],
               ["ANNOUNCEMENT", "Announcements"],
               ["DISCUSSION", "Discussions"],
               ["QUESTION", "Questions"],
@@ -171,10 +175,10 @@ export function CommunityFeedClient({
               type="button"
               onClick={() => handleFilterChange(key)}
               className={cn(
-                "px-3.5 py-1.5 rounded-full text-[12.5px] font-semibold whitespace-nowrap border transition-colors cursor-pointer",
+                "px-3 py-1.5 rounded-lg text-[12.5px] font-semibold whitespace-nowrap transition-colors cursor-pointer",
                 activeType === key
-                  ? "bg-[#8B5CF6] text-white border-[#8B5CF6]"
-                  : "bg-[var(--color-card)] border-[var(--color-border)] text-[var(--color-text-muted)] hover:text-[var(--color-text-main)]"
+                  ? "bg-[#8B5CF6]/20 text-[#A78BFA]"
+                  : "text-[var(--color-text-faint)] hover:text-[var(--color-text-main)] hover:bg-[var(--color-card)]"
               )}
             >
               {label}
@@ -369,10 +373,11 @@ export function CommunityFeedClient({
         </div>
       ) : (
         <div className="space-y-4">
-          {posts.map((post) => (
+          {posts.map((post, idx) => (
             <PostCard
               key={post.id}
               post={post}
+              index={idx}
               communityId={communityId}
               communitySlug={communitySlug}
               currentUserId={currentUserId}
@@ -389,6 +394,7 @@ export function CommunityFeedClient({
 
 function PostCard({
   post,
+  index,
   communityId,
   communitySlug,
   currentUserId,
@@ -397,6 +403,7 @@ function PostCard({
   onChanged,
 }: {
   post: FeedPost;
+  index: number;
   communityId: string;
   communitySlug: string;
   currentUserId: string | null;
@@ -536,10 +543,13 @@ function PostCard({
   }
 
   return (
-    <article
+    <motion.article
+      initial={{ opacity: 0, y: 14 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.28, delay: Math.min(index * 0.04, 0.24) }}
       className={cn(
-        "rounded-3xl bg-[var(--color-card)] border p-5 transition-colors",
-        post.isPinned ? "border-[#8B5CF6]/50" : "border-[var(--color-border)]"
+        "rounded-3xl bg-[var(--color-card)] border p-5 transition-all duration-300 hover:-translate-y-0.5 hover:border-[#8B5CF6]/45 hover:shadow-[0_14px_34px_-18px_rgba(139,92,246,0.35)]",
+        post.isPinned ? "border-[#8B5CF6]/55" : "border-[var(--color-border)]"
       )}
     >
       {/* Top Meta Row */}
@@ -576,11 +586,7 @@ function PostCard({
               )}
             </div>
             <div className="text-[12px] text-[var(--color-text-faint)] mt-0.5">
-              {new Date(post.createdAt).toLocaleDateString("en-IN", {
-                day: "numeric",
-                month: "short",
-                year: "numeric",
-              })}
+              {formatEventDateShort(post.createdAt)}
               {post.isEdited ? " · Edited" : ""}
             </div>
           </div>
@@ -678,11 +684,15 @@ function PostCard({
           </p>
 
           {post.mediaUrl && (
-            <img
-              src={post.mediaUrl}
-              alt={post.title}
-              className="w-full max-h-[420px] rounded-2xl object-cover border border-[var(--color-border)]"
-            />
+            <div className="relative w-full h-[260px] sm:h-[360px] rounded-2xl overflow-hidden border border-[var(--color-border)] bg-[var(--color-bg-elevated)]">
+              <Image
+                src={post.mediaUrl}
+                alt={post.title}
+                fill
+                sizes="(max-width: 768px) 100vw, 720px"
+                className="object-cover"
+              />
+            </div>
           )}
 
           {post.resourceUrl && (
@@ -713,11 +723,8 @@ function PostCard({
                     {post.linkedEvent.title}
                   </div>
                   <div className="text-[12px] text-[var(--color-text-faint)] truncate">
-                    {new Date(post.linkedEvent.date).toLocaleDateString("en-IN", {
-                      day: "numeric",
-                      month: "short",
-                      year: "numeric",
-                    })}{" "}
+                    {formatEventDateShort(post.linkedEvent.date)}
+                    {" "}
                     · {post.linkedEvent.location}
                   </div>
                 </div>
@@ -769,61 +776,70 @@ function PostCard({
         </div>
       )}
 
-      {/* Action Bar */}
-      <div className="mt-4 pt-3 border-t border-[var(--color-border)] flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5">
-          {REACTION_EMOJIS.map((r) => (
-            <button
-              key={r.key}
-              type="button"
-              onClick={() => handleReact(r.key)}
-              title={r.label}
-              className={cn(
-                "px-2.5 py-1 rounded-full text-[12px] border transition-colors cursor-pointer",
-                reaction === r.key
-                  ? "bg-[#8B5CF6]/20 border-[#8B5CF6] text-[var(--color-text-main)] font-bold"
-                  : "bg-[var(--color-bg-elevated)] border-[var(--color-border)] text-[var(--color-text-muted)] hover:border-[var(--color-border-bright)]"
-              )}
-            >
-              {r.icon}
-            </button>
-          ))}
-          <span className="text-[12.5px] font-semibold text-[var(--color-text-muted)] ml-1">
-            {reactionCount}
-          </span>
-        </div>
-
-        <div className="flex items-center gap-1.5">
+      {/* Instagram / X-inspired Action Bar */}
+      <div className="mt-4 pt-3 border-t border-[var(--color-border)] flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1 sm:gap-2">
           <button
             type="button"
-            onClick={() => setShowComments((v) => !v)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--color-bg-elevated)] border border-[var(--color-border)] text-[12.5px] font-semibold text-[var(--color-text-muted)] hover:text-[var(--color-text-main)] cursor-pointer"
+            onClick={() => handleReact("LIKE")}
+            aria-label={reaction ? "Unlike post" : "Like post"}
+            className={cn(
+              "inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[13px] font-medium transition-all cursor-pointer active:scale-95",
+              reaction
+                ? "text-rose-500 bg-rose-500/10"
+                : "text-[var(--color-text-muted)] hover:text-rose-500 hover:bg-rose-500/10"
+            )}
           >
-            <MessageSquare className="w-3.5 h-3.5" />
-            {post.commentCount}
+            <motion.span
+              key={reaction ? "liked" : "unliked"}
+              initial={{ scale: 0.8 }}
+              animate={{ scale: reaction ? [1, 1.35, 1] : 1 }}
+              transition={{ duration: 0.25 }}
+              className="inline-flex"
+            >
+              <Heart className={cn("w-[18px] h-[18px]", reaction && "fill-rose-500")} />
+            </motion.span>
+            <span>{reactionCount}</span>
           </button>
 
           <button
             type="button"
-            onClick={handleBookmark}
-            aria-label="Bookmark post"
+            onClick={() => setShowComments((v) => !v)}
+            aria-label="Toggle comments"
             className={cn(
-              "p-2 rounded-full border transition-colors cursor-pointer",
-              bookmarked
-                ? "bg-[var(--color-lime)]/15 border-[var(--color-lime)]/40 text-[var(--color-lime)]"
-                : "bg-[var(--color-bg-elevated)] border-[var(--color-border)] text-[var(--color-text-muted)]"
+              "inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[13px] font-medium transition-colors cursor-pointer",
+              showComments
+                ? "text-[#A78BFA] bg-[#8B5CF6]/10"
+                : "text-[var(--color-text-muted)] hover:text-[#A78BFA] hover:bg-[#8B5CF6]/10"
             )}
           >
-            <Bookmark className="w-3.5 h-3.5" />
+            <MessageCircle className="w-[18px] h-[18px]" />
+            <span>{post.commentCount}</span>
           </button>
 
           <button
             type="button"
             onClick={handleShare}
             aria-label="Share post"
-            className="p-2 rounded-full bg-[var(--color-bg-elevated)] border border-[var(--color-border)] text-[var(--color-text-muted)] hover:text-[var(--color-text-main)] cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[13px] text-[var(--color-text-muted)] hover:text-[var(--color-text-main)] hover:bg-[var(--color-bg-elevated)] transition-colors cursor-pointer"
           >
-            <Share2 className="w-3.5 h-3.5" />
+            <Share2 className="w-[17px] h-[17px]" />
+          </button>
+        </div>
+
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={handleBookmark}
+            aria-label={bookmarked ? "Remove bookmark" : "Save post"}
+            className={cn(
+              "p-2 rounded-full transition-colors cursor-pointer",
+              bookmarked
+                ? "text-[var(--color-lime)] bg-[var(--color-lime)]/10"
+                : "text-[var(--color-text-muted)] hover:text-[var(--color-text-main)] hover:bg-[var(--color-bg-elevated)]"
+            )}
+          >
+            <Bookmark className={cn("w-[18px] h-[18px]", bookmarked && "fill-current")} />
           </button>
 
           {currentUserId && (
@@ -831,9 +847,9 @@ function PostCard({
               type="button"
               onClick={() => setReporting((v) => !v)}
               aria-label="Report post"
-              className="p-2 rounded-full bg-[var(--color-bg-elevated)] border border-[var(--color-border)] text-[var(--color-text-faint)] hover:text-[var(--color-coral)] cursor-pointer"
+              className="p-2 rounded-full text-[var(--color-text-faint)] hover:text-[var(--color-coral)] hover:bg-[var(--color-coral)]/10 transition-colors cursor-pointer"
             >
-              <Flag className="w-3.5 h-3.5" />
+              <Flag className="w-[16px] h-[16px]" />
             </button>
           )}
         </div>
@@ -873,8 +889,15 @@ function PostCard({
       )}
 
       {/* Comments Section */}
+      <AnimatePresence initial={false}>
       {showComments && (
-        <div className="mt-4 pt-4 border-t border-[var(--color-border)] space-y-4">
+        <motion.div
+          initial={{ opacity: 0, height: 0 }}
+          animate={{ opacity: 1, height: "auto" }}
+          exit={{ opacity: 0, height: 0 }}
+          transition={{ duration: 0.22 }}
+          className="overflow-hidden mt-4 pt-4 border-t border-[var(--color-border)] space-y-4"
+        >
           {canPost && (
             <form onSubmit={handleComment} className="flex gap-2">
               <input
@@ -987,8 +1010,9 @@ function PostCard({
               })}
             </div>
           )}
-        </div>
+        </motion.div>
       )}
-    </article>
+      </AnimatePresence>
+    </motion.article>
   );
 }

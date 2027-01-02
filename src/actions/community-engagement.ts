@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import type { CommunityPostType } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getRequestSession } from "@/lib/session-cache";
@@ -17,26 +17,32 @@ import {
 
 export async function listCommunityPosts(
   communityId: string,
-  options: { type?: CommunityPostType | "ALL"; bookmarkedOnly?: boolean; take?: number } = {}
+  options: {
+    type?: CommunityPostType | "ALL";
+    bookmarkedOnly?: boolean;
+    take?: number;
+    skipVisibilityCheck?: boolean;
+  } = {}
 ) {
   const session = await getRequestSession();
   const userId = session?.user?.id ?? null;
 
-  const community = await prisma.community.findUnique({
-    where: { id: communityId },
-    select: { id: true, visibility: true },
-  });
-  if (!community) return { posts: [], locked: false };
+  if (!options.skipVisibilityCheck) {
+    const community = await prisma.community.findUnique({
+      where: { id: communityId },
+      select: { id: true, visibility: true },
+    });
+    if (!community) return { posts: [], locked: false };
 
-  const membership = userId
-    ? await prisma.communityMember.findUnique({
-        where: { communityId_userId: { communityId, userId } },
-        select: { role: true },
-      })
-    : null;
-
-  if (community.visibility === "PRIVATE" && !membership) {
-    return { posts: [], locked: true };
+    if (community.visibility === "PRIVATE") {
+      const membership = userId
+        ? await prisma.communityMember.findUnique({
+            where: { communityId_userId: { communityId, userId } },
+            select: { role: true },
+          })
+        : null;
+      if (!membership) return { posts: [], locked: true };
+    }
   }
 
   const take = Math.min(40, Math.max(10, options.take ?? 20));
@@ -216,6 +222,7 @@ export async function createCommunityPost(rawInput: unknown) {
 
     revalidatePath(`/communities/${membership.community.slug}`);
     revalidatePath("/my-communities");
+    updateTag("communities");
     return { ok: true, id: post.id };
   } catch (err) {
     console.error("createCommunityPost failed:", err);
@@ -257,6 +264,7 @@ export async function updateCommunityPost(
   });
 
   revalidatePath(`/communities/${post.community.slug}`);
+  updateTag("communities");
   return { ok: true };
 }
 
@@ -288,6 +296,7 @@ export async function deleteCommunityPost(postId: string) {
   });
 
   revalidatePath(`/communities/${post.community.slug}`);
+  updateTag("communities");
   return { ok: true };
 }
 
@@ -315,6 +324,7 @@ export async function togglePinPost(postId: string) {
   });
 
   revalidatePath(`/communities/${post.community.slug}`);
+  updateTag("communities");
   return { ok: true, isPinned: updated.isPinned };
 }
 
@@ -487,6 +497,7 @@ export async function deleteCommunityComment(commentId: string) {
   });
 
   revalidatePath(`/communities/${comment.post.community.slug}`);
+  updateTag("communities");
   return { ok: true };
 }
 

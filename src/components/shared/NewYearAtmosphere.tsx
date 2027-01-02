@@ -59,6 +59,7 @@ export function NewYearAtmosphere() {
     if (!ctx) return;
 
     let animId = 0;
+    let started = false;
     let width = (canvas.width = window.innerWidth);
     let height = (canvas.height = window.innerHeight);
 
@@ -69,11 +70,12 @@ export function NewYearAtmosphere() {
     };
     window.addEventListener("resize", onResize, { passive: true });
 
-    const starCount = Math.min(40, Math.max(18, Math.floor(width / 44)));
+    const isNarrow = width < 640;
+    const starCount = isNarrow ? 14 : Math.min(36, Math.max(18, Math.floor(width / 48)));
     const stars: Star[] = Array.from({ length: starCount }, (_, i) => ({
       x: Math.random() * width,
       y: Math.random() * height,
-      r: 0.9 + Math.random() * 1.6,
+      r: 0.9 + Math.random() * 1.5,
       phase: Math.random() * Math.PI * 2,
       speed: 0.015 + Math.random() * 0.024,
       colorIdx: i % DARK_SPARKS.length,
@@ -88,7 +90,7 @@ export function NewYearAtmosphere() {
       const cy = height * (yRatio ?? 0.1 + Math.random() * 0.36);
       const baseColor = palette[Math.floor(Math.random() * palette.length)];
       const secondaryColor = palette[Math.floor(Math.random() * palette.length)];
-      const count = countOverride ?? 26 + Math.floor(Math.random() * 14);
+      const count = countOverride ?? (isNarrow ? 18 : 26 + Math.floor(Math.random() * 14));
 
       for (let i = 0; i < count; i++) {
         const angle = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.16;
@@ -108,30 +110,33 @@ export function NewYearAtmosphere() {
     };
 
     const launchSalvo = () => {
-      spawnFirework(0.22, 0.22, 36);
-      setTimeout(() => spawnFirework(0.78, 0.2, 36), 240);
-      setTimeout(() => spawnFirework(0.5, 0.14, 42), 500);
+      const salvoCount = isNarrow ? 20 : 36;
+      spawnFirework(0.22, 0.22, salvoCount);
+      setTimeout(() => spawnFirework(0.78, 0.2, salvoCount), 240);
+      setTimeout(() => spawnFirework(0.5, 0.14, salvoCount + 6), 500);
     };
 
-    launchSalvo();
-
-    const onTriggerFireworks = () => launchSalvo();
-    window.addEventListener("collegeevent:fireworks", onTriggerFireworks);
-
     let frameCount = 0;
+    let lastDraw = 0;
 
-    const tick = () => {
+    const tick = (now: number) => {
+      animId = requestAnimationFrame(tick);
+      if (document.hidden) return;
+      // Cap decorative canvas loop to ~30fps so it stays light on mobile CPUs
+      if (now - lastDraw < 33) return;
+      lastDraw = now;
+
       ctx.clearRect(0, 0, width, height);
       const isLight = document.documentElement.getAttribute("data-theme") === "light";
       const palette = isLight ? LIGHT_SPARKS : DARK_SPARKS;
 
       frameCount++;
-      if (frameCount % 145 === 0 && particles.length < 180) {
+      if (frameCount % 95 === 0 && particles.length < (isNarrow ? 90 : 160)) {
         spawnFirework();
       }
 
       for (const s of stars) {
-        s.phase += s.speed;
+        s.phase += s.speed * 1.8;
         const alpha = (0.14 + 0.34 * (0.5 + 0.5 * Math.sin(s.phase))) * (isLight ? 0.5 : 0.88);
         ctx.beginPath();
         ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
@@ -141,11 +146,11 @@ export function NewYearAtmosphere() {
 
       for (let i = particles.length - 1; i >= 0; i--) {
         const p = particles[i];
-        p.x += p.vx;
-        p.y += p.vy;
-        p.vx *= 0.972;
-        p.vy = p.vy * 0.972 + 0.016;
-        p.alpha -= p.decay;
+        p.x += p.vx * 1.6;
+        p.y += p.vy * 1.6;
+        p.vx *= 0.96;
+        p.vy = p.vy * 0.96 + 0.024;
+        p.alpha -= p.decay * 1.5;
 
         if (p.alpha <= 0.02) {
           particles.splice(i, 1);
@@ -164,12 +169,35 @@ export function NewYearAtmosphere() {
         ctx.fillStyle = `rgba(${p.color}, ${p.alpha.toFixed(3)})`;
         ctx.fill();
       }
+    };
 
+    const startLoop = () => {
+      if (started) return;
+      started = true;
+      launchSalvo();
       animId = requestAnimationFrame(tick);
     };
 
-    animId = requestAnimationFrame(tick);
+    // Defer decorative canvas loop until after initial hydration & LCP settle
+    const idleWin = window as unknown as {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    let idleId: number | undefined;
+    const timerId = window.setTimeout(startLoop, 2200);
+    if (idleWin.requestIdleCallback) {
+      idleId = idleWin.requestIdleCallback(() => startLoop(), { timeout: 2200 });
+    }
+
+    const onTriggerFireworks = () => {
+      startLoop();
+      launchSalvo();
+    };
+    window.addEventListener("collegeevent:fireworks", onTriggerFireworks);
+
     return () => {
+      window.clearTimeout(timerId);
+      if (idleId !== undefined && idleWin.cancelIdleCallback) idleWin.cancelIdleCallback(idleId);
       cancelAnimationFrame(animId);
       window.removeEventListener("resize", onResize);
       window.removeEventListener("collegeevent:fireworks", onTriggerFireworks);

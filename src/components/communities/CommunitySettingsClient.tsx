@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { formatEventDateShort } from "@/lib/date-ist";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -479,7 +480,7 @@ export function CommunitySettingsClient({ data }: { data: SettingsPayload }) {
                     <div>
                       <div className="text-[14px] font-bold">{ev.title}</div>
                       <div className="text-[12px] text-[var(--color-text-faint)]">
-                        {new Date(ev.date).toLocaleDateString("en-IN")} · {ev.status}
+                        {formatEventDateShort(ev.date)} · {ev.status}
                       </div>
                     </div>
                     <button

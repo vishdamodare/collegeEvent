@@ -19,6 +19,7 @@ export interface Topic {
   h1: string;
   title: string;
   description: string;
+  keywords?: string[];
   intro: string;
   where: Prisma.EventWhereInput;
   /** Extra filter that needs the event's JSON details (Prisma can't express it cleanly) */
@@ -38,9 +39,19 @@ export const TOPICS: Topic[] = [
     slug: "mumbai",
     label: "Mumbai",
     h1: "College events in Mumbai",
-    title: "College Events in Mumbai — Fests, Hackathons & Competitions | CollegeEvent",
-    description: "Upcoming college fests, hackathons, dance and music competitions at Mumbai colleges. See dates and venues, and register free on CollegeEvent.",
-    intro: "Fests, hackathons, robotics contests and cultural competitions hosted by colleges across Mumbai. Every event below is posted by the organising college itself, with its real date, venue and registration details.",
+    title: "College Events in Mumbai — Student Events, Fests & Hackathons | CollegeEvent",
+    description:
+      "Upcoming Mumbai student events, college fests, hackathons, dance and music competitions at Mumbai colleges. See dates and venues, and register free on CollegeEvent.",
+    keywords: [
+      "events mumbai student",
+      "Mumbai student events",
+      "student events in Mumbai",
+      "college events in Mumbai",
+      "Mumbai college fests",
+      "hackathons in Mumbai",
+    ],
+    intro:
+      "Discover upcoming Mumbai student events, fests, hackathons, robotics contests and cultural competitions hosted by colleges across Mumbai. Every event below is posted by the organising college itself, with its real date, venue and registration details.",
     where: { location: { contains: "mumbai", mode: "insensitive" } },
   },
   {

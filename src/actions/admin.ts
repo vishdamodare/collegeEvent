@@ -8,7 +8,7 @@ import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
 import { EventStatus, UserRole, RegistrationStatus, Prisma } from "@prisma/client";
 import { z } from "zod";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { invalidateSearchCache } from "@/lib/search-index";
 import { isImageUrl } from "@/utils/imageUrl";
 import { sendCertificateIssuedEmail, sendTeamInviteEmail, sendTicketConfirmationEmail } from "@/lib/email";
@@ -324,6 +324,7 @@ export async function updateEvent(id: string, data: EventFormData) {
     revalidatePath(`/events/${slug}`);
     revalidatePath("/admin/events");
     revalidatePath("/");
+    updateTag("events");
     invalidateSearchCache();
     // Public before or after the edit: engines should recrawl (and drop the old URL if the slug changed)
     const isPublic = (s: EventStatus) => s === EventStatus.PUBLISHED || s === EventStatus.COMPLETED;
@@ -431,6 +432,7 @@ export async function archiveEvent(id: string) {
     revalidatePath("/admin/events");
     revalidatePath(`/events/${event.slug}`);
     revalidatePath("/");
+    updateTag("events");
     invalidateSearchCache();
     notifySearchEngines([`/events/${event.slug}`, "/events"]);
     return { success: true };

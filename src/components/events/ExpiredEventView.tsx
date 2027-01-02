@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { format } from "date-fns";
+import { formatEventDateLong } from "@/lib/date-ist";
 import { ArrowRight, CalendarOff, Compass, MapPin, QrCode, Search, Sparkles } from "lucide-react";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
@@ -44,7 +44,7 @@ interface ExpiredEventViewProps {
 export function ExpiredEventView({ event, isRegistered = false, similarEvents }: ExpiredEventViewProps) {
   const { unlocked: isNewYear } = useNewYearState();
   const categoryHref = event?.categorySlug ? `/events?category=${event.categorySlug}` : "/events";
-  const formattedDate = event ? format(new Date(event.date), "d MMMM yyyy") : "";
+  const formattedDate = event ? formatEventDateLong(event.date) : "";
   const isCancelled = event?.status === "CANCELLED";
 
   return (

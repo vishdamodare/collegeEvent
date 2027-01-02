@@ -2,6 +2,7 @@
 
 import { useTransition } from "react";
 import Link from "next/link";
+import { formatEventDateShort } from "@/lib/date-ist";
 import { useRouter } from "next/navigation";
 import {
   Bell,
@@ -254,11 +255,7 @@ export function MyCommunitiesClient({ data }: { data: MyDashboardData }) {
                   </div>
                   <div className="text-[13.5px] font-bold mt-0.5 line-clamp-1">{ev.title}</div>
                   <div className="text-[12px] text-[var(--color-text-faint)] mt-1">
-                    {new Date(ev.date).toLocaleDateString("en-IN", {
-                      day: "numeric",
-                      month: "short",
-                      year: "numeric",
-                    })}
+                    {formatEventDateShort(ev.date)}
                   </div>
                 </Link>
               ))}

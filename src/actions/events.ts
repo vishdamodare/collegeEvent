@@ -12,6 +12,9 @@ import { allCampuses } from "@/lib/colleges";
 import { generateQRCodeDataUrl } from "@/lib/ticket-generator";
 import { format } from "date-fns";
 import { headers } from "next/headers";
+import { unstable_cache } from "next/cache";
+
+const eventsCacheKey = process.env.VERCEL_GIT_COMMIT_SHA ?? "dev";
 
 /**
  * Fetch published events for the homepage hero carousel.
@@ -152,62 +155,97 @@ export async function getPublishedEvents(options?: {
     return { events: ranked.slice(skip, skip + take).map(flagSeats), total: ranked.length, hasMore: skip + take < ranked.length };
   }
 
-  // Fetch only the lightweight fields needed to evaluate expiry (including details.schedule.end) and global sort order,
-  // then hydrate full relations solely for the requested page.
-  const allCandidates = await prisma.event.findMany({
-    where,
-    select: {
-      id: true,
-      status: true,
-      isClosed: true,
-      date: true,
-      createdAt: true,
-      title: true,
-      location: true,
-      details: true,
-    },
-    take: 1000,
-  });
+  const isDefaultPublicList =
+    !search?.trim() &&
+    !categorySlug &&
+    !statusFilter &&
+    !timeframe &&
+    !city &&
+    !year &&
+    sortBy === "date" &&
+    skip === 0;
 
-  const filtered = statusFilter || timeframe || city || year
-    ? allCandidates.filter((e) => matchesExploreFilters(e, { status: statusFilter, timeframe, city, year, now }))
-    : allCandidates;
+  const runUnfiltered = async () => {
+    // Fetch only the lightweight fields needed to evaluate expiry (including details.schedule.end) and global sort order,
+    // then hydrate full relations solely for the requested page.
+    const allCandidates = await prisma.event.findMany({
+      where,
+      select: {
+        id: true,
+        status: true,
+        isClosed: true,
+        date: true,
+        createdAt: true,
+        title: true,
+        location: true,
+        details: true,
+      },
+      take: 1000,
+    });
 
-  const ordered = orderEventsForExplore(filtered, sortBy, now);
-  const total = ordered.length;
-  const pageIds = ordered.slice(skip, skip + take).map((e) => e.id);
+    const filtered = statusFilter || timeframe || city || year
+      ? allCandidates.filter((e) => matchesExploreFilters(e, { status: statusFilter, timeframe, city, year, now }))
+      : allCandidates;
 
-  if (pageIds.length === 0) {
-    return { events: [], total, hasMore: false };
+    const ordered = orderEventsForExplore(filtered, sortBy, now);
+    const total = ordered.length;
+    const pageIds = ordered.slice(skip, skip + take).map((e) => e.id);
+
+    if (pageIds.length === 0) {
+      return { events: [], total, hasMore: false };
+    }
+
+    const pageRows = await prisma.event.findMany({
+      where: { id: { in: pageIds } },
+      include,
+      omit: { details: false },
+    });
+
+    const byId = new Map(pageRows.map((row) => [row.id, row]));
+    const events = pageIds
+      .map((id) => byId.get(id))
+      .filter((row): row is NonNullable<typeof row> => Boolean(row))
+      .map(flagSeats);
+
+    return { events, total, hasMore: skip + take < total };
+  };
+
+  if (isDefaultPublicList) {
+    const cached = await unstable_cache(
+      runUnfiltered,
+      ["events-default-list", eventsCacheKey, String(take)],
+      { revalidate: 300, tags: ["events"] },
+    )();
+    return {
+      ...cached,
+      events: cached.events.map((e) => ({
+        ...e,
+        date: new Date(e.date),
+        createdAt: new Date(e.createdAt),
+        updatedAt: new Date(e.updatedAt),
+      })),
+    };
   }
 
-  const pageRows = await prisma.event.findMany({
-    where: { id: { in: pageIds } },
-    include,
-    omit: { details: false },
-  });
-
-  const byId = new Map(pageRows.map((row) => [row.id, row]));
-  const events = pageIds
-    .map((id) => byId.get(id))
-    .filter((row): row is NonNullable<typeof row> => Boolean(row))
-    .map(flagSeats);
-
-  return { events, total, hasMore: skip + take < total };
+  return runUnfiltered();
 }
 
 /**
- * Fetch all active (non-archived) categories.
+ * Fetch all active (non-archived) categories (cached for 1h, invalidated on category/event changes).
  */
-export async function getCategories() {
-  return prisma.category.findMany({
-    where: { isArchived: false },
-    include: {
-      _count: { select: { events: { where: { status: EventStatus.PUBLISHED } } } },
-    },
-    orderBy: { name: "asc" },
-  });
-}
+export const getCategories = unstable_cache(
+  async () => {
+    return prisma.category.findMany({
+      where: { isArchived: false },
+      include: {
+        _count: { select: { events: { where: { status: EventStatus.PUBLISHED } } } },
+      },
+      orderBy: { name: "asc" },
+    });
+  },
+  ["event-categories", eventsCacheKey],
+  { revalidate: 3600, tags: ["events", "categories"] },
+);
 
 export async function getEventBySlug(slug: string) {
   const event = await prisma.event.findUnique({

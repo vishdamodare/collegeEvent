@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import {
   ArrowRight,
@@ -14,13 +15,30 @@ import {
   Search,
   Snowflake,
 } from "lucide-react";
-import { useReducedMotion } from "framer-motion";
 import type { Event, StudentPassPreview } from "@/types";
-import { TicketWelcome } from "./TicketWelcome";
 import { HeroFestiveOrnaments } from "@/components/shared/FestiveOrnaments";
 import { HeroSnowbank, SantaHat, SnowCap } from "@/components/shared/ChristmasIcons";
 import { SearchAutocomplete } from "@/components/shared/SearchAutocomplete";
 import { triggerFiveSecondDemo, useNewYearState } from "@/lib/use-new-year-state";
+
+const TicketWelcome = dynamic(
+  () => import("./TicketWelcome").then((m) => m.TicketWelcome),
+  { ssr: false },
+);
+
+const subscribeNoop = () => () => {};
+function usePrefersReducedMotion(): boolean {
+  return useSyncExternalStore(
+    (cb) => {
+      if (typeof window === "undefined") return subscribeNoop();
+      const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+      mq.addEventListener("change", cb);
+      return () => mq.removeEventListener("change", cb);
+    },
+    () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+    () => false,
+  );
+}
 
 interface HeroSectionProps {
   events: Event[];
@@ -55,7 +73,7 @@ export function HeroSection({
   onOpenRegister,
 }: HeroSectionProps) {
   const router = useRouter();
-  const reduce = useReducedMotion();
+  const reduce = usePrefersReducedMotion();
   const { unlocked: isNewYear, countdown } = useNewYearState();
 
   const featured = events.slice(0, 5);

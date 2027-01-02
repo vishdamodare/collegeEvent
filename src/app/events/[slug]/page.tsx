@@ -12,15 +12,97 @@ import { prisma } from "@/lib/prisma";
 import type { PublicEventDetails } from "@/components/events/EventExtraDetails";
 import { eventEndsAt, getEventLifecycleStatus, isEventExpired } from "@/lib/event-flags";
 import { cache } from "react";
+import { unstable_cache } from "next/cache";
+import { getSessionCookie } from "better-auth/cookies";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { SITE_NAME, absoluteUrl, breadcrumbLd, clip, istDate } from "@/lib/seo";
 import { campusFor } from "@/lib/campuses";
 
-// generateMetadata and the page both need the event & details — fetch once per request
-const getEvent = cache(getEventBySlug);
-const getEventDetails = cache((id: string) =>
-  prisma.event.findUnique({ where: { id }, select: { details: true } })
-);
+const cacheKey = process.env.VERCEL_GIT_COMMIT_SHA ?? "dev";
+
+async function fetchPublicEventBundle(slug: string) {
+  const raw = await prisma.event.findUnique({
+    where: { slug },
+    omit: { details: false },
+    include: {
+      category: true,
+      images: { orderBy: { createdAt: "asc" } },
+      organizer: {
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          image: true,
+          organizerProfile: {
+            select: {
+              college: true,
+              department: true,
+              position: true,
+              description: true,
+              website: true,
+              instagram: true,
+              linkedin: true,
+              address: true,
+              verificationStatus: true,
+            },
+          },
+          _count: { select: { events: { where: { status: "PUBLISHED" } } } },
+        },
+      },
+      _count: { select: { registrations: { where: { status: { not: "CANCELLED" } } }, savedBy: true } },
+    },
+  });
+
+  if (!raw || raw.status === "DRAFT") return null;
+
+  const { details, ...eventRest } = raw;
+  const event = {
+    ...eventRest,
+    organizer: { ...eventRest.organizer, totalEvents: eventRest.organizer._count.events },
+  };
+  const relatedEvents = await getEventsByOrganizer(event.organizerId, event.id);
+  return { event, details: details ?? null, relatedEvents };
+}
+
+function hydrateDates<T extends { date: Date | string; createdAt?: Date | string; updatedAt?: Date | string }>(row: T): T {
+  return {
+    ...row,
+    date: new Date(row.date),
+    ...(row.createdAt ? { createdAt: new Date(row.createdAt) } : {}),
+    ...(row.updatedAt ? { updatedAt: new Date(row.updatedAt) } : {}),
+  };
+}
+
+// Cache public event + details + related events across requests (60s TTL, invalidated on event edits).
+// Never caches DRAFTs or user-specific registration/ticket state.
+const getCachedPublicEventBundle = cache(async (slug: string) => {
+  const cached = await unstable_cache(
+    () => fetchPublicEventBundle(slug),
+    ["public-event-page", cacheKey, slug],
+    { revalidate: 60, tags: ["events", `event-${slug}`] },
+  )();
+  if (!cached) return null;
+  return {
+    event: hydrateDates(cached.event),
+    details: cached.details,
+    relatedEvents: cached.relatedEvents.map(hydrateDates),
+  };
+});
+
+// Fallback for DRAFT events or cache misses: single request-memoized lookup
+const getDraftEventFallback = cache(async (slug: string) => {
+  const event = await getEventBySlug(slug);
+  if (!event) return null;
+  const [row, relatedEvents] = await Promise.all([
+    prisma.event.findUnique({ where: { id: event.id }, select: { details: true } }),
+    getEventsByOrganizer(event.organizerId, event.id),
+  ]);
+  return { event, details: row?.details ?? null, relatedEvents };
+});
+
+const getEventPageData = cache(async (slug: string) => {
+  return (await getCachedPublicEventBundle(slug)) ?? (await getDraftEventFallback(slug));
+});
 
 interface EventDetailPageProps {
   params: Promise<{ slug: string }>;
@@ -28,21 +110,21 @@ interface EventDetailPageProps {
 
 export async function generateMetadata({ params }: EventDetailPageProps): Promise<Metadata> {
   const { slug } = await params;
-  const event = await getEvent(slug);
+  const bundle = await getEventPageData(slug);
 
-  if (!event) {
+  if (!bundle) {
     return { title: "Event not found — CollegeEvent", robots: { index: false, follow: true } };
   }
 
-  const [row] = await Promise.all([getEventDetails(event.id)]);
-  const rawDetails = row?.details as { seo?: { title?: string; description?: string; keywords?: string[] } } | null;
+  const { event, details } = bundle;
+  const rawDetails = details as { seo?: { title?: string; description?: string; keywords?: string[] } } | null;
   const seo = rawDetails?.seo;
 
   const rawHero = event.images.find((i) => i.isHero)?.url || event.images[0]?.url;
   const heroImage = rawHero ? (rawHero.startsWith("http") ? rawHero : absoluteUrl(rawHero)) : undefined;
   const college = campusFor(event.organizer.organizerProfile?.college)?.name ?? event.organizer.organizerProfile?.college;
   const isPublic = event.status === "PUBLISHED" || event.status === "COMPLETED";
-  const lifecycle = getEventLifecycleStatus(event, row?.details ?? null);
+  const lifecycle = getEventLifecycleStatus(event, details);
   const statusPrefix = lifecycle === "EXPIRED" ? "Event Ended — " : lifecycle === "CANCELLED" ? "Event Cancelled — " : "";
   // e.g. "Tue, 15 Dec 2026 at IIT Bombay. Perceptron is Techfest's flagship AI hackathon…"
   const fallbackDescription = clip(`${statusPrefix}${istDate(event.date)}${college ? ` at ${college}` : ""}. ${event.description}`);
@@ -90,18 +172,19 @@ export async function generateMetadata({ params }: EventDetailPageProps): Promis
 
 export default async function EventDetailPage({ params }: EventDetailPageProps) {
   const { slug } = await params;
-  const event = await getEvent(slug);
+  const reqHeaders = await headers();
+  const hasSessionCookie = !!getSessionCookie(reqHeaders);
 
-  if (!event) {
+  const [bundle, session] = await Promise.all([
+    getEventPageData(slug),
+    hasSessionCookie ? auth.api.getSession({ headers: reqHeaders }) : Promise.resolve(null),
+  ]);
+
+  if (!bundle) {
     notFound();
   }
 
-  // Independent lookups run in parallel — each Neon round trip is ~0.5s from here
-  const [relatedEvents, session, row] = await Promise.all([
-    getEventsByOrganizer(event.organizerId, event.id),
-    auth.api.getSession({ headers: await headers() }),
-    getEventDetails(event.id),
-  ]);
+  const { event, details: rawDetails, relatedEvents } = bundle;
   const user = session?.user;
 
   // Drafts are organizer-only previews; published/completed/archived/cancelled show publicly (expired UI when ended/archived/cancelled)
@@ -152,14 +235,14 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
     }
   }
 
-  const details = toPublicDetails(row?.details, isRegistered);
+  const details = toPublicDetails(rawDetails, isRegistered);
 
   const isStaffOwner = user?.id === event.organizerId || user?.role === "SUPER_ADMIN" || teamPreview;
   const expired =
     event.status === "ARCHIVED" ||
     isEventExpired(event, { schedule: { end: details?.endsAt || undefined } });
 
-  const jsonLd = eventJsonLd(event, row?.details ?? null);
+  const jsonLd = eventJsonLd(event, rawDetails);
 
   if (expired && !isStaffOwner) {
     const similarEvents = await getSimilarUpcomingEvents(event.categoryId, event.id, 6);
