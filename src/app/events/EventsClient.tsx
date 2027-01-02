@@ -72,7 +72,6 @@ export function EventsClient({
 }: EventsClientProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { data: session } = authClient.useSession();
 
   const updateParams = useCallback(
     (updates: Record<string, string>) => {
@@ -107,7 +106,7 @@ export function EventsClient({
 
   return (
     <main className="min-h-screen text-text-main">
-      <Navbar isAuthenticated={!!session} onLogout={handleLogout} />
+      <Navbar onLogout={handleLogout} />
 
       <div className="max-w-[1360px] mx-auto px-5 sm:px-10 pt-28 pb-20">
         {/* Header */}

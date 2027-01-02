@@ -61,6 +61,8 @@ export function Footer() {
           <div className="flex flex-col">
             <h5 className="text-[13px] tracking-[.06em] uppercase text-[var(--color-text-faint)] mb-[18px]">Explore</h5>
             <Link href="/events" className="text-[14.5px] text-[var(--color-text-muted)] mb-[13px] hover:text-[var(--color-text-main)] transition-colors">Events</Link>
+            <Link href="/communities" className="text-[14.5px] text-[var(--color-text-muted)] mb-[13px] hover:text-[var(--color-text-main)] transition-colors">Communities</Link>
+            <Link href="/my-communities" className="text-[14.5px] text-[var(--color-text-muted)] mb-[13px] hover:text-[var(--color-text-main)] transition-colors">My Communities</Link>
             <Link href="/colleges" className="text-[14.5px] text-[var(--color-text-muted)] mb-[13px] hover:text-[var(--color-text-main)] transition-colors">Colleges</Link>
             {/* Landing pages (src/lib/seo-topics.ts): crawlable entry points for the most-searched event types */}
             {[

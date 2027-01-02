@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
-import { Building2, Compass, Home as HomeIcon, User } from "lucide-react";
+import { Building2, Compass, Home as HomeIcon, User, Users } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 import { FloatingMobileNavPill } from "@/components/layout/FloatingMobileNavPill";
 
@@ -22,10 +22,11 @@ export function MobileBottomNav() {
 
   const isHome = pathname === "/" || pathname === "/home-live";
   const isExplore = pathname === "/events" || pathname.startsWith("/college-events");
+  const isCommunities = pathname === "/communities" || pathname.startsWith("/communities/") || pathname === "/my-communities";
   const isCampuses = pathname === "/colleges" || pathname.startsWith("/colleges/");
   const isStudentDashboard = pathname === "/dashboard" || pathname.startsWith("/dashboard/");
 
-  const visible = isHome || isExplore || isCampuses || isStudentDashboard;
+  const visible = isHome || isExplore || isCommunities || isCampuses || isStudentDashboard;
   if (!visible) return null;
 
   const profileHref = isAuthenticated
@@ -43,6 +44,7 @@ export function MobileBottomNav() {
       items={[
         { label: "Home", href: "/", icon: HomeIcon, active: isHome },
         { label: "Explore", href: "/events", icon: Compass, active: isExplore },
+        { label: "Communities", href: "/communities", icon: Users, active: isCommunities },
         { label: "Campuses", href: "/colleges", icon: Building2, active: isCampuses },
         { label: "Profile", href: profileHref, icon: User, active: isStudentDashboard },
       ]}

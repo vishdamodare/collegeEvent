@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
-import { Award, Building2, CalendarDays, HelpCircle, Home, LogOut, ScanLine, Settings, ShieldCheck, Users, X } from "lucide-react";
+import { Award, Building2, CalendarDays, HelpCircle, Home, LogOut, ScanLine, Settings, ShieldCheck, Sparkles, Users, X } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 import { can, type Perm, type TeamLevel } from "@/lib/teamAccess";
 
@@ -13,6 +13,7 @@ import { can, type Perm, type TeamLevel } from "@/lib/teamAccess";
 const NAV: { href: string; label: string; icon: typeof Home; perm?: Perm }[] = [
   { href: "/admin", label: "Home", icon: Home },
   { href: "/admin/events", label: "Events", icon: CalendarDays },
+  { href: "/admin/communities", label: "Communities", icon: Sparkles },
   { href: "/admin/check-in", label: "Check-in", icon: ScanLine, perm: "attendance" },
   { href: "/admin/participants", label: "Participants", icon: Users },
   { href: "/admin/certificates", label: "Certificates", icon: Award, perm: "certificates" },

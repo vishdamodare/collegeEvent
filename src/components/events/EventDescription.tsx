@@ -9,6 +9,18 @@ export function stripDecorativeEmojis(text: string): string {
     .replace(/^\s+/gm, (m) => m);
 }
 
+/** Hide third-party portal registration promos (e.g. "Register on the official portal: https://unstop.com/...") so registrations stay on CollegeEvent. */
+function stripExternalPortalPromos(text: string): string {
+  return text
+    .replace(
+      /(?:^|\n)\s*(?:register\s+(?:now\s+)?(?:on|via|through)\s+(?:the\s+)?(?:official\s+)?(?:unstop\s+)?portal\s*:?\s*\n?\s*https?:\/\/(?:www\.)?unstop\.com[^\s]*)/gi,
+      ""
+    )
+    .replace(/(?:^|\n)\s*(?:registration\s+link\s*:?\s*)?https?:\/\/(?:www\.)?unstop\.com[^\s]*/gi, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
 /** Turns http(s) URLs inside organizer-written text into safe clickable links. */
 function linkify(text: string) {
   return text.split(/(https?:\/\/[^\s]+)/g).map((part, i) =>
@@ -132,7 +144,7 @@ function renderList(items: string[], keyPrefix: string) {
 
 /** Renders organizer-written event descriptions with clean section hierarchy, aligned bullets, and safe links. */
 export function EventDescription({ text, className, variant = "compact" }: EventDescriptionProps) {
-  const blocks = parseBlocks(stripDecorativeEmojis(text));
+  const blocks = parseBlocks(stripDecorativeEmojis(stripExternalPortalPromos(text)));
 
   if (variant === "editorial") {
     // Group leading content separately from each titled sub-section so long descriptions look structured across all devices

@@ -18,6 +18,7 @@ const subscribeNoop = () => () => {};
 const NAV_LINKS = [
   { label: "Home", href: "/" },
   { label: "Events", href: "/events" },
+  { label: "Communities", href: "/communities" },
   { label: "Colleges", href: "/colleges" },
   { label: "About", href: "/#about" },
   { label: "Contact", href: "/#contact" },

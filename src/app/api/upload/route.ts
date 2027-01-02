@@ -7,7 +7,7 @@ import { can } from "@/lib/teamAccess";
 // Neon Object Storage (S3-compatible). Credentials/endpoint/region come from the AWS_* env vars; path-style is required.
 const s3 = new S3Client({ forcePathStyle: true });
 const EXT: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
-const FOLDERS = ["colleges", "events", "profiles"];
+const FOLDERS = ["colleges", "events", "profiles", "communities"];
 const MAX_BYTES = 4 * 1024 * 1024; // Vercel functions reject request bodies over ~4.5 MB
 
 export async function POST(req: NextRequest) {
@@ -22,7 +22,7 @@ export async function POST(req: NextRequest) {
   const file = form?.get("file");
   const folder = String(form?.get("folder") ?? "colleges");
   if (!(file instanceof File) || !FOLDERS.includes(folder)) return NextResponse.json({ error: "Invalid upload." }, { status: 400 });
-  if (folder !== "profiles" && (!access || !(can(access.level, "events:write") || can(access.level, "college")))) {
+  if (folder !== "profiles" && folder !== "communities" && (!access || !(can(access.level, "events:write") || can(access.level, "college")))) {
     return NextResponse.json({ error: "Not allowed." }, { status: 403 });
   }
   const ext = EXT[file.type];
