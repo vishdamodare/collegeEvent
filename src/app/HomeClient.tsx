@@ -1,30 +1,37 @@
 "use client";
 
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Navbar } from "@/components/layout/Navbar";
-import { Footer } from "@/components/layout/Footer";
 import { HeroSection } from "@/components/home/HeroSection";
-import { Schedule } from "@/components/home/Schedule";
-import { CategoryGrid } from "@/components/home/CategoryGrid";
-import { TrendingColleges } from "@/components/home/TrendingColleges";
-import { JoinCta } from "@/components/home/JoinCta";
-import { EventDetailModal } from "@/components/shared/EventDetailModal";
-import { AboutSection } from "@/components/home/AboutSection";
-import { ContactSection } from "@/components/home/ContactSection";
 import { fuzzyRank } from "@/lib/fuzzy";
 import { authClient, signInWithGoogle } from "@/lib/auth-client";
 import type { Event, StudentPassPreview } from "@/types";
+import type { CategoryGrid as CategoryGridType } from "@/components/home/CategoryGrid";
+import type { TrendingColleges as TrendingCollegesType } from "@/components/home/TrendingColleges";
+
+const Schedule = dynamic(() => import("@/components/home/Schedule").then((m) => m.Schedule));
+const CategoryGrid = dynamic(() => import("@/components/home/CategoryGrid").then((m) => m.CategoryGrid));
+const TrendingColleges = dynamic(() => import("@/components/home/TrendingColleges").then((m) => m.TrendingColleges));
+const JoinCta = dynamic(() => import("@/components/home/JoinCta").then((m) => m.JoinCta));
+const ContactSection = dynamic(() => import("@/components/home/ContactSection").then((m) => m.ContactSection));
+const EventDetailModal = dynamic(
+  () => import("@/components/shared/EventDetailModal").then((m) => m.EventDetailModal),
+  { ssr: false },
+);
 
 const subscribeNoop = () => () => {};
 
 interface HomeClientProps {
   events: Event[];
-  categories: ComponentProps<typeof CategoryGrid>["categories"];
-  colleges: ComponentProps<typeof TrendingColleges>["colleges"];
+  categories: ComponentProps<typeof CategoryGridType>["categories"];
+  colleges: ComponentProps<typeof TrendingCollegesType>["colleges"];
   qr: string;
+  aboutSection: ReactNode;
+  footer: ReactNode;
   studentContext?: {
     firstName: string;
     college: string | null;
@@ -35,7 +42,15 @@ interface HomeClientProps {
   } | null;
 }
 
-export function HomeClient({ events, categories, colleges, qr, studentContext }: HomeClientProps) {
+export function HomeClient({
+  events,
+  categories,
+  colleges,
+  qr,
+  aboutSection,
+  footer,
+  studentContext,
+}: HomeClientProps) {
   const router = useRouter();
   const [detailEventId, setDetailEventId] = useState<string | null>(null);
 
@@ -167,21 +182,23 @@ export function HomeClient({ events, categories, colleges, qr, studentContext }:
           ticketCount={studentContext?.ticketCount}
         />
 
-        <AboutSection />
+        {aboutSection}
 
         <ContactSection />
       </main>
 
-      <Footer />
+      {footer}
 
-      <EventDetailModal
-        isOpen={!!detailEventId}
-        onClose={() => setDetailEventId(null)}
-        event={detailEvent}
-        onRegister={() => {
-          if (detailEventId) handleRegisterClick(detailEventId);
-        }}
-      />
+      {detailEventId && (
+        <EventDetailModal
+          isOpen
+          onClose={() => setDetailEventId(null)}
+          event={detailEvent}
+          onRegister={() => {
+            if (detailEventId) handleRegisterClick(detailEventId);
+          }}
+        />
+      )}
     </div>
   );
 }

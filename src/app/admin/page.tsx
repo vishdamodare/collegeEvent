@@ -3,8 +3,11 @@ import { capText } from "@/lib/event-flags";
 import { differenceInCalendarDays, format, formatDistanceToNowStrict } from "date-fns";
 import { CalendarPlus, MapPin, Pencil, ScanLine, Users } from "lucide-react";
 import { ChartsSection } from "@/components/admin/ChartsSection";
+import { AdminEventsOverview, type AdminEventRow } from "@/components/admin/AdminEventsOverview";
+import { prisma } from "@/lib/prisma";
 import { requireAccess } from "@/lib/admin-auth";
 import { can } from "@/lib/teamAccess";
+import { campusFor } from "@/lib/campuses";
 import { getOrganizerProfile, getAdminDashboardStats, getAdminAnalytics } from "@/actions/admin";
 
 export const dynamic = "force-dynamic";
@@ -22,13 +25,41 @@ function whenLabel(iso: string) {
 }
 
 export default async function AdminHome() {
-  const { access } = await requireAccess(); // what this person may do: only offer buttons they can use
+  const { user, access } = await requireAccess(); // what this person may do: only offer buttons they can use
   // All three in parallel (they share one cached auth lookup) instead of back-to-back round trips
-  const [profile, stats, analyticsData] = await Promise.all([
+  const [profile, stats, analyticsData, rawEvents] = await Promise.all([
     getOrganizerProfile().catch(() => ({ name: "Organizer", college: "" })),
     getAdminDashboardStats(),
     getAdminAnalytics(),
+    prisma.event.findMany({
+      where: user.role === "SUPER_ADMIN" ? undefined : { organizerId: access.ownerId },
+      select: {
+        id: true,
+        title: true,
+        slug: true,
+        date: true,
+        status: true,
+        capacity: true,
+        clickCount: true,
+        registrations: {
+          where: { status: { not: "CANCELLED" } },
+          select: { checkedIn: true },
+        },
+      },
+      orderBy: { date: "asc" },
+    }),
   ]);
+  const eventRows: AdminEventRow[] = rawEvents.map((e) => ({
+    id: e.id,
+    title: e.title,
+    slug: e.slug,
+    dateISO: e.date.toISOString(),
+    status: e.status,
+    capacity: e.capacity,
+    registrations: e.registrations.length,
+    checkedIn: e.registrations.filter((r) => r.checkedIn).length,
+    clickCount: e.clickCount,
+  }));
   const { quickStats: q, nextEvent: next, recentRegistrations } = stats;
   const fill = next ? Math.min(100, Math.round((next.registered / Math.max(1, next.capacity)) * 100)) : 0;
 
@@ -42,7 +73,11 @@ export default async function AdminHome() {
         </p>
       </header>
 
-      {can(access.level, "college") && "pageLogo" in profile && (!profile.pageLogo || !profile.pageHero) && (
+      {!access.isTeam &&
+        can(access.level, "college") &&
+        "pageLogo" in profile &&
+        !(profile.pageLogo || campusFor(profile.college)?.logo) &&
+        !(profile.pageHero || campusFor(profile.college)?.img) && (
         <Link href="/admin/college" className="block rounded-2xl border border-[var(--color-lime)]/30 bg-[var(--color-lime)]/5 px-5 py-4 text-[14px] hover:bg-[var(--color-lime)]/10">
           <span className="font-bold">Set up your college page.</span> Add your logo and a campus photo so your college gets its card and page. <span className="font-semibold text-[var(--color-lime)]">Open College page →</span>
         </Link>
@@ -134,14 +169,22 @@ export default async function AdminHome() {
 
       {/* Latest sign-ups */}
       <section className="rounded-2xl bg-[var(--desk-raised)] border border-[var(--desk-line)]">
-        <div className="flex items-center justify-between px-5 sm:px-6 pt-5 pb-3">
-          <h2 className="text-[16px] font-semibold">Latest registrations</h2>
-          <Link href="/admin/participants" className="text-[13.5px] font-semibold text-[var(--ink-2)] hover:text-[var(--ink)]">
+        <div className="flex items-center justify-between px-4 sm:px-6 pt-4 sm:pt-5 pb-3">
+          <h2 className="text-[15.5px] sm:text-[16px] font-semibold">Latest registrations</h2>
+          <Link href="/admin/participants" className="text-[13px] font-semibold text-[var(--ink-2)] hover:text-[var(--ink)] transition-colors">
             View all
           </Link>
         </div>
         {recentRegistrations.length === 0 ? (
-          <p className="px-6 pb-8 pt-4 text-center text-[14px] text-[var(--ink-3)]">No one has registered yet. Share your event link to get the first sign-ups.</p>
+          <div className="px-4 sm:px-6 pb-8 pt-4 flex flex-col items-center justify-center text-center">
+            <span className="w-10 h-10 rounded-xl bg-[var(--desk-overlay)] border border-[var(--desk-line)] flex items-center justify-center text-[var(--ink-3)] mb-2.5">
+              <Users className="w-4.5 h-4.5" aria-hidden />
+            </span>
+            <p className="text-[13.5px] font-medium text-[var(--ink-2)]">No registrations yet</p>
+            <p className="text-[12.5px] text-[var(--ink-3)] mt-0.5 max-w-sm">
+              Share your event link with students to start receiving your first sign-ups.
+            </p>
+          </div>
         ) : (
           <ul className="pb-2">
             {recentRegistrations.map((r) => (
@@ -171,6 +214,12 @@ export default async function AdminHome() {
           </ul>
         )}
       </section>
+
+      <AdminEventsOverview
+        events={eventRows}
+        canCheckIn={can(access.level, "attendance")}
+        canEdit={can(access.level, "events:write")}
+      />
 
       <ChartsSection data={analyticsData} />
     </div>

@@ -19,7 +19,7 @@ export default async function CollegeDetailPage({ params }: { params: Promise<{ 
   if (!college) notFound();
 
   const organizers = await prisma.organizerProfile.findMany({
-    where: { college: { equals: college.name, mode: "insensitive" } },
+    where: { college: { equals: college.name, mode: "insensitive" }, approvalTarget: "SUPER_ADMIN" },
     orderBy: { createdAt: "asc" },
     include: {
       user: {
@@ -48,11 +48,18 @@ export default async function CollegeDetailPage({ params }: { params: Promise<{ 
         <div className="flex items-center gap-4">
           <Monogram name={college.name} size={64} />
           <div className="min-w-0">
-            <h1 className="font-anton text-[30px] sm:text-[38px] uppercase tracking-wide leading-[1.05]">{college.name}</h1>
+            <h1 className="font-anton text-[30px] sm:text-[38px] uppercase tracking-wide leading-[1.05] flex items-center gap-3 flex-wrap">
+              {college.name}
+              {college.isHidden && (
+                <span className="font-archivo text-[11px] font-bold uppercase px-2.5 py-1 rounded-full border border-amber-400/35 bg-amber-400/10 text-amber-300">
+                  Hidden from public
+                </span>
+              )}
+            </h1>
             <p className="text-sa-fg/50 text-[14px] mt-1.5">Registered on {fmt(college.createdAt)}</p>
           </div>
         </div>
-        <CollegeActions id={college.id} name={college.name} organizers={organizers.filter((o) => o.user.role === "ORGANIZER").length} events={organizers.filter((o) => o.user.role === "ORGANIZER").reduce((n, o) => n + o.user.events.length, 0)} />
+        <CollegeActions id={college.id} name={college.name} organizers={organizers.filter((o) => o.user.role === "ORGANIZER").length} events={organizers.filter((o) => o.user.role === "ORGANIZER").reduce((n, o) => n + o.user.events.length, 0)} isHidden={college.isHidden} />
         <dl className="grid grid-cols-2 sm:grid-cols-4 rounded-2xl border border-sa-fg/10 bg-sa-card/60 divide-x divide-sa-fg/10 [&>div:nth-child(n+3)]:max-sm:border-t [&>div:nth-child(n+3)]:max-sm:border-sa-fg/10 max-sm:[&>div:nth-child(3)]:border-l-0">
           {stats.map(([label, n]) => (
             <div key={label} className="p-4 sm:p-5">

@@ -5,7 +5,7 @@ import { auth } from "@/lib/auth";
 import { after } from "next/server";
 import { sendOrganizerWelcomeEmail } from "@/lib/email";
 import { organizerSignupSchema } from "@/validators/organizerSignupSchema";
-import { consumeEmailCode } from "@/lib/emailCode";
+import { consumeEmailCode, consumeVerifiedEmail } from "@/lib/emailCode";
 import { encryptCredential } from "@/lib/organizer-credentials";
 
 /**
@@ -15,7 +15,7 @@ import { encryptCredential } from "@/lib/organizer-credentials";
  */
 export async function listColleges() {
   const [rows, orgs] = await Promise.all([
-    prisma.college.findMany({ select: { name: true }, orderBy: { name: "asc" } }),
+    prisma.college.findMany({ where: { isHidden: false }, select: { name: true }, orderBy: { name: "asc" } }),
     prisma.organizerProfile.findMany({ select: { college: true, verificationStatus: true } }),
   ]);
   const key = (s: string) => s.trim().toLowerCase();
@@ -62,9 +62,12 @@ export async function registerOrganizerAction(formData: unknown) {
       };
     }
 
-    // The emailed code must match (and is spent here, so it works once). Done after the cheap checks above so a typo elsewhere doesn't burn it.
-    const verified = await consumeEmailCode(email, emailCode);
-    if (!verified.ok) return { success: false, error: verified.error };
+    // The emailed code must match (either verified inline earlier or verified now). Done after the cheap checks above so a typo elsewhere doesn't burn it.
+    const inlineVerified = await consumeVerifiedEmail(email);
+    if (!inlineVerified.ok) {
+      const verified = await consumeEmailCode(email, emailCode);
+      if (!verified.ok) return { success: false, error: verified.error };
+    }
 
     // 3. Create user in Better Auth
     const result = await auth.api.signUpEmail({
@@ -81,6 +84,18 @@ export async function registerOrganizerAction(formData: unknown) {
         error: "Failed to create authentication account",
       };
     }
+
+    // Determine who approves this request:
+    // - New college creation -> SUPER_ADMIN (existing flow unchanged)
+    // - Joining an existing college that already has an approved admin -> COLLEGE_ADMIN
+    // - Joining a pre-seeded empty college with no approved admin yet -> SUPER_ADMIN
+    const existingCollegeAdmins = !newCollege
+      ? await prisma.organizerProfile.findMany({
+          where: { college: { equals: college, mode: "insensitive" }, verificationStatus: "APPROVED" },
+          select: { userId: true },
+        })
+      : [];
+    const approvalTarget = !newCollege && existingCollegeAdmins.length > 0 ? "COLLEGE_ADMIN" : "SUPER_ADMIN";
 
     // 4. Prisma Transaction to save OrganizerProfile & metadata
     try {
@@ -102,11 +117,21 @@ export async function registerOrganizerAction(formData: unknown) {
             department,
             position,
             phone,
-            // Stays PENDING until a super admin approves it (Super Admin > Organizers); the admin layout blocks the rest.
             verificationStatus: "PENDING",
+            approvalTarget,
             verificationDocument: verificationDocument || null,
           },
         }),
+        ...(approvalTarget === "COLLEGE_ADMIN"
+          ? [
+              prisma.notification.createMany({
+                data: existingCollegeAdmins.map((a) => ({
+                  userId: a.userId,
+                  message: `${name} (${department}) requested to join ${college} as ${position}. Review in Admin → Settings.`,
+                })),
+              }),
+            ]
+          : []),
         prisma.organizerCredential.upsert({
           where: { userId: result.user.id },
           create: {

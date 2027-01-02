@@ -10,6 +10,7 @@ import { can, type TeamLevel } from "@/lib/teamAccess";
 const TITLES: [string, string][] = [
   ["/admin/events/create", "New event"],
   ["/admin/events", "Events"],
+  ["/admin/communities", "Communities"],
   ["/admin/check-in", "Check-in"],
   ["/admin/participants", "Participants"],
   ["/admin/certificates", "Certificates"],

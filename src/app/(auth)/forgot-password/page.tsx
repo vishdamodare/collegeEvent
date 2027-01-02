@@ -60,7 +60,7 @@ export default function ForgotPasswordPage() {
             <label className="block text-[13px] font-semibold mb-2 text-text-muted">Email Address</label>
             <input 
               type="email" 
-              placeholder="you@college.edu" 
+              placeholder="you@gmail.com" 
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}

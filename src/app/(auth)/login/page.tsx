@@ -109,7 +109,7 @@ export default function LoginPage() {
             id="login-email"
             suppressHydrationWarning
             type="email"
-            placeholder="you@college.edu"
+            placeholder="you@gmail.com"
             autoComplete="email"
             required
             value={email}

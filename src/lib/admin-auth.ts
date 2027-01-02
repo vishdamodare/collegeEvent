@@ -31,22 +31,49 @@ export const getAdminUser = cache(async () => {
   let access: AdminAccess | null = null;
   const own = { ownerId: user.id, ownerName: user.name, ownerEmail: user.email, ownerProfile: user.organizerProfile, level: "OWNER" as const, isTeam: false };
 
-  if (user.role === "SUPER_ADMIN" || (user.role === "ORGANIZER" && user.organizerProfile?.verificationStatus === "APPROVED")) {
+  if (user.role === "SUPER_ADMIN") {
     access = own;
-  } else if (user.emailVerified) {
-    // Not an organizer of their own: are they an accepted team member of an approved organizer?
-    const m = await prisma.organizerTeamMember.findFirst({
-      where: {
-        email: { equals: user.email, mode: "insensitive" },
-        status: "ACTIVE",
-        organizer: { organizerProfile: { is: { verificationStatus: "APPROVED" } } },
-      },
-      orderBy: { createdAt: "asc" },
-      include: { organizer: { include: { organizerProfile: true } } },
-    });
-    if (m) {
-      const level: TeamLevel = m.role === "ADMIN" ? "ADMIN" : m.role === "EDITOR" ? "EDITOR" : "VIEWER"; // unknown values fall to the safest level
-      access = { ownerId: m.organizerId, ownerName: m.organizer.name, ownerEmail: m.organizer.email, ownerProfile: m.organizer.organizerProfile, level, isTeam: true };
+  } else {
+    // If they joined an existing college (or were invited) and are an ACTIVE team member of an approved organizer,
+    // route them to that college's admin dashboard with their assigned permission level.
+    const teamMembership = user.emailVerified
+      ? await prisma.organizerTeamMember.findFirst({
+          where: {
+            email: { equals: user.email, mode: "insensitive" },
+            status: "ACTIVE",
+            organizer: { organizerProfile: { is: { verificationStatus: "APPROVED" } } },
+          },
+          orderBy: { createdAt: "asc" },
+          include: { organizer: { include: { organizerProfile: true } } },
+        })
+      : null;
+
+    if (user.role === "ORGANIZER" && user.organizerProfile?.verificationStatus === "APPROVED") {
+      if (user.organizerProfile.approvalTarget === "COLLEGE_ADMIN" && teamMembership) {
+        const level: TeamLevel =
+          teamMembership.role === "ADMIN" ? "ADMIN" : teamMembership.role === "EDITOR" ? "EDITOR" : "VIEWER";
+        access = {
+          ownerId: teamMembership.organizerId,
+          ownerName: teamMembership.organizer.name,
+          ownerEmail: teamMembership.organizer.email,
+          ownerProfile: teamMembership.organizer.organizerProfile,
+          level,
+          isTeam: true,
+        };
+      } else if (user.organizerProfile.approvalTarget !== "COLLEGE_ADMIN") {
+        access = own;
+      }
+    } else if (teamMembership) {
+      const level: TeamLevel =
+        teamMembership.role === "ADMIN" ? "ADMIN" : teamMembership.role === "EDITOR" ? "EDITOR" : "VIEWER";
+      access = {
+        ownerId: teamMembership.organizerId,
+        ownerName: teamMembership.organizer.name,
+        ownerEmail: teamMembership.organizer.email,
+        ownerProfile: teamMembership.organizer.organizerProfile,
+        level,
+        isTeam: true,
+      };
     }
   }
   return { session, user, access };

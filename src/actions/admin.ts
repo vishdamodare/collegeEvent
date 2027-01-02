@@ -8,7 +8,8 @@ import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
 import { EventStatus, UserRole, RegistrationStatus, Prisma } from "@prisma/client";
 import { z } from "zod";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
+import { invalidateSearchCache } from "@/lib/search-index";
 import { isImageUrl } from "@/utils/imageUrl";
 import { sendCertificateIssuedEmail, sendTeamInviteEmail, sendTicketConfirmationEmail } from "@/lib/email";
 import { appUrl } from "@/lib/app-url";
@@ -233,6 +234,7 @@ export async function createEvent(data: EventFormData) {
 
     revalidatePath("/admin/events");
     revalidatePath("/");
+    invalidateSearchCache();
     if (event.status === EventStatus.PUBLISHED) notifySearchEngines([`/events/${event.slug}`, "/events"]);
     return { success: true, event };
   } catch (err) {
@@ -322,6 +324,8 @@ export async function updateEvent(id: string, data: EventFormData) {
     revalidatePath(`/events/${slug}`);
     revalidatePath("/admin/events");
     revalidatePath("/");
+    updateTag("events");
+    invalidateSearchCache();
     // Public before or after the edit: engines should recrawl (and drop the old URL if the slug changed)
     const isPublic = (s: EventStatus) => s === EventStatus.PUBLISHED || s === EventStatus.COMPLETED;
     if (isPublic(parsed.data.status) || isPublic(existingEvent.status)) {
@@ -398,6 +402,7 @@ export async function deleteEvent(id: string) {
     const removed = await prisma.event.delete({ where: { id } });
     revalidatePath("/admin/events");
     revalidatePath("/");
+    invalidateSearchCache();
     notifySearchEngines([`/events/${removed.slug}`, "/events"]); // now a 404: lets engines drop it quickly
     return { success: true };
   } catch (err) {
@@ -427,6 +432,8 @@ export async function archiveEvent(id: string) {
     revalidatePath("/admin/events");
     revalidatePath(`/events/${event.slug}`);
     revalidatePath("/");
+    updateTag("events");
+    invalidateSearchCache();
     notifySearchEngines([`/events/${event.slug}`, "/events"]);
     return { success: true };
   } catch (err) {
@@ -664,6 +671,7 @@ export async function updateOrganizerProfile(data: OrganizerProfileData) {
     revalidatePath("/admin/profile");
     revalidatePath("/admin/college");
     revalidatePath("/colleges", "layout");
+    invalidateSearchCache();
     return { success: true };
   } catch (err) {
     return { error: "Failed to update organizer profile." };
@@ -826,6 +834,136 @@ export async function removeTeamMember(id: string) {
   if (count > 0) await deleteInviteToken(id); // a pending link dies with the invitation; an accepted member loses access on their next request
   revalidatePath("/admin/settings");
   return { success: true };
+}
+
+export interface CollegeAccessRequestItem {
+  userId: string;
+  name: string;
+  email: string;
+  phone: string | null;
+  department: string;
+  position: string;
+  status: string;
+  createdAt: string;
+}
+
+/** List join requests for the current college admin's own college (never exposed to Super Admin). */
+export async function getCollegeAccessRequests(): Promise<{ requests: CollegeAccessRequestItem[] }> {
+  const user = await getAuthenticatedAdmin();
+  if (!can(user.level, "team")) return { requests: [] };
+  const myCollege = user.ownerProfile?.college?.trim();
+  if (!myCollege) return { requests: [] };
+
+  const rows = await prisma.organizerProfile.findMany({
+    where: {
+      approvalTarget: "COLLEGE_ADMIN",
+      college: { equals: myCollege, mode: "insensitive" },
+      verificationStatus: { in: ["PENDING", "APPROVED", "REJECTED"] },
+    },
+    orderBy: { createdAt: "desc" },
+    include: { user: { select: { id: true, name: true, email: true } } },
+  });
+
+  const sorted = [...rows].sort((a, b) => {
+    if (a.verificationStatus === "PENDING" && b.verificationStatus !== "PENDING") return -1;
+    if (a.verificationStatus !== "PENDING" && b.verificationStatus === "PENDING") return 1;
+    return b.createdAt.getTime() - a.createdAt.getTime();
+  });
+
+  return {
+    requests: sorted.map((r) => ({
+      userId: r.user.id,
+      name: r.user.name,
+      email: r.user.email,
+      phone: r.phone,
+      department: r.department,
+      position: r.position,
+      status: r.verificationStatus,
+      createdAt: r.createdAt.toISOString(),
+    })),
+  };
+}
+
+/** Approve or reject a community member's request to join this college's admin dashboard. */
+export async function reviewCollegeAccessRequest(
+  targetUserId: string,
+  decision: "APPROVED" | "REJECTED",
+  role: string = "EDITOR",
+) {
+  const user = await getAuthenticatedAdmin();
+  const denied = deny(user.level, "team");
+  if (denied) return { error: denied.error };
+
+  const myCollege = user.ownerProfile?.college?.trim();
+  if (!myCollege || user.ownerProfile?.verificationStatus !== "APPROVED") {
+    return { error: "Only an approved college admin can review join requests." };
+  }
+  if (decision !== "APPROVED" && decision !== "REJECTED") {
+    return { error: "Invalid decision." };
+  }
+
+  const chosenRole: (typeof INVITE_ROLES)[number] = (INVITE_ROLES as readonly string[]).includes(role)
+    ? (role as (typeof INVITE_ROLES)[number])
+    : "EDITOR";
+
+  try {
+    const target = await prisma.organizerProfile.findUnique({
+      where: { userId: targetUserId },
+      include: { user: { select: { id: true, email: true } } },
+    });
+    if (
+      !target ||
+      target.approvalTarget !== "COLLEGE_ADMIN" ||
+      target.college.trim().toLowerCase() !== myCollege.toLowerCase()
+    ) {
+      return { error: "Access request not found for your college." };
+    }
+
+    const emailLower = target.user.email.trim().toLowerCase();
+
+    if (decision === "APPROVED") {
+      await prisma.$transaction([
+        prisma.organizerProfile.update({
+          where: { userId: targetUserId },
+          data: { verificationStatus: "APPROVED", approvedBy: user.id, approvedAt: new Date() },
+        }),
+        prisma.organizerTeamMember.upsert({
+          where: { organizerId_email: { organizerId: user.ownerId, email: emailLower } },
+          create: { organizerId: user.ownerId, email: emailLower, role: chosenRole, status: "ACTIVE" },
+          update: { role: chosenRole, status: "ACTIVE" },
+        }),
+        prisma.notification.create({
+          data: {
+            userId: targetUserId,
+            message: `Your request to join ${target.college} has been approved by the college admin.`,
+          },
+        }),
+      ]);
+    } else {
+      await prisma.$transaction([
+        prisma.organizerProfile.update({
+          where: { userId: targetUserId },
+          data: { verificationStatus: "REJECTED", approvedBy: null, approvedAt: null },
+        }),
+        prisma.organizerTeamMember.deleteMany({
+          where: { organizerId: user.ownerId, email: { equals: emailLower, mode: "insensitive" } },
+        }),
+        prisma.notification.create({
+          data: {
+            userId: targetUserId,
+            message: `Your request to join ${target.college} was not approved by the college admin.`,
+          },
+        }),
+      ]);
+    }
+
+    revalidatePath("/admin/settings");
+    revalidatePath("/admin");
+    return { success: true };
+  } catch (err) {
+    console.error("reviewCollegeAccessRequest failed:", err);
+    return { error: "Could not update the access request. Please try again." };
+  }
 }
 
 export async function requestAccountDeletion() {
@@ -1301,6 +1439,7 @@ export async function toggleEventRegistrationStatusAction(eventId: string, isClo
     revalidatePath(`/admin/events/${eventId}`);
     revalidatePath(`/events/${event.slug}`);
     revalidatePath("/");
+    invalidateSearchCache();
 
     return { success: true, isClosed: updated.isClosed };
   } catch (err) {

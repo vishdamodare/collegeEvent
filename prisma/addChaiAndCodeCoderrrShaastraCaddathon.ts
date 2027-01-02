@@ -58,7 +58,7 @@ const ARTIFACT_DIR = "/Users/vish/.gemini/antigravity-cli/brain/d6d95bbf-6202-41
 
   // 1. CHAIANDCODE HACKATHON | Agentic AI & Full Stack Development
   {
-    const slug = "chaiandcode-hackathon-agentic-ai-full-stack-development";
+    const slug = "chaiandcode-2027";
     const title = "CHAIANDCODE HACKATHON | Agentic AI & Full Stack Development";
     const externalUrl = "https://unstop.com/hackathons/chaiandcode-hackathon-hackwithpune-1849847";
     const location = "Online · National";
@@ -159,7 +159,7 @@ Prizes & Benefits
 
   // 2. CODERRR HACKATHON 001 | ₹30,000 CASH PRIZE POOL
   {
-    const slug = "coderrr-hackathon-001-viit-pune";
+    const slug = "coderrr-001";
     const title = "CODERRR HACKATHON 001 | ₹30,000 CASH PRIZE POOL";
     const externalUrl =
       "https://unstop.com/hackathons/coderrr-hackathon-001-rs30000-cash-prize-pool-vishwakarma-institute-of-information-technology-viit-pune-mahar-1874821";
@@ -262,7 +262,7 @@ Official Website: https://www.coderrr.xyz`,
 
   // 3. SHAASTRA INTURN 2027 | Research & Internship Opportunity at IIT Madras
   {
-    const slug = "shaastra-inturn-2027-iit-madras";
+    const slug = "shaastra-inturn-2027";
     const title = "SHAASTRA INTURN 2027 | Research & Internship Opportunity at IIT Madras";
     const externalUrl =
       "https://unstop.com/quiz/shaastra-inturn-2027-indian-institute-of-technology-iit-chennai-1774878";
@@ -356,7 +356,7 @@ How It Works
 
   // 4. CADDATHON | Inter-College National Hackathon
   {
-    const slug = "caddathon-inter-college-national-hackathon-cadd-centre";
+    const slug = "caddathon-2027";
     const title = "CADDATHON | Inter-College National Hackathon";
     const externalUrl = "https://unstop.com/hackathons/caddathon-cadd-centre-sriperumbudur-1866812";
     const location = "CADD Centre, Sriperumbudur, Chennai";

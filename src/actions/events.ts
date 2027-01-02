@@ -1,16 +1,20 @@
 "use server";
 
-import { hasEnded, isEventExpired, isUnlimited, seatsHidden } from "@/lib/event-flags";
-import { matchesExploreFilters, orderEventsForExplore, partitionExpiredLast } from "@/lib/event-order";
+import { getEventLifecycleStatus, hasEnded, isEventExpired, isUnlimited, seatsHidden } from "@/lib/event-flags";
+import { getUpcomingPriorityBucket, matchesExploreFilters, orderEventsForExplore, partitionExpiredLast } from "@/lib/event-order";
 import { prisma } from "@/lib/prisma";
 import { EventStatus, type Prisma } from "@prisma/client";
 import { fuzzyRank } from "@/lib/fuzzy";
+import { buildCollegeAliases, parseSearchQuery } from "@/lib/search-engine";
 import { auth } from "@/lib/auth";
 import { campusFor } from "@/lib/campuses";
 import { allCampuses } from "@/lib/colleges";
 import { generateQRCodeDataUrl } from "@/lib/ticket-generator";
 import { format } from "date-fns";
 import { headers } from "next/headers";
+import { unstable_cache } from "next/cache";
+
+const eventsCacheKey = process.env.VERCEL_GIT_COMMIT_SHA ?? "dev";
 
 /**
  * Fetch published events for the homepage hero carousel.
@@ -33,8 +37,10 @@ export async function getFeaturedEvents() {
     orderBy: { date: "asc" },
   });
 
-  return events
-    .filter((e) => !e.isClosed && !hasEnded(e.date, e.details))
+  return orderEventsForExplore(
+    events.filter((e) => !isEventExpired(e, e.details)),
+    "date",
+  )
     .slice(0, 6)
     .map(({ details, ...e }) => {
       void details;
@@ -50,6 +56,7 @@ const flagSeats = <T extends { details?: unknown; status: string; isClosed: bool
   ...e,
   hideSeats: seatsHidden(details),
   isExpired: isEventExpired(e, details),
+  lifecycle: getEventLifecycleStatus(e, details),
 });
 
 export async function getPublishedEvents(options?: {
@@ -60,8 +67,10 @@ export async function getPublishedEvents(options?: {
   sortBy?: "date" | "newest" | "oldest" | "alphabetical";
   statusFilter?: string;
   timeframe?: string;
+  city?: string;
+  year?: string;
 }) {
-  const { categorySlug, search, sortBy = "date", statusFilter, timeframe } = options ?? {};
+  const { categorySlug, search, sortBy = "date", statusFilter, timeframe, city, year } = options ?? {};
   // Public action: never trust caller-supplied paging
   const take = Math.min(100, Math.max(1, Math.trunc(Number(options?.take ?? 12)) || 12));
   const skip = Math.max(0, Math.trunc(Number(options?.skip ?? 0)) || 0);
@@ -98,82 +107,145 @@ export async function getPublishedEvents(options?: {
   } satisfies Prisma.EventInclude;
 
   if (search?.trim()) {
+    const parsed = parseSearchQuery(search);
+    const effective = parsed.effectiveQuery || search;
     // Typo-tolerant search: rank the published events in memory (lower case, misspellings, partial words, "tech fest" = "techfest"),
     // keeping active/upcoming matches above expired ones, then page the result.
-    const raw = await prisma.event.findMany({ where, include, orderBy, take: 1000, omit: { details: false } });
-    const candidates = statusFilter || timeframe
-      ? raw.filter((e) => matchesExploreFilters(e, { status: statusFilter, timeframe, now }))
+    const [raw, campuses] = await Promise.all([
+      prisma.event.findMany({ where, include, orderBy, take: 1000, omit: { details: false } }),
+      allCampuses(),
+    ]);
+    const candidates = statusFilter || timeframe || city || year
+      ? raw.filter((e) => matchesExploreFilters(e, { status: statusFilter, timeframe, city, year, now }))
       : raw;
     const preOrdered = orderEventsForExplore(candidates, sortBy, now);
     const ranked = partitionExpiredLast(
-      fuzzyRank(preOrdered, search, (e) => [
-        { text: e.title, weight: 2 },
-        { text: e.category.name, weight: 1.2 },
-        e.location,
-        e.organizer.organizerProfile?.college,
-        e.organizer.name,
-        { text: e.description, weight: 0.5 },
-      ]),
+      parsed.isBrowseIntent
+        ? preOrdered
+        : fuzzyRank(preOrdered, effective, (e) => {
+            const rawCollege = e.organizer.organizerProfile?.college ?? "";
+            const campus = campusFor(rawCollege, campuses);
+            const aliases = campus
+              ? buildCollegeAliases(campus.name, campus.short, campus.match.source)
+              : buildCollegeAliases(rawCollege);
+            const d = e.details as {
+              basic?: { tags?: string[]; description?: string };
+              venue?: { venueLocation?: string; address?: string };
+            } | null;
+            const tags = Array.isArray(d?.basic?.tags) ? d.basic.tags.join(" ") : "";
+            return [
+              { text: e.title, weight: 2.5 },
+              { text: campus?.name ?? rawCollege, weight: 1.8 },
+              { text: campus?.short, weight: 1.8 },
+              { text: aliases.join(" "), weight: 1.6 },
+              { text: e.category.name, weight: 1.4 },
+              { text: tags, weight: 1.3 },
+              e.location,
+              campus?.city,
+              campus?.state,
+              d?.venue?.venueLocation,
+              d?.venue?.address,
+              e.organizer.name,
+              { text: d?.basic?.description, weight: 0.6 },
+              { text: e.description, weight: 0.5 },
+            ];
+          }),
       now,
     );
     return { events: ranked.slice(skip, skip + take).map(flagSeats), total: ranked.length, hasMore: skip + take < ranked.length };
   }
 
-  // Fetch only the lightweight fields needed to evaluate expiry (including details.schedule.end) and global sort order,
-  // then hydrate full relations solely for the requested page.
-  const allCandidates = await prisma.event.findMany({
-    where,
-    select: {
-      id: true,
-      status: true,
-      isClosed: true,
-      date: true,
-      createdAt: true,
-      title: true,
-      details: true,
-    },
-    take: 1000,
-  });
+  const isDefaultPublicList =
+    !search?.trim() &&
+    !categorySlug &&
+    !statusFilter &&
+    !timeframe &&
+    !city &&
+    !year &&
+    sortBy === "date" &&
+    skip === 0;
 
-  const filtered = statusFilter || timeframe
-    ? allCandidates.filter((e) => matchesExploreFilters(e, { status: statusFilter, timeframe, now }))
-    : allCandidates;
+  const runUnfiltered = async () => {
+    // Fetch only the lightweight fields needed to evaluate expiry (including details.schedule.end) and global sort order,
+    // then hydrate full relations solely for the requested page.
+    const allCandidates = await prisma.event.findMany({
+      where,
+      select: {
+        id: true,
+        status: true,
+        isClosed: true,
+        date: true,
+        createdAt: true,
+        title: true,
+        location: true,
+        details: true,
+      },
+      take: 1000,
+    });
 
-  const ordered = orderEventsForExplore(filtered, sortBy, now);
-  const total = ordered.length;
-  const pageIds = ordered.slice(skip, skip + take).map((e) => e.id);
+    const filtered = statusFilter || timeframe || city || year
+      ? allCandidates.filter((e) => matchesExploreFilters(e, { status: statusFilter, timeframe, city, year, now }))
+      : allCandidates;
 
-  if (pageIds.length === 0) {
-    return { events: [], total, hasMore: false };
+    const ordered = orderEventsForExplore(filtered, sortBy, now);
+    const total = ordered.length;
+    const pageIds = ordered.slice(skip, skip + take).map((e) => e.id);
+
+    if (pageIds.length === 0) {
+      return { events: [], total, hasMore: false };
+    }
+
+    const pageRows = await prisma.event.findMany({
+      where: { id: { in: pageIds } },
+      include,
+      omit: { details: false },
+    });
+
+    const byId = new Map(pageRows.map((row) => [row.id, row]));
+    const events = pageIds
+      .map((id) => byId.get(id))
+      .filter((row): row is NonNullable<typeof row> => Boolean(row))
+      .map(flagSeats);
+
+    return { events, total, hasMore: skip + take < total };
+  };
+
+  if (isDefaultPublicList) {
+    const cached = await unstable_cache(
+      runUnfiltered,
+      ["events-default-list", eventsCacheKey, String(take)],
+      { revalidate: 300, tags: ["events"] },
+    )();
+    return {
+      ...cached,
+      events: cached.events.map((e) => ({
+        ...e,
+        date: new Date(e.date),
+        createdAt: new Date(e.createdAt),
+        updatedAt: new Date(e.updatedAt),
+      })),
+    };
   }
 
-  const pageRows = await prisma.event.findMany({
-    where: { id: { in: pageIds } },
-    include,
-    omit: { details: false },
-  });
-
-  const byId = new Map(pageRows.map((row) => [row.id, row]));
-  const events = pageIds
-    .map((id) => byId.get(id))
-    .filter((row): row is NonNullable<typeof row> => Boolean(row))
-    .map(flagSeats);
-
-  return { events, total, hasMore: skip + take < total };
+  return runUnfiltered();
 }
 
 /**
- * Fetch all active (non-archived) categories.
+ * Fetch all active (non-archived) categories (cached for 1h, invalidated on category/event changes).
  */
-export async function getCategories() {
-  return prisma.category.findMany({
-    where: { isArchived: false },
-    include: {
-      _count: { select: { events: { where: { status: EventStatus.PUBLISHED } } } },
-    },
-    orderBy: { name: "asc" },
-  });
-}
+export const getCategories = unstable_cache(
+  async () => {
+    return prisma.category.findMany({
+      where: { isArchived: false },
+      include: {
+        _count: { select: { events: { where: { status: EventStatus.PUBLISHED } } } },
+      },
+      orderBy: { name: "asc" },
+    });
+  },
+  ["event-categories", eventsCacheKey],
+  { revalidate: 3600, tags: ["events", "categories"] },
+);
 
 export async function getEventBySlug(slug: string) {
   const event = await prisma.event.findUnique({
@@ -230,12 +302,49 @@ export async function getEventsByOrganizer(organizerId: string, excludeEventId?:
     orderBy: { date: "asc" },
     take: 4,
   });
-  return events
-    .filter((e) => !e.isClosed && !hasEnded(e.date, e.details))
+  return orderEventsForExplore(
+    events.filter((e) => !isEventExpired(e, e.details)),
+    "date",
+  )
     .map(({ details, ...e }) => ({
       ...e,
       hideSeats: !!(details as { registration?: { hideSeats?: boolean } } | null)?.registration?.hideSeats,
     }));
+}
+
+/**
+ * Fetch live upcoming events similar to a given category (falling back to any
+ * upcoming published events) for expired / unavailable event pages.
+ */
+export async function getSimilarUpcomingEvents(categoryId?: string, excludeEventId?: string, limit = 3) {
+  const candidates = await prisma.event.findMany({
+    omit: { details: false },
+    where: {
+      status: EventStatus.PUBLISHED,
+      isClosed: false,
+      ...(excludeEventId ? { id: { not: excludeEventId } } : {}),
+    },
+    include: {
+      category: true,
+      images: { orderBy: { createdAt: "asc" }, take: 1 },
+      organizer: { select: { id: true, name: true, image: true } },
+      _count: { select: { registrations: { where: { status: { not: "CANCELLED" } } }, savedBy: true } },
+    },
+    orderBy: { date: "asc" },
+    take: 24,
+  });
+
+  const live = orderEventsForExplore(
+    candidates.filter((e) => !isEventExpired(e, e.details)),
+    "date",
+  );
+  const sameCategory = categoryId ? live.filter((e) => e.categoryId === categoryId) : [];
+  const others = categoryId ? live.filter((e) => e.categoryId !== categoryId) : live;
+
+  return [...sameCategory, ...others].slice(0, limit).map(({ details, ...e }) => ({
+    ...e,
+    hideSeats: !!(details as { registration?: { hideSeats?: boolean } } | null)?.registration?.hideSeats,
+  }));
 }
 
 /**
@@ -290,28 +399,31 @@ async function fetchRankedUpcomingEvents(personal: boolean, limit: number) {
 
   const user = session?.user;
 
-  const allEvents = (
-    await prisma.event.findMany({
-      omit: { details: false },
-      where: { status: EventStatus.PUBLISHED },
-      include: {
-        category: true,
-        images: true,
-        organizer: {
-          select: {
-            id: true,
-            name: true,
-            image: true,
-            organizerProfile: {
-              select: { college: true, verificationStatus: true },
+  const allEvents = orderEventsForExplore(
+    (
+      await prisma.event.findMany({
+        omit: { details: false },
+        where: { status: EventStatus.PUBLISHED },
+        include: {
+          category: true,
+          images: true,
+          organizer: {
+            select: {
+              id: true,
+              name: true,
+              image: true,
+              organizerProfile: {
+                select: { college: true, verificationStatus: true },
+              },
             },
           },
+          _count: { select: { registrations: { where: { status: { not: "CANCELLED" } } }, savedBy: true } },
         },
-        _count: { select: { registrations: { where: { status: { not: "CANCELLED" } } }, savedBy: true } },
-      },
-      orderBy: { date: "asc" },
-    })
-  ).filter((e) => !e.isClosed && !hasEnded(e.date, e.details));
+        orderBy: { date: "asc" },
+      })
+    ).filter((e) => !isEventExpired(e, e.details)),
+    "date",
+  );
 
   if (!user || user.role !== "STUDENT") {
     return allEvents.slice(0, limit);
@@ -352,14 +464,13 @@ async function fetchRankedUpcomingEvents(personal: boolean, limit: number) {
     return { evt, score };
   });
 
-  scored.sort((a, b) => b.score - a.score);
-  // The homepage schedule is "what's on in the next few days": the 3 soonest upcoming events always make the cut,
-  // then personal score fills the rest (otherwise a student's own-college events push a sooner event off the list).
   const now = Date.now();
-  const soonest = allEvents
-    .filter((e) => e.date.getTime() >= now)
-    .sort((x, y) => x.date.getTime() - y.date.getTime())
-    .slice(0, 3);
+  scored.sort((a, b) => {
+    const bucketDiff = getUpcomingPriorityBucket(a.evt, now) - getUpcomingPriorityBucket(b.evt, now);
+    if (bucketDiff !== 0) return bucketDiff;
+    return b.score - a.score || a.evt.date.getTime() - b.evt.date.getTime();
+  });
+  const soonest = allEvents.slice(0, 3);
   const pinned = new Set(soonest.map((e) => e.id));
   return [...soonest, ...scored.map((s) => s.evt).filter((e) => !pinned.has(e.id))].slice(0, limit);
 }
@@ -560,12 +671,18 @@ export async function getDynamicColleges() {
       college: true,
       verificationStatus: true,
       pageHero: true,
+      pageLogo: true,
       user: {
         select: {
           events: {
             where: { status: EventStatus.PUBLISHED },
             select: {
+              date: true,
+              isClosed: true,
+              details: true,
+              clickCount: true,
               category: { select: { name: true } },
+              images: { orderBy: { createdAt: "asc" }, select: { url: true }, take: 1 },
               _count: { select: { registrations: { where: { status: { not: "CANCELLED" } } } } },
             },
           },
@@ -575,40 +692,159 @@ export async function getDynamicColleges() {
   });
 
   const campuses = await allCampuses();
-  const agg = new Map(campuses.map((c) => [c.slug, { events: 0, registrations: 0, verified: false, hero: "", categories: new Set<string>() }]));
+  const agg = new Map(
+    campuses.map((c) => [
+      c.slug,
+      {
+        activeEvents: 0,
+        totalEvents: 0,
+        clicks: 0,
+        registrations: 0,
+        verified: false,
+        hero: "",
+        logo: "",
+        eventImg: "",
+        categories: new Set<string>(),
+      },
+    ])
+  );
+
   for (const org of organizers) {
     const campus = campusFor(org.college, campuses);
     if (!campus) continue; // test/demo organizers and unlisted colleges stay off the public site
     const a = agg.get(campus.slug)!;
     if (org.verificationStatus === "APPROVED") a.verified = true;
     a.hero ||= org.pageHero ?? ""; // the photo set in Admin > College Profile wins over the curated one
+    a.logo ||= org.pageLogo ?? "";
     for (const ev of org.user.events) {
-      a.events += 1;
+      const isActive = !ev.isClosed && !hasEnded(ev.date, ev.details);
+      a.totalEvents += 1;
+      if (isActive) a.activeEvents += 1;
+      a.clicks += ev.clickCount ?? 0;
       a.registrations += ev._count.registrations;
       a.categories.add(ev.category.name);
+      if (isActive && ev.images[0]?.url) a.eventImg ||= ev.images[0].url;
+      else if (!a.eventImg && ev.images[0]?.url) a.eventImg = ev.images[0].url;
     }
   }
 
-  return campuses.map((c) => {
-    const a = agg.get(c.slug)!;
-    return {
-      name: c.name,
-      short: c.short,
-      loc: c.area,
-      slug: c.slug,
-      img: a.hero || c.img,
-      credit: a.hero ? undefined : c.credit,
-      rating: c.rating?.toFixed(1),
-      logo: c.logo,
-      accent: c.brand?.accent,
-      tag: c.tag,
-      events: String(a.events),
-      registrations: String(a.registrations),
-      verified: a.verified,
-      categories: Array.from(a.categories).slice(0, 3).join(", ") || undefined,
-    };
-  }).sort(
-    // Featured order first (Atharva University, Atharva College, IIT Bombay), then rated campuses, then by activity
-    (x, y) => featuredRank(x.slug) - featuredRank(y.slug) || Number(y.rating ?? 0) - Number(x.rating ?? 0) || Number(y.events) - Number(x.events) || Number(y.registrations) - Number(x.registrations)
+  return campuses
+    .map((c) => {
+      const a = agg.get(c.slug)!;
+      return {
+        name: c.name,
+        short: c.short,
+        loc: c.area,
+        slug: c.slug,
+        img: a.hero || c.img || a.eventImg || undefined,
+        credit: a.hero ? undefined : c.credit,
+        rating: c.rating?.toFixed(1),
+        logo: a.logo || c.logo,
+        accent: c.brand?.accent,
+        tag: c.tag,
+        events: String(a.activeEvents),
+        registrations: String(a.registrations),
+        clicks: a.clicks,
+        totalEvents: a.totalEvents,
+        verified: a.verified,
+        categories: Array.from(a.categories).slice(0, 3).join(", ") || undefined,
+      };
+    })
+    .sort(
+      // Active events first, then higher clicks + registrations, then total events, then featured tie-breaker
+      (x, y) =>
+        Number(y.events) - Number(x.events) ||
+        y.clicks + Number(y.registrations) - (x.clicks + Number(x.registrations)) ||
+        y.totalEvents - x.totalEvents ||
+        featuredRank(x.slug) - featuredRank(y.slug)
+    );
+}
+
+/**
+ * Fetch expired / completed events for the Past Events / Event Archive page (/events/past),
+ * preserving all historical records and supporting archive type, category, city, year, and search filters.
+ */
+export async function getPastEvents(options?: {
+  take?: number;
+  skip?: number;
+  type?: string;
+  categorySlug?: string;
+  city?: string;
+  year?: string;
+  search?: string;
+}) {
+  const { type = "all", categorySlug, city, year, search } = options ?? {};
+  const take = Math.min(100, Math.max(1, Math.trunc(Number(options?.take ?? 12)) || 12));
+  const skip = Math.max(0, Math.trunc(Number(options?.skip ?? 0)) || 0);
+  const now = Date.now();
+
+  const rows = await prisma.event.findMany({
+    where: {
+      status: { in: [EventStatus.PUBLISHED, EventStatus.COMPLETED] },
+      ...(categorySlug ? { category: { slug: categorySlug } } : {}),
+    },
+    omit: { details: false },
+    include: {
+      category: true,
+      images: { where: { isHero: true }, take: 1 },
+      organizer: { select: { id: true, name: true, image: true, organizerProfile: { select: { college: true } } } },
+      _count: { select: { registrations: { where: { status: { not: "CANCELLED" } } }, savedBy: true } },
+    },
+    orderBy: { date: "desc" },
+    take: 1000,
+  });
+
+  const expiredOnly = rows.filter((e) => getEventLifecycleStatus(e, e.details, now) === "EXPIRED");
+
+  // Collect available years & cities from all expired events for filter dropdowns
+  const yearsSet = new Set<string>();
+  const citiesSet = new Set<string>();
+  for (const e of expiredOnly) {
+    yearsSet.add(new Date(e.date).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }).slice(0, 4));
+    citiesSet.add(getCityFromLocation(e.location));
+  }
+
+  const matchesArchiveType = (e: (typeof expiredOnly)[number]) => {
+    const t = type.toLowerCase();
+    if (!t || t === "all") return true;
+    const hay = `${e.title} ${e.category.slug} ${e.category.name}`.toLowerCase();
+    if (t === "workshops") return hay.includes("workshop");
+    if (t === "hackathons") return hay.includes("hackathon");
+    if (t === "conferences") return hay.includes("conference") || hay.includes("summit") || hay.includes("symposium");
+    if (t === "competitions") {
+      const prizes = (e.details as { rules?: { prizes?: unknown[] } } | null)?.rules?.prizes;
+      return hay.includes("competition") || hay.includes("contest") || (Array.isArray(prizes) && prizes.length > 0);
+    }
+    return true;
+  };
+
+  let filtered = expiredOnly.filter(
+    (e) =>
+      matchesArchiveType(e) &&
+      matchesExploreFilters(e, { city, year, now }),
   );
+
+  if (search?.trim()) {
+    filtered = fuzzyRank(filtered, search, (e) => [
+      { text: e.title, weight: 2 },
+      { text: e.category.name, weight: 1.2 },
+      e.location,
+      e.organizer.organizerProfile?.college,
+      e.organizer.name,
+      { text: e.description, weight: 0.5 },
+    ]);
+  } else {
+    filtered = orderEventsForExplore(filtered, "date", now);
+  }
+
+  const total = filtered.length;
+  const events = filtered.slice(skip, skip + take).map(flagSeats);
+
+  return {
+    events,
+    total,
+    hasMore: skip + take < total,
+    years: Array.from(yearsSet).sort((a, b) => b.localeCompare(a)),
+    cities: Array.from(citiesSet).sort(),
+  };
 }

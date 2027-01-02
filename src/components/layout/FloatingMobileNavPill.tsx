@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { motion } from "framer-motion";
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/utils/cn";
 
@@ -37,6 +38,7 @@ export function FloatingMobileNavPill({
 }: FloatingMobileNavPillProps) {
   const pathname = usePathname() || "/";
   const router = useRouter();
+  const pillId = useId();
   const [optimistic, setOptimistic] = useState<{ label: string; from: string } | null>(null);
 
   const hrefKey = items.map((i) => i.href).join("|");
@@ -97,17 +99,36 @@ export function FloatingMobileNavPill({
                     setOptimistic({ label: item.label, from: pathname });
                   }}
                   className={cn(
-                    "relative h-full flex flex-col items-center justify-center gap-[2px] rounded-full touch-manipulation select-none transition-colors duration-150 active:scale-95",
+                    "relative h-full flex flex-col items-center justify-center gap-[2px] rounded-full touch-manipulation select-none transition-colors duration-200 active:scale-95",
                     isHighlighted
-                      ? activeClassName ??
-                          "bg-[color-mix(in_srgb,var(--color-text-main)_12%,transparent)] ring-1 ring-[var(--color-border)] text-[var(--color-text-main)] font-bold"
+                      ? "text-[var(--color-text-main)] font-bold"
                       : inactiveClassName ??
                           "text-[var(--color-text-muted)] hover:text-[var(--color-text-main)] font-medium"
                   )}
                 >
-                  <span className="relative inline-flex">
+                  {isHighlighted && (
+                    <motion.span
+                      layoutId={`floating-nav-pill-${pillId}`}
+                      transition={{
+                        type: "spring",
+                        stiffness: 460,
+                        damping: 34,
+                        mass: 0.75,
+                      }}
+                      className={cn(
+                        "absolute inset-0 rounded-full z-0",
+                        activeClassName ??
+                          "bg-[color-mix(in_srgb,var(--color-text-main)_12%,transparent)] ring-1 ring-[var(--color-border)] shadow-[inset_0_1px_0_rgba(255,255,255,0.22)]"
+                      )}
+                      aria-hidden
+                    />
+                  )}
+                  <span className="relative z-10 inline-flex transition-transform duration-200">
                     <Icon
-                      className={cn("w-[17px] h-[17px]", isHighlighted && "stroke-[2.35]")}
+                      className={cn(
+                        "w-[17px] h-[17px] transition-transform duration-200",
+                        isHighlighted && "stroke-[2.35] scale-105"
+                      )}
                       aria-hidden
                     />
                     {item.badge !== undefined && item.badge > 0 && (
@@ -116,7 +137,7 @@ export function FloatingMobileNavPill({
                       </span>
                     )}
                   </span>
-                  <span className="text-[9.5px] leading-none tracking-tight truncate max-w-[92%]">
+                  <span className="relative z-10 text-[9.5px] leading-none tracking-tight truncate max-w-[92%]">
                     {item.label}
                   </span>
                 </Link>

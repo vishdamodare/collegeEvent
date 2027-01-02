@@ -5,6 +5,7 @@ import { EventStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireSuperAdmin } from "@/lib/superadmin";
 import { sendInquiryReplyEmail } from "@/lib/email";
+import { invalidateSearchCache } from "@/lib/search-index";
 
 const ORGANIZER_STATUSES = ["PENDING", "APPROVED", "REJECTED", "BLOCKED"] as const;
 type OrganizerStatus = (typeof ORGANIZER_STATUSES)[number];
@@ -30,8 +31,14 @@ export async function setOrganizerStatus(userId: string, status: string) {
   const next = status as OrganizerStatus;
 
   try {
-    const profile = await prisma.organizerProfile.findUnique({ where: { userId }, select: { id: true, college: true } });
+    const profile = await prisma.organizerProfile.findUnique({
+      where: { userId },
+      select: { id: true, college: true, approvalTarget: true },
+    });
     if (!profile) return { error: "Organizer not found." };
+    if (profile.approvalTarget === "COLLEGE_ADMIN") {
+      return { error: "Access requests for existing colleges are managed by that college's admin, not Super Admin." };
+    }
 
     // Approving an organizer is what makes their college's page and card go live: make sure it's a registered college
     if (next === "APPROVED") {
@@ -52,6 +59,8 @@ export async function setOrganizerStatus(userId: string, status: string) {
       prisma.notification.create({ data: { userId, message: ORGANIZER_MESSAGES[next] } }),
     ]);
     revalidatePath("/superadmin", "layout");
+    revalidatePath("/colleges", "layout");
+    invalidateSearchCache();
     return { success: true };
   } catch (err) {
     console.error("setOrganizerStatus failed:", err);
@@ -82,6 +91,7 @@ export async function setEventStatus(eventId: string, status: string) {
     revalidatePath("/superadmin", "layout");
     revalidatePath("/events");
     revalidatePath("/");
+    invalidateSearchCache();
     return { success: true };
   } catch (err) {
     console.error("setEventStatus failed:", err);
@@ -101,6 +111,7 @@ export async function deleteEventAsSuperAdmin(eventId: string) {
     revalidatePath("/superadmin", "layout");
     revalidatePath("/events");
     revalidatePath("/");
+    invalidateSearchCache();
     return { success: true };
   } catch (err) {
     console.error("deleteEventAsSuperAdmin failed:", err);
@@ -123,6 +134,8 @@ export async function setInquiryStatus(inquiryId: string, status: string) {
       data: { status },
     });
     revalidatePath("/superadmin", "layout");
+    revalidatePath("/colleges", "layout");
+    invalidateSearchCache();
     return { success: true };
   } catch (err) {
     console.error("setInquiryStatus failed:", err);
@@ -150,6 +163,8 @@ export async function replyToInquiry(inquiryId: string, message: string) {
 
     if (inq.status !== "RESOLVED") await prisma.inquiry.update({ where: { id: inquiryId }, data: { status: "REPLIED" } });
     revalidatePath("/superadmin", "layout");
+    revalidatePath("/colleges", "layout");
+    invalidateSearchCache();
     return { success: true };
   } catch (err) {
     console.error("replyToInquiry failed:", err);
@@ -167,6 +182,8 @@ export async function deleteInquiryAsSuperAdmin(inquiryId: string) {
   try {
     await prisma.inquiry.delete({ where: { id: inquiryId } });
     revalidatePath("/superadmin", "layout");
+    revalidatePath("/colleges", "layout");
+    invalidateSearchCache();
     return { success: true };
   } catch (err) {
     console.error("deleteInquiryAsSuperAdmin failed:", err);
@@ -188,6 +205,8 @@ export async function registerCollege(name: string) {
     if (dupe) return { error: "This college is already registered." };
     await prisma.college.create({ data: { name: clean } });
     revalidatePath("/superadmin", "layout");
+    revalidatePath("/colleges", "layout");
+    invalidateSearchCache();
     return { success: true };
   } catch (err) {
     console.error("registerCollege failed:", err);
@@ -200,7 +219,28 @@ const REVALIDATE_PUBLIC = () => {
   revalidatePath("/colleges", "layout");
   revalidatePath("/events");
   revalidatePath("/");
+  invalidateSearchCache();
 };
+
+/** Hide or unhide a college from public listings (/colleges, search, signup dropdown) without deleting its data. */
+export async function toggleCollegeHidden(collegeId: string, hide: boolean) {
+  try {
+    await requireSuperAdmin("throw");
+  } catch {
+    return { error: "Not allowed." };
+  }
+  try {
+    await prisma.college.update({
+      where: { id: collegeId },
+      data: { isHidden: hide },
+    });
+    REVALIDATE_PUBLIC();
+    return { success: true };
+  } catch (err) {
+    console.error("toggleCollegeHidden failed:", err);
+    return { error: "Could not update college visibility." };
+  }
+}
 
 /** Rename a college everywhere: the College record and every organizer profile that uses the old name (so its public page keeps working). */
 export async function renameCollege(collegeId: string, name: string) {
@@ -327,6 +367,7 @@ export async function neuclerDeleteUser(email: string) {
     console.warn(`[neucler] super admin ${admin.id} deleted ${u.role} ${u.id}`);
     revalidatePath("/superadmin", "layout");
     revalidatePath("/events");
+    invalidateSearchCache();
     return { success: true };
   } catch (err) {
     console.error("neuclerDeleteUser failed:", err);

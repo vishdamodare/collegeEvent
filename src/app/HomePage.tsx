@@ -1,6 +1,8 @@
 import { isUnlimited } from "@/lib/event-flags";
 import { getHomeEvents, getCategoryRecommendations, getDynamicColleges, getStudentHomeContext } from "@/actions/events";
 import { HomeClient } from "./HomeClient";
+import { AboutSection } from "@/components/home/AboutSection";
+import { Footer } from "@/components/layout/Footer";
 import { format } from "date-fns";
 import type { Event } from "@/types";
 import { unstable_cache } from "next/cache";
@@ -12,11 +14,11 @@ import QRCode from "qrcode";
 const siteQr = QRCode.toDataURL(appUrl, { margin: 1, width: 400, errorCorrectionLevel: "M" });
 
 // Same for every visitor, and getDynamicColleges scans all organizers/events/registrations:
-// cache for 5 min so most refreshes skip those DB round trips
+// cache for 1h so most refreshes skip those DB round trips (revalidatePath("/") clears it on mutations).
 // Keyed by commit: Vercel's data cache survives deployments, so without this a deploy keeps serving the previous
-// deploy's cached (possibly differently shaped) data until the 5 minutes lapse.
+// deploy's cached (possibly differently shaped) data until the cache lapses.
 const cacheKey = process.env.VERCEL_GIT_COMMIT_SHA ?? "dev";
-const getCachedColleges = unstable_cache(getDynamicColleges, ["home-colleges", cacheKey], { revalidate: 300 });
+const getCachedColleges = unstable_cache(getDynamicColleges, ["home-colleges", cacheKey], { revalidate: 3600 });
 
 // Badge color map based on category
 const badgeMap: Record<string, string> = {
@@ -117,6 +119,8 @@ export async function HomePage({ personal }: { personal: boolean }) {
       categories={categories}
       colleges={dbColleges}
       qr={qr}
+      aboutSection={<AboutSection />}
+      footer={<Footer />}
       studentContext={studentContext}
     />
   );

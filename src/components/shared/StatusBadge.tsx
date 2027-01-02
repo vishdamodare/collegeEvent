@@ -1,12 +1,13 @@
 import { cn } from "@/utils/cn";
 
 const statusConfig: Record<string, { label: string; className: string }> = {
-  DRAFT: { label: "Draft", className: "bg-gray-500/15 text-gray-400 border-gray-500/20" },
-  PUBLISHED: { label: "Open", className: "bg-emerald-500/15 text-emerald-400 border-emerald-500/20" },
-  COMPLETED: { label: "Completed", className: "bg-blue-500/15 text-blue-400 border-blue-500/20" },
-  EXPIRED: { label: "Expired", className: "bg-red-500/15 text-red-400 border-red-500/20" },
-  CANCELLED: { label: "Cancelled", className: "bg-red-500/15 text-red-400 border-red-500/20" },
-  ARCHIVED: { label: "Archived", className: "bg-amber-500/15 text-amber-400 border-amber-500/20" },
+  DRAFT: { label: "Draft", className: "bg-zinc-500/15 text-zinc-400 [[data-theme=light]_&]:text-zinc-600 border-zinc-500/25" },
+  PUBLISHED: { label: "Open", className: "bg-emerald-500/15 text-emerald-400 [[data-theme=light]_&]:text-emerald-700 border-emerald-500/25" },
+  ONGOING: { label: "Ongoing", className: "bg-emerald-500/20 text-emerald-300 [[data-theme=light]_&]:bg-emerald-100 [[data-theme=light]_&]:text-emerald-800 border-emerald-500/35" },
+  COMPLETED: { label: "EVENT ENDED", className: "bg-zinc-500/20 text-zinc-300 [[data-theme=light]_&]:bg-zinc-200 [[data-theme=light]_&]:text-zinc-700 border-zinc-500/30" },
+  EXPIRED: { label: "EVENT ENDED", className: "bg-zinc-500/20 text-zinc-300 [[data-theme=light]_&]:bg-zinc-200 [[data-theme=light]_&]:text-zinc-700 border-zinc-500/30" },
+  CANCELLED: { label: "Cancelled", className: "bg-red-500/15 text-red-400 [[data-theme=light]_&]:text-red-700 border-red-500/25" },
+  ARCHIVED: { label: "EVENT ENDED", className: "bg-zinc-500/20 text-zinc-300 [[data-theme=light]_&]:bg-zinc-200 [[data-theme=light]_&]:text-zinc-700 border-zinc-500/30" },
 };
 
 interface StatusBadgeProps {

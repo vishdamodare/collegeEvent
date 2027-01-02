@@ -1,12 +1,13 @@
 "use server";
 
-import { hasEnded } from "@/lib/event-flags";
+import { hasEnded, isEventExpired } from "@/lib/event-flags";
 
 import { prisma } from "@/lib/prisma";
 import { getAdminUser } from "@/lib/admin-auth";
 import { can } from "@/lib/teamAccess";
 import { getRequestSession } from "@/lib/session-cache";
 import { revalidatePath } from "next/cache";
+import { invalidateSearchCache } from "@/lib/search-index";
 import { after } from "next/server";
 import { RegistrationStatus, type Prisma } from "@prisma/client";
 import {
@@ -500,6 +501,7 @@ export async function registerForFreeEvent(
     revalidatePath("/dashboard/profile");
     revalidatePath("/dashboard/events");
     revalidatePath("/dashboard/notifications");
+    invalidateSearchCache();
 
     // Email each ticket holder their event details and entry QR. after() keeps the serverless function alive until
     // the emails are sent (a bare un-awaited promise can be frozen when the response returns); a failure never affects registration.
@@ -626,6 +628,7 @@ export async function cancelRegistration(registrationId: string) {
     revalidatePath("/dashboard/profile");
     revalidatePath("/dashboard/events");
     revalidatePath("/dashboard/notifications");
+    invalidateSearchCache();
 
     return { success: true };
   } catch (error) {
@@ -814,7 +817,7 @@ export async function clearNotifications() {
 /**
  * Validates check-in ticket references from scanned QR code.
  */
-export async function verifyCheckInTicket(ticketIdentifier: string, verificationToken?: string) {
+export async function verifyCheckInTicket(ticketIdentifier: string, verificationToken?: string, expectedEventId?: string) {
   try {
     const user = await getCurrentUser();
     if (!user) {
@@ -858,6 +861,9 @@ export async function verifyCheckInTicket(ticketIdentifier: string, verification
     // Verify organizer permission
     if (!who.isSuper && ticket.event.organizerId !== who.ownerId) {
       return { error: "This ticket belongs to another organizer's event." };
+    }
+    if (expectedEventId && ticket.eventId !== expectedEventId) {
+      return { error: `Wrong event — this ticket is for "${ticket.event.title}".` };
     }
 
     let checkedInByName = "";
@@ -1039,7 +1045,8 @@ export type ScanResult = {
 export async function scanCheckIn(
   ticketIdentifier: string,
   verificationToken: string,
-  device: string = "Scanner"
+  device: string = "Scanner",
+  expectedEventId?: string
 ): Promise<ScanResult> {
   try {
     const user = await getCurrentUser();
@@ -1065,6 +1072,7 @@ export async function scanCheckIn(
         checkedIn: boolean;
         checkedInAt: Date | null;
         teamName: string | null;
+        eventId: string;
         eventTitle: string;
         eventSlug: string;
         organizerId: string;
@@ -1077,7 +1085,7 @@ export async function scanCheckIn(
       WITH t AS (
         SELECT tk.id, tk."registrationId", tk."ticketNumber", tk.status AS "ticketStatus",
                r.status::text AS "regStatus", r."checkedIn", r."checkedInAt", r."teamName",
-               e.title AS "eventTitle", e.slug AS "eventSlug", e."organizerId",
+               e.id AS "eventId", e.title AS "eventTitle", e.slug AS "eventSlug", e."organizerId",
                sp.college, sp."userId" AS "studentUserId", u.name AS "studentName"
         FROM "Ticket" tk
         JOIN "Registration" r ON r.id = tk."registrationId"
@@ -1105,6 +1113,7 @@ export async function scanCheckIn(
           AND r.status <> 'CANCELLED'
           AND t."ticketStatus" = 'ACTIVE'
           AND (${isSuper} OR t."organizerId" = ${who.ownerId})
+          AND (${expectedEventId ?? null}::text IS NULL OR t."eventId" = ${expectedEventId ?? null})
         RETURNING r.id, r."checkedInAt"
       ),
       used AS (
@@ -1113,7 +1122,7 @@ export async function scanCheckIn(
         RETURNING tk.id
       )
       SELECT t."ticketNumber", t."ticketStatus", t."regStatus", t."checkedIn", t."checkedInAt", t."teamName",
-             t."eventTitle", t."eventSlug", t."organizerId", t.college, t."studentUserId", t."studentName",
+             t."eventId", t."eventTitle", t."eventSlug", t."organizerId", t.college, t."studentUserId", t."studentName",
              (SELECT claim."checkedInAt" FROM claim) AS "claimedAt",
              (SELECT count(*) FROM used) AS "_used"
       FROM t
@@ -1128,6 +1137,13 @@ export async function scanCheckIn(
       eventTitle: ticket.eventTitle,
       teamName: ticket.teamName,
     };
+    if (expectedEventId && ticket.eventId !== expectedEventId) {
+      return {
+        state: "invalid",
+        message: `Wrong event — this ticket is for "${ticket.eventTitle}".`,
+        ...info,
+      };
+    }
     const alreadyUsed = (when: Date | null) => ({
       state: "used" as const,
       message: `Already checked in${when ? ` at ${when.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" })}` : ""}.`,
@@ -1181,9 +1197,12 @@ export async function createRazorpayOrderAction(eventId: string) {
     }
 
     // Price comes from the event, never from the client
-    const event = await prisma.event.findUnique({ where: { id: eventId }, select: { status: true, details: true } });
+    const event = await prisma.event.findUnique({ where: { id: eventId }, select: { status: true, isClosed: true, date: true, details: true } });
     if (!event || event.status !== "PUBLISHED") {
       return { error: "Event not found." };
+    }
+    if (isEventExpired(event, event.details)) {
+      return { error: "Registration for this event is closed." };
     }
     const fee = Number((event.details as { pricing?: { fee?: number } } | null)?.pricing?.fee);
     if (!Number.isFinite(fee) || fee <= 0) {
@@ -1238,9 +1257,10 @@ export async function trackExternalRegistration(eventId: string) {
   const session = await getRequestSession().catch(() => null);
   if (!session?.user) return { error: "Please log in to register." };
 
-  const ev = await prisma.event.findFirst({ where: { id: eventId, status: "PUBLISHED" }, select: { id: true, details: true } });
+  const ev = await prisma.event.findFirst({ where: { id: eventId, status: "PUBLISHED" }, select: { id: true, status: true, isClosed: true, date: true, details: true } });
   const externalUrl = (ev?.details as { registration?: { externalUrl?: string } } | null)?.registration?.externalUrl;
   if (!ev || !externalUrl) return { error: "Event not found" };
+  if (isEventExpired(ev, ev.details)) return { error: "Registration for this event is closed." };
 
   const recent = await prisma.externalRegistrationClick.findFirst({
     where: { eventId: ev.id, userId: session.user.id, createdAt: { gte: new Date(Date.now() - 10_000) } },

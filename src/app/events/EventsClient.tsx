@@ -33,6 +33,7 @@ interface EventsClientProps {
     status: string;
     hideSeats?: boolean;
     isExpired?: boolean;
+    lifecycle?: "UPCOMING" | "ONGOING" | "EXPIRED" | "CANCELLED";
     category: { id: string; name: string; slug: string; color: string | null };
     images: Array<{ url: string }>;
     organizer: { id: string; name: string; image: string | null };
@@ -71,7 +72,6 @@ export function EventsClient({
 }: EventsClientProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { data: session } = authClient.useSession();
 
   const updateParams = useCallback(
     (updates: Record<string, string>) => {
@@ -106,18 +106,20 @@ export function EventsClient({
 
   return (
     <main className="min-h-screen text-text-main">
-      <Navbar isAuthenticated={!!session} onLogout={handleLogout} />
+      <Navbar onLogout={handleLogout} />
 
       <div className="max-w-[1360px] mx-auto px-5 sm:px-10 pt-28 pb-20">
         {/* Header */}
-        <div className="mb-10">
-          <h1 className="text-4xl md:text-5xl mb-3">
-            Events
-            <SectionFestiveMark />
-          </h1>
-          <p className="text-text-muted text-lg max-w-xl">
-            Hackathons, cultural nights, sports meets and more at colleges across Mumbai.
-          </p>
+        <div className="mb-10 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div>
+            <h1 className="text-4xl md:text-5xl mb-3">
+              Events
+              <SectionFestiveMark />
+            </h1>
+            <p className="text-text-muted text-lg max-w-xl">
+              Hackathons, cultural nights, sports meets and more at colleges across India.
+            </p>
+          </div>
         </div>
 
         {/* Search + Sort row */}
@@ -184,6 +186,7 @@ export function EventsClient({
                   registrationCount={event._count.registrations}
                   hideSeats={event.hideSeats}
                   isExpired={event.isExpired}
+                  lifecycle={event.lifecycle}
                   savedCount={event._count.savedBy}
                   index={i}
                 />

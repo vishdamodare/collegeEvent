@@ -14,10 +14,8 @@ import {
   CalendarCheck,
   User,
   GraduationCap,
-  Copy,
   MessageCircle,
   FileDown,
-  Smartphone,
   ShieldCheck,
 } from "lucide-react";
 import { RegistrationStatusBadge } from "@/components/shared/RegistrationStatusBadge";
@@ -403,7 +401,7 @@ export function TicketDetailClient({ ticket, moreEvents = [] }: TicketDetailClie
         </button>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 no-print">
+      <div className="grid grid-cols-1 gap-3 no-print">
         <a
           href={googleCalendarUrl()}
           target="_blank"
@@ -413,24 +411,6 @@ export function TicketDetailClient({ ticket, moreEvents = [] }: TicketDetailClie
           <CalendarCheck className="w-4.5 h-4.5" />
           Add to Calendar
         </a>
-        
-        <button
-          onClick={handleCopyLink}
-          className="flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-card border border-border text-text-muted hover:text-text-main hover:border-border-bright transition-all font-semibold text-sm cursor-pointer"
-        >
-          <Copy className="w-4.5 h-4.5" />
-          Copy Ticket Link
-        </button>
-
-        <button
-          onClick={() => {
-            toast.info("Apple Wallet integration is ready. Mobile pass generation will be enabled when production keys are active.", { duration: 5000 });
-          }}
-          className="flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-card border border-border text-text-muted hover:text-text-main hover:border-border-bright transition-all font-semibold text-sm cursor-pointer"
-        >
-          <Smartphone className="w-4.5 h-4.5 text-orange-400" />
-          Add to Apple Wallet
-        </button>
       </div>
 
       {/* More by same Event Owner */}

@@ -7,6 +7,8 @@ import { format } from "date-fns";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { SaveButton } from "@/components/shared/SaveButton";
 import { AdaptiveEventImage } from "@/components/events/AdaptiveEventImage";
+import { SnowCap } from "@/components/shared/ChristmasIcons";
+import { useNewYearState } from "@/lib/use-new-year-state";
 
 interface EventGridCardProps {
   id: string;
@@ -25,6 +27,7 @@ interface EventGridCardProps {
   /** Registration happens on an outside site, so a seat count would be meaningless. */
   hideSeats?: boolean;
   isExpired?: boolean;
+  lifecycle?: "UPCOMING" | "ONGOING" | "EXPIRED" | "CANCELLED";
   savedCount: number;
   isSaved?: boolean;
   index?: number;
@@ -45,20 +48,31 @@ export function EventGridCard({
   registrationCount,
   hideSeats = false,
   isExpired = false,
+  lifecycle,
   isSaved = false,
   index = 0,
 }: EventGridCardProps) {
   const unlimited = isUnlimited(capacity);
   const seatsLeft = capacity - registrationCount;
   const isSoldOut = seatsLeft <= 0;
-  const displayStatus = isExpired && status !== "CANCELLED" ? "EXPIRED" : status;
+  const ended = isExpired || lifecycle === "EXPIRED" || lifecycle === "CANCELLED" || status === "COMPLETED" || status === "ARCHIVED" || status === "CANCELLED";
+  const displayStatus =
+    status === "CANCELLED" || lifecycle === "CANCELLED"
+      ? "CANCELLED"
+      : ended
+        ? "EXPIRED"
+        : lifecycle === "ONGOING"
+          ? "ONGOING"
+          : status;
+  const { unlocked: isNewYear } = useNewYearState();
   const d = new Date(date);
 
   return (
     <Link
       href={`/events/${slug}`}
-      className="xmas-card-accent group flex flex-col h-full rounded-2xl border border-border bg-[var(--color-bg-elevated)] [[data-theme=light]_&]:bg-white overflow-hidden hover:border-border-bright transition-colors"
+      className={`${isNewYear ? "ny-card-accent" : "xmas-card-accent"} group relative flex flex-col h-full rounded-2xl border border-border bg-[var(--color-bg-elevated)] [[data-theme=light]_&]:bg-white overflow-hidden hover:border-border-bright transition-colors`}
     >
+      {!isNewYear && <SnowCap className="absolute top-0 inset-x-0 z-[3]" />}
       <div className="relative aspect-[16/10] overflow-hidden bg-card-hover">
         {imageUrl ? (
           <AdaptiveEventImage
@@ -104,12 +118,16 @@ export function EventGridCard({
           <div className="text-[13px] font-semibold text-lime">{format(d, "MMM")}</div>
           <div className="mt-1 font-anton text-[32px] tracking-tight">{format(d, "d")}</div>
         </div>
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <h3 className="text-[18px] font-semibold leading-snug line-clamp-2 group-hover:text-lime transition-colors">{title}</h3>
           <p className="mt-1 text-[14px] text-text-muted truncate">{location}</p>
           <p className="mt-3 text-[13px] text-text-faint">
             {organizerName}
-            {!hideSeats && !isSoldOut && displayStatus === "PUBLISHED" && <> &middot; {unlimited ? "No seat limit" : `${seatsLeft} seats left`}</>}
+            {ended ? (
+              <> &middot; <span className="font-medium text-text-muted">View Event Details</span></>
+            ) : (
+              !hideSeats && !isSoldOut && displayStatus === "PUBLISHED" && <> &middot; {unlimited ? "No seat limit" : `${seatsLeft} seats left`}</>
+            )}
           </p>
         </div>
       </div>

@@ -285,9 +285,13 @@ export function QuickEventForm({ categories, initial }: { categories: Category[]
     return [...PLACES.map((t, i) => saved[i] ?? { title: t }), ...saved.slice(3)];
   });
   const [faqs, setFaqs] = useState<Faq[]>(Array.isArray(savedRules.faqs) ? (savedRules.faqs as Faq[]) : []);
-  const [contactName, setContactName] = useState(str(savedContact.coordinatorName));
-  const [contactEmail, setContactEmail] = useState(str(savedContact.coordinatorEmail));
-  const [contactPhone, setContactPhone] = useState(str(savedContact.coordinatorPhone));
+  const [contacts, setContacts] = useState<Array<{ name: string; email: string; phone: string }>>(() => {
+    const savedList = (savedContact as { contacts?: Array<{ name?: string; email?: string; phone?: string }> }).contacts;
+    if (Array.isArray(savedList) && savedList.length > 0) {
+      return savedList.map((c) => ({ name: str(c.name), email: str(c.email), phone: str(c.phone) }));
+    }
+    return [{ name: str(savedContact.coordinatorName), email: str(savedContact.coordinatorEmail), phone: str(savedContact.coordinatorPhone) }];
+  });
   const [questions, setQuestions] = useState<FormField[]>(initial?.additionalQuestions ?? []);
 
   const [uploading, setUploading] = useState(false);
@@ -368,7 +372,19 @@ export function QuickEventForm({ categories, initial }: { categories: Category[]
         prizes: prizes.filter((p) => p.cashPrize || p.goodies?.trim() || (p.title.trim() && !PLACES.includes(p.title.trim()))).map((p) => ({ ...p, title: p.title.trim() })),
         faqs: faqs.filter((f) => f.question.trim()).map((f) => ({ question: f.question.trim(), answer: f.answer.trim() })),
       },
-      contact: { ...d.contact, coordinatorName: contactName.trim(), coordinatorEmail: contactEmail.trim(), coordinatorPhone: contactPhone.trim() },
+      contact: (() => {
+        const cleaned = contacts
+          .map((c) => ({ name: c.name.trim(), email: c.email.trim(), phone: c.phone.trim() }))
+          .filter((c) => c.name || c.email || c.phone);
+        const primary = cleaned[0] ?? { name: "", email: "", phone: "" };
+        return {
+          ...d.contact,
+          coordinatorName: primary.name,
+          coordinatorEmail: primary.email,
+          coordinatorPhone: primary.phone,
+          contacts: cleaned,
+        };
+      })(),
     };
   };
 
@@ -519,8 +535,8 @@ export function QuickEventForm({ categories, initial }: { categories: Category[]
           </Field>
         )}
         <div>
-          <span className="block text-[13px] font-semibold text-white/80 mb-1.5">Where do people register?</span>
-          <div role="radiogroup" aria-label="Where do people register" className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-[#181818] border border-white/10">
+          <span className="block text-[13px] font-semibold text-white/80 mb-1.5">How do people register?</span>
+          <div role="radiogroup" aria-label="How do people register" className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-[#181818] border border-white/10">
             {([false, true] as const).map((v) => (
               <button
                 key={String(v)}
@@ -528,18 +544,18 @@ export function QuickEventForm({ categories, initial }: { categories: Category[]
                 role="radio"
                 aria-checked={outside === v}
                 onClick={() => { setOutside(v); clear("link"); }}
-                className={`py-2.5 rounded-lg text-[13.5px] font-semibold transition cursor-pointer ${outside === v ? "bg-[var(--color-lime)] text-white" : "text-white/60 hover:text-white"}`}
+                className={`py-2.5 px-3 rounded-lg text-[13px] sm:text-[13.5px] font-semibold transition cursor-pointer ${outside === v ? "bg-[var(--color-lime)] text-white" : "text-white/60 hover:text-white"}`}
               >
-                {v ? "My own link" : "On CollegeEvent"}
+                {v ? "External link (Unstop / Form)" : "On CollegeEvent"}
               </button>
             ))}
           </div>
           <p className="mt-1.5 text-[12px] text-white/45">
             {outside
-              ? "Students sign in to CollegeEvent first, then go to your link. You can see how many people tapped Register."
+              ? "Students sign in to CollegeEvent first, then redirect to your Unstop, Google Form, or external portal. We track every registration click."
               : paid
-                ? "Students register here and get a ticket, then pay you at the venue."
-                : "Students register here in under a minute and get a ticket."}
+                ? "Students register directly on CollegeEvent, receive an instant QR ticket, and pay you at the venue."
+                : "Students register directly on CollegeEvent in under a minute and receive an instant QR pass."}
           </p>
         </div>
         {outside && (
@@ -577,10 +593,10 @@ export function QuickEventForm({ categories, initial }: { categories: Category[]
 
         <div>
           <span className="block text-[13px] font-semibold text-white/80 mb-1.5">
-            Banner image <span className="text-white/40 font-normal">(optional, recommended)</span>
+            Banner image <span className="text-white/45 font-normal">(16:9 landscape · 1920 × 1080 px or 1280 × 720 px)</span>
           </span>
           {banner ? (
-            <div className="relative rounded-xl overflow-hidden border border-white/10 aspect-[21/9] bg-[#181818]">
+            <div className="relative rounded-xl overflow-hidden border border-white/10 aspect-[16/9] bg-[#181818]">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={banner} alt="Banner preview" className="w-full h-full object-cover" onError={() => setErrors((e) => ({ ...e, banner: "We couldn't load that image." }))} />
               <button type="button" onClick={() => setBanner("")} aria-label="Remove banner" className="absolute top-2 right-2 p-2 rounded-lg bg-black/70 text-white hover:bg-black cursor-pointer">
@@ -596,7 +612,7 @@ export function QuickEventForm({ categories, initial }: { categories: Category[]
             >
               {uploading ? <Loader2 className="w-6 h-6 animate-spin" /> : <ImagePlus className="w-6 h-6" />}
               <span className="text-[13.5px] font-semibold">{uploading ? "Uploading…" : "Upload a banner image"}</span>
-              <span className="text-[12px] text-white/40">JPG, PNG or WebP · up to 4 MB</span>
+              <span className="text-[12px] text-white/40">1920 × 1080 px (or 1280 × 720 px, 16:9) · JPG, PNG, WebP · max 4 MB</span>
             </button>
           )}
           <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" aria-label="Upload banner image" onChange={(e) => onFile(e.target.files?.[0])} />
@@ -674,17 +690,65 @@ export function QuickEventForm({ categories, initial }: { categories: Category[]
           </button>
         </Extra>
 
-        <Extra title="Contact person" hint="Who students can reach with questions" defaultOpen={!!(contactName || contactEmail || contactPhone)}>
-          <div className="grid sm:grid-cols-3 gap-5">
-            <Field id="ev-cname" label="Name">
-              <input id="ev-cname" className={input} value={contactName} onChange={(e) => setContactName(e.target.value)} />
-            </Field>
-            <Field id="ev-cemail" label="Email">
-              <input id="ev-cemail" type="email" className={input} value={contactEmail} onChange={(e) => setContactEmail(e.target.value)} />
-            </Field>
-            <Field id="ev-cphone" label="Phone">
-              <input id="ev-cphone" type="tel" className={input} value={contactPhone} onChange={(e) => setContactPhone(e.target.value)} />
-            </Field>
+        <Extra title="Contact person(s)" hint="Add one or more coordinators students can reach" defaultOpen={contacts.some((c) => c.name || c.email || c.phone)}>
+          <div className="space-y-4">
+            {contacts.map((c, i) => (
+              <div key={i} className="rounded-xl border border-white/10 bg-[#141414] p-3.5 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11.5px] font-bold uppercase tracking-wider text-white/50">
+                    Contact #{i + 1}
+                  </span>
+                  {contacts.length > 1 && (
+                    <button
+                      type="button"
+                      aria-label={`Remove contact ${i + 1}`}
+                      className={delBtn}
+                      onClick={() => setContacts(contacts.filter((_, j) => j !== i))}
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
+                <div className="grid sm:grid-cols-3 gap-3.5">
+                  <Field id={`ev-cname-${i}`} label="Name">
+                    <input
+                      id={`ev-cname-${i}`}
+                      className={input}
+                      placeholder="Coordinator name"
+                      value={c.name}
+                      onChange={(e) => setContacts(contacts.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))}
+                    />
+                  </Field>
+                  <Field id={`ev-cemail-${i}`} label="Email">
+                    <input
+                      id={`ev-cemail-${i}`}
+                      type="email"
+                      className={input}
+                      placeholder="email@college.edu"
+                      value={c.email}
+                      onChange={(e) => setContacts(contacts.map((x, j) => (j === i ? { ...x, email: e.target.value } : x)))}
+                    />
+                  </Field>
+                  <Field id={`ev-cphone-${i}`} label="Phone">
+                    <input
+                      id={`ev-cphone-${i}`}
+                      type="tel"
+                      className={input}
+                      placeholder="+91 98765 43210"
+                      value={c.phone}
+                      onChange={(e) => setContacts(contacts.map((x, j) => (j === i ? { ...x, phone: e.target.value } : x)))}
+                    />
+                  </Field>
+                </div>
+              </div>
+            ))}
+            <button
+              type="button"
+              className={addBtn}
+              onClick={() => setContacts([...contacts, { name: "", email: "", phone: "" }])}
+            >
+              <Plus className="w-4 h-4" /> Add another contact person
+            </button>
           </div>
         </Extra>
 

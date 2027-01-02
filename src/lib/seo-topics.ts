@@ -1,4 +1,5 @@
-import { seatsHidden } from "@/lib/event-flags";
+import { isEventExpired, seatsHidden } from "@/lib/event-flags";
+import { orderEventsForExplore } from "@/lib/event-order";
 import { EventStatus, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { campusFor } from "@/lib/campuses";
@@ -18,6 +19,7 @@ export interface Topic {
   h1: string;
   title: string;
   description: string;
+  keywords?: string[];
   intro: string;
   where: Prisma.EventWhereInput;
   /** Extra filter that needs the event's JSON details (Prisma can't express it cleanly) */
@@ -37,9 +39,19 @@ export const TOPICS: Topic[] = [
     slug: "mumbai",
     label: "Mumbai",
     h1: "College events in Mumbai",
-    title: "College Events in Mumbai — Fests, Hackathons & Competitions | CollegeEvent",
-    description: "Upcoming college fests, hackathons, dance and music competitions at Mumbai colleges. See dates and venues, and register free on CollegeEvent.",
-    intro: "Fests, hackathons, robotics contests and cultural competitions hosted by colleges across Mumbai. Every event below is posted by the organising college itself, with its real date, venue and registration details.",
+    title: "College Events in Mumbai — Student Events, Fests & Hackathons | CollegeEvent",
+    description:
+      "Upcoming Mumbai student events, college fests, hackathons, dance and music competitions at Mumbai colleges. See dates and venues, and register free on CollegeEvent.",
+    keywords: [
+      "events mumbai student",
+      "Mumbai student events",
+      "student events in Mumbai",
+      "college events in Mumbai",
+      "Mumbai college fests",
+      "hackathons in Mumbai",
+    ],
+    intro:
+      "Discover upcoming Mumbai student events, fests, hackathons, robotics contests and cultural competitions hosted by colleges across Mumbai. Every event below is posted by the organising college itself, with its real date, venue and registration details.",
     where: { location: { contains: "mumbai", mode: "insensitive" } },
   },
   {
@@ -125,10 +137,16 @@ export const getTopicEvents = cache(async function getTopicEvents(topic: Topic) 
       _count: { select: { registrations: { where: { status: { not: "CANCELLED" } } } } },
     },
   });
-  const events = (topic.filter ? rows.filter((e) => topic.filter!((e as { details?: unknown }).details)) : rows).map((e) => ({ ...e, hideSeats: seatsHidden((e as { details?: unknown }).details) }));
+  const events = orderEventsForExplore(
+    (topic.filter ? rows.filter((e) => topic.filter!((e as { details?: unknown }).details)) : rows).map((e) => ({
+      ...e,
+      hideSeats: seatsHidden((e as { details?: unknown }).details),
+    })),
+    "date",
+  );
   const now = Date.now();
-  const upcoming = events.filter((e) => e.status === EventStatus.PUBLISHED && e.date.getTime() >= now);
-  const past = events.filter((e) => !upcoming.includes(e)).reverse().slice(0, 6);
+  const upcoming = events.filter((e) => !isEventExpired(e, (e as { details?: unknown }).details, now));
+  const past = events.filter((e) => isEventExpired(e, (e as { details?: unknown }).details, now)).slice(0, 6);
   const colleges = new Set(events.map((e) => campusFor(e.organizer.organizerProfile?.college)?.name ?? e.organizer.name));
   return { upcoming, past, total: events.length, colleges: [...colleges] };
 });

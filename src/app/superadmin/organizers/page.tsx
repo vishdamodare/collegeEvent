@@ -14,12 +14,12 @@ export default async function OrganizersPage({ searchParams }: { searchParams: P
 
   const [rows, grouped, approvedColleges] = await Promise.all([
     prisma.organizerProfile.findMany({
-      where: active === "ALL" ? {} : { verificationStatus: active },
+      where: active === "ALL" ? { approvalTarget: "SUPER_ADMIN" } : { verificationStatus: active, approvalTarget: "SUPER_ADMIN" },
       orderBy: [{ createdAt: "desc" }],
       take: 200,
       include: { user: { select: { id: true, name: true, email: true, role: true, createdAt: true, _count: { select: { events: true } } } } },
     }),
-    prisma.organizerProfile.groupBy({ by: ["verificationStatus"], _count: true }),
+    prisma.organizerProfile.groupBy({ by: ["verificationStatus"], where: { approvalTarget: "SUPER_ADMIN" }, _count: true }),
     prisma.organizerProfile.findMany({ where: { verificationStatus: "APPROVED" }, select: { college: true } }),
   ]);
   const liveColleges = new Set(approvedColleges.map((c) => c.college.trim().toLowerCase()));

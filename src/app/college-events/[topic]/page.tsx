@@ -27,6 +27,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title: topic.title,
     description: topic.description,
+    ...(topic.keywords ? { keywords: topic.keywords } : {}),
     alternates: { canonical: path },
     // Too few events = thin page: keep it out of the index until real events exist
     robots: total >= MIN_EVENTS ? undefined : { index: false, follow: true },

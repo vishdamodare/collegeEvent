@@ -10,10 +10,7 @@ import {
   Loader2,
   Mail,
   Phone,
-  Plus,
   Save,
-  Sparkles,
-  X,
 } from "lucide-react";
 import { updateStudentProfile, type ProfileFormData } from "@/actions/profile";
 
@@ -33,24 +30,6 @@ interface ProfileFormProps {
     profileImage?: string;
   };
 }
-
-const INTEREST_SUGGESTIONS = [
-  "Coding",
-  "Hackathons",
-  "Music",
-  "Dance",
-  "Sports",
-  "AI/ML",
-  "Web Dev",
-  "Gaming",
-  "Robotics",
-  "Startups",
-  "Design",
-  "Photography",
-  "Writing",
-  "Debate",
-  "Quiz",
-];
 
 function SectionCard({
   icon: Icon,
@@ -89,9 +68,6 @@ export function ProfileForm({
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const initialInterests = initialData?.interests ?? [];
-  const [interests, setInterests] = useState<string[]>(initialInterests);
-  const [interestInput, setInterestInput] = useState("");
-  const [bioLength, setBioLength] = useState((initialData?.bio ?? "").length);
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
   const {
@@ -114,26 +90,11 @@ export function ProfileForm({
     },
   });
 
-  const interestsChanged =
-    interests.length !== initialInterests.length ||
-    interests.some((v, idx) => initialInterests[idx] !== v);
-  const hasChanges = isDirty || interestsChanged;
-
-  const addInterest = (interest: string) => {
-    const trimmed = interest.trim();
-    if (trimmed && !interests.includes(trimmed) && interests.length < 10) {
-      setInterests([...interests, trimmed]);
-      setInterestInput("");
-    }
-  };
-
-  const removeInterest = (interest: string) => {
-    setInterests(interests.filter((i) => i !== interest));
-  };
+  const hasChanges = isDirty;
 
   const onSubmit = (data: ProfileFormData) => {
     startTransition(async () => {
-      const payload = { ...data, interests };
+      const payload = { ...data, interests: initialInterests };
       const result = await updateStudentProfile(payload);
       if (result.error) {
         setMessage({ type: "error", text: result.error });
@@ -169,28 +130,17 @@ export function ProfileForm({
         title="Campus & Academic Info"
         subtitle="Used to pre-fill event registrations and match your campus."
       >
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <FormField label="Full Name" error={errors.name?.message}>
-            <input
-              suppressHydrationWarning
-              {...register("name", {
-                required: "Name is required",
-                minLength: { value: 2, message: "Name must be at least 2 characters" },
-              })}
-              className="form-input"
-              placeholder="Your full name"
-            />
-          </FormField>
-
-          <FormField label="Student ID / Roll No." error={errors.studentId?.message}>
-            <input
-              suppressHydrationWarning
-              {...register("studentId")}
-              className="form-input"
-              placeholder="Optional (e.g. 24IT104)"
-            />
-          </FormField>
-        </div>
+        <FormField label="Full Name" error={errors.name?.message}>
+          <input
+            suppressHydrationWarning
+            {...register("name", {
+              required: "Name is required",
+              minLength: { value: 2, message: "Name must be at least 2 characters" },
+            })}
+            className="form-input"
+            placeholder="Your full name"
+          />
+        </FormField>
 
         <FormField label="College / University" error={errors.college?.message}>
           <input
@@ -246,10 +196,10 @@ export function ProfileForm({
         </div>
       </SectionCard>
 
-      {/* 2. Contact & About */}
+      {/* 2. Contact Details */}
       <SectionCard
         icon={Phone}
-        title="Contact & About"
+        title="Contact Details"
         subtitle="Your account email receives QR passes and organizer updates."
       >
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -284,95 +234,6 @@ export function ProfileForm({
               placeholder="+91 98765 43210"
             />
           </FormField>
-        </div>
-
-        <div>
-          <div className="flex items-center justify-between mb-1.5">
-            <label className="text-xs font-semibold text-text-muted">Short Bio</label>
-            <span className="text-[11px] text-text-faint tabular-nums">
-              {bioLength}/500
-            </span>
-          </div>
-          <textarea
-            suppressHydrationWarning
-            {...register("bio", {
-              maxLength: { value: 500, message: "Bio must be under 500 characters" },
-              onChange: (e) => setBioLength(e.target.value.length),
-            })}
-            className="form-input min-h-[88px] resize-none"
-            placeholder="Share your skills, hackathon stack, or what kind of fests you're exploring…"
-          />
-          {errors.bio?.message && (
-            <p className="text-xs text-red-400 mt-1">{errors.bio.message}</p>
-          )}
-        </div>
-      </SectionCard>
-
-      {/* 3. Interests */}
-      <SectionCard
-        icon={Sparkles}
-        title={`Event Interests (${interests.length}/10)`}
-        subtitle="Helps tailor your Explore feed and event picks."
-      >
-        {interests.length > 0 && (
-          <div className="flex flex-wrap gap-2">
-            {interests.map((interest) => (
-              <span
-                key={interest}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-lime/12 border border-lime/25 text-lime text-xs font-semibold"
-              >
-                {interest}
-                <button
-                  type="button"
-                  aria-label={`Remove ${interest}`}
-                  onClick={() => removeInterest(interest)}
-                  className="hover:opacity-70 transition-opacity cursor-pointer"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              </span>
-            ))}
-          </div>
-        )}
-
-        <div className="flex gap-2">
-          <input
-            suppressHydrationWarning
-            value={interestInput}
-            onChange={(e) => setInterestInput(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                addInterest(interestInput);
-              }
-            }}
-            className="form-input flex-1"
-            placeholder="Type a topic (e.g. Cybersecurity) and press Enter"
-          />
-          <button
-            suppressHydrationWarning
-            type="button"
-            onClick={() => addInterest(interestInput)}
-            aria-label="Add interest"
-            className="px-4 rounded-xl bg-bg-elevated border border-border text-text-main hover:border-lime/40 hover:text-lime transition-colors cursor-pointer shrink-0"
-          >
-            <Plus className="w-4 h-4" />
-          </button>
-        </div>
-
-        <div className="flex flex-wrap gap-1.5">
-          {INTEREST_SUGGESTIONS.filter((s) => !interests.includes(s))
-            .slice(0, 9)
-            .map((s) => (
-              <button
-                key={s}
-                type="button"
-                onClick={() => addInterest(s)}
-                className="px-2.5 py-1 rounded-full text-[11.5px] font-medium text-text-muted bg-bg-elevated border border-border hover:border-border-bright hover:text-text-main transition-colors cursor-pointer"
-              >
-                + {s}
-              </button>
-            ))}
         </div>
       </SectionCard>
 

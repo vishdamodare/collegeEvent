@@ -1,16 +1,31 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Bookmark, CalendarDays, CheckCircle2, LayoutGrid, List, MapPin, Search, Tag, Users, X } from "lucide-react";
-import { motion, useInView, useReducedMotion, useScroll, useSpring } from "framer-motion";
 import { toast } from "sonner";
+
+const subscribeNoop = () => () => {};
+function usePrefersReducedMotion(): boolean {
+  return useSyncExternalStore(
+    (cb) => {
+      if (typeof window === "undefined") return subscribeNoop();
+      const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+      mq.addEventListener("change", cb);
+      return () => mq.removeEventListener("change", cb);
+    },
+    () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+    () => false,
+  );
+}
 import type { Event } from "@/types";
 import { SaveButton } from "@/components/shared/SaveButton";
 import { CategoryIcon } from "@/components/shared/CategoryIcon";
 import { AdaptiveEventImage } from "@/components/events/AdaptiveEventImage";
+import { SantaHat, SnowCap } from "@/components/shared/ChristmasIcons";
+import { useNewYearState } from "@/lib/use-new-year-state";
 
 export interface DiscoveryCategory {
   name: string;
@@ -184,9 +199,30 @@ export function Schedule({
 }: ScheduleProps) {
   const [viewMode, setViewMode] = useState<"grid" | "timeline">("grid");
   const [showAllEvents, setShowAllEvents] = useState(false);
-  const reduce = useReducedMotion();
+  const reduce = usePrefersReducedMotion();
+  const { unlocked: isNewYear } = useNewYearState();
 
-  if (totalEventsCount === 0) return null;
+  if (totalEventsCount === 0) {
+    return (
+      <section id="schedule" className="py-16 sm:py-24 px-5 sm:px-10 max-w-[1360px] mx-auto">
+        <div className="rounded-3xl border border-dashed border-[var(--color-border-bright)] bg-[var(--color-card)] px-6 py-12 text-center">
+          <CalendarDays className="w-9 h-9 mx-auto text-[var(--color-text-faint)] mb-3" aria-hidden />
+          <h2 className="text-[22px] font-bold">No upcoming events right now</h2>
+          <p className="mt-1.5 text-[14.5px] text-[var(--color-text-muted)] max-w-md mx-auto">
+            New college fests, hackathons, and workshops are added regularly. You can explore previous events in our archive.
+          </p>
+          <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+            <Link href="/events/past" className="btn btn-primary !py-2.5 !px-5 !text-[14px]">
+              Explore Past Events Archive
+            </Link>
+            <Link href="/events" className="btn btn-glass !py-2.5 !px-5 !text-[14px]">
+              Browse All Events
+            </Link>
+          </div>
+        </div>
+      </section>
+    );
+  }
 
   const liveCategories = categories.filter((c) => !c.count.startsWith("0 "));
   const hasActiveFilters = Boolean(selectedCategory || onlyFree || onlyTeam || onlyThisWeek || searchQuery.trim());
@@ -202,24 +238,42 @@ export function Schedule({
   return (
     <section id="events" className="pt-2 sm:pt-6 pb-10 sm:pb-16">
       <div className="max-w-[1360px] mx-auto px-4 sm:px-10">
-        {/* Google-Search-Style Horizontal Underline Category Tabs */}
-        <div className="md:sticky md:top-[69px] z-[40] -mx-4 px-4 sm:mx-0 sm:px-0 bg-[color-mix(in_srgb,var(--color-background)_95%,transparent)] md:backdrop-blur-md">
+        {/* Category Filter Bar: underline tabs before midnight, tactile pill chips after */}
+        <div
+          className={
+            isNewYear
+              ? "md:sticky md:top-[69px] z-[40] -mx-4 px-4 sm:mx-0 sm:px-0 py-2 bg-[color-mix(in_srgb,var(--color-background)_92%,transparent)] md:backdrop-blur-md border-b border-[var(--color-border)]/70"
+              : "md:sticky md:top-[69px] z-[40] -mx-4 px-4 sm:mx-0 sm:px-0 bg-[color-mix(in_srgb,var(--color-background)_95%,transparent)] md:backdrop-blur-md"
+          }
+        >
           <div
             role="group"
             aria-label="Filter events by category"
-            className="-mx-4 px-4 sm:mx-0 sm:px-0 flex items-center gap-5 sm:gap-6 overflow-x-auto scrollbar-hide overscroll-x-contain border-b border-[var(--color-border)] [mask-image:linear-gradient(to_right,#000_92%,transparent)] sm:[mask-image:none]"
+            className={
+              isNewYear
+                ? "-mx-4 px-4 sm:mx-0 sm:px-0 flex items-center gap-2 overflow-x-auto scrollbar-hide overscroll-x-contain py-1"
+                : "-mx-4 px-4 sm:mx-0 sm:px-0 flex items-center gap-5 sm:gap-6 overflow-x-auto scrollbar-hide overscroll-x-contain border-b border-[var(--color-border)] [mask-image:linear-gradient(to_right,#000_92%,transparent)] sm:[mask-image:none]"
+            }
           >
             <button
               type="button"
               aria-pressed={selectedCategory === ""}
               onClick={() => onSelectCategory("")}
-              className={`relative shrink-0 py-3 text-[14px] font-semibold transition-colors cursor-pointer touch-manipulation ${
-                selectedCategory === ""
-                  ? "text-[var(--color-text-main)] after:absolute after:inset-x-0 after:bottom-0 after:h-[2.5px] after:rounded-full after:bg-[var(--color-lime)]"
-                  : "text-[var(--color-text-muted)] hover:text-[var(--color-text-main)]"
-              }`}
+              className={
+                isNewYear
+                  ? `shrink-0 px-4 py-2 rounded-full text-[13px] sm:text-[13.5px] font-bold border transition-all duration-200 cursor-pointer touch-manipulation ${
+                      selectedCategory === ""
+                        ? "bg-[var(--color-lime)] text-[#070913] [[data-theme=light]_&]:text-white border-[var(--color-lime)] shadow-[0_6px_18px_-6px_rgba(var(--lime-rgb),0.48)]"
+                        : "bg-[var(--color-card)] border-[var(--color-border)] text-[var(--color-text-muted)] hover:border-[var(--color-lime)]/45 hover:text-[var(--color-text-main)] hover:bg-[var(--color-card-hover)]"
+                    }`
+                  : `relative shrink-0 py-3 text-[14px] font-semibold transition-colors cursor-pointer touch-manipulation ${
+                      selectedCategory === ""
+                        ? "text-[var(--color-text-main)] after:absolute after:inset-x-0 after:bottom-0 after:h-[2.5px] after:rounded-full after:bg-[var(--color-lime)]"
+                        : "text-[var(--color-text-muted)] hover:text-[var(--color-text-main)]"
+                    }`
+              }
             >
-              All
+              {isNewYear ? "All Events" : "All"}
             </button>
             {liveCategories.map((cat) => {
               const active = selectedCategory === cat.slug;
@@ -229,13 +283,24 @@ export function Schedule({
                   type="button"
                   aria-pressed={active}
                   onClick={() => onSelectCategory(active ? "" : cat.slug)}
-                  className={`relative shrink-0 py-3 inline-flex items-center gap-1.5 text-[14px] font-semibold transition-colors cursor-pointer touch-manipulation ${
-                    active
-                      ? "text-[var(--color-text-main)] after:absolute after:inset-x-0 after:bottom-0 after:h-[2.5px] after:rounded-full after:bg-[var(--color-lime)]"
-                      : "text-[var(--color-text-muted)] hover:text-[var(--color-text-main)]"
-                  }`}
+                  className={
+                    isNewYear
+                      ? `shrink-0 px-3.5 py-2 rounded-full inline-flex items-center gap-2 text-[13px] sm:text-[13.5px] font-semibold border transition-all duration-200 cursor-pointer touch-manipulation ${
+                          active
+                            ? "bg-[var(--color-lime)] text-[#070913] [[data-theme=light]_&]:text-white border-[var(--color-lime)] shadow-[0_6px_18px_-6px_rgba(var(--lime-rgb),0.48)]"
+                            : "bg-[var(--color-card)] border-[var(--color-border)] text-[var(--color-text-muted)] hover:border-[var(--color-lime)]/45 hover:text-[var(--color-text-main)] hover:bg-[var(--color-card-hover)]"
+                        }`
+                      : `relative shrink-0 py-3 inline-flex items-center gap-1.5 text-[14px] font-semibold transition-colors cursor-pointer touch-manipulation ${
+                          active
+                            ? "text-[var(--color-text-main)] after:absolute after:inset-x-0 after:bottom-0 after:h-[2.5px] after:rounded-full after:bg-[var(--color-lime)]"
+                            : "text-[var(--color-text-muted)] hover:text-[var(--color-text-main)]"
+                        }`
+                  }
                 >
-                  <CategoryIcon slug={cat.slug} className="w-3.5 h-3.5 shrink-0" />
+                  <CategoryIcon
+                    slug={cat.slug}
+                    className={`w-3.5 h-3.5 shrink-0 ${isNewYear && !active ? "text-[var(--color-lime)] opacity-85" : ""}`}
+                  />
                   <span>{cat.name}</span>
                 </button>
               );
@@ -378,13 +443,11 @@ export function Schedule({
                 const collegeInitial = (event.college || "C").charAt(0).toUpperCase();
 
                 return (
-                  <motion.article
+                  <article
                     key={event.id}
-                    whileHover={reduce ? undefined : { y: -4, scale: 1.015 }}
-                    whileTap={reduce ? undefined : { scale: 0.985 }}
-                    transition={{ type: "spring", stiffness: 380, damping: 24 }}
-                    className="xmas-card-accent group relative rounded-2xl border border-[var(--color-border)] bg-[var(--color-card)] p-3.5 transition-colors hover:border-[var(--color-lime)]/55 hover:bg-[var(--color-card-hover)] hover:!shadow-[0_18px_40px_-14px_rgba(var(--lime-rgb),0.22),0_12px_28px_-14px_rgba(10,16,36,0.22)] active:bg-[var(--color-card-hover)]"
+                    className={`${isNewYear ? "ny-card-accent" : "xmas-card-accent"} group relative overflow-hidden rounded-2xl border border-[var(--color-border)] bg-[var(--color-card)] p-3.5 pt-4 transition-all duration-200 hover:-translate-y-1 hover:scale-[1.015] active:scale-[0.985] motion-reduce:transform-none hover:border-[var(--color-lime)]/55 hover:bg-[var(--color-card-hover)] hover:!shadow-[0_18px_40px_-14px_rgba(var(--lime-rgb),0.22),0_12px_28px_-14px_rgba(10,16,36,0.22)] active:bg-[var(--color-card-hover)]`}
                   >
+                    {!isNewYear && <SnowCap className="absolute top-0 inset-x-0 z-[3]" />}
                     {/* Google-style Source Line (College + Date) */}
                     <div className="flex items-center justify-between gap-2 mb-2">
                       <div className="flex items-center gap-2 min-w-0">
@@ -446,19 +509,24 @@ export function Schedule({
                         </div>
                       </div>
 
-                      <div className="relative w-[84px] h-[84px] rounded-xl overflow-hidden bg-[var(--color-bg-elevated)] shrink-0 border border-[var(--color-border)]">
-                        {event.img ? (
-                          <AdaptiveEventImage
-                            src={event.img}
-                            alt={event.title}
-                            sizes="84px"
-                            coverClassName="transition-transform duration-300 group-hover:scale-105"
-                          />
-                        ) : (
-                          <div className="w-full h-full flex items-center justify-center">
-                            <CalendarDays className="w-6 h-6 text-[var(--color-text-faint)]" aria-hidden />
-                          </div>
+                      <div className="relative shrink-0">
+                        {!isNewYear && (
+                          <SantaHat className="w-5 h-4 absolute -top-2 -right-1.5 rotate-12 z-[4] drop-shadow-[0_2px_4px_rgba(0,0,0,0.3)]" />
                         )}
+                        <div className="relative w-[84px] h-[84px] rounded-xl overflow-hidden bg-[var(--color-bg-elevated)] border border-[var(--color-border)]">
+                          {event.img ? (
+                            <AdaptiveEventImage
+                              src={event.img}
+                              alt={event.title}
+                              sizes="84px"
+                              coverClassName="transition-transform duration-300 group-hover:scale-105"
+                            />
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center">
+                              <CalendarDays className="w-6 h-6 text-[var(--color-text-faint)]" aria-hidden />
+                            </div>
+                          )}
+                        </div>
                       </div>
                     </div>
 
@@ -470,7 +538,7 @@ export function Schedule({
                         <EventActionPill event={event} soldOut={soldOut} onOpenRegister={onOpenRegister} compact />
                       </div>
                     </div>
-                  </motion.article>
+                  </article>
                 );
               })}
             </div>
@@ -482,13 +550,11 @@ export function Schedule({
                 const { soldOut, text: seatText, tone: seatTone } = getSeatMeta(event);
 
                 return (
-                  <motion.article
+                  <article
                     key={event.id}
-                    whileHover={reduce ? undefined : { y: -5, scale: 1.015 }}
-                    whileTap={reduce ? undefined : { scale: 0.99 }}
-                    transition={{ type: "spring", stiffness: 360, damping: 24 }}
-                    className="xmas-card-accent group relative flex flex-col rounded-2xl border border-[var(--color-border)] bg-[var(--color-card)] overflow-hidden hover:border-[var(--color-lime)]/55 hover:bg-[var(--color-card-hover)] hover:!shadow-[0_22px_48px_-16px_rgba(var(--lime-rgb),0.22),0_14px_32px_-16px_rgba(10,16,36,0.28)] transition-colors"
+                    className={`${isNewYear ? "ny-card-accent" : "xmas-card-accent"} group relative flex flex-col rounded-2xl border border-[var(--color-border)] bg-[var(--color-card)] overflow-hidden hover:border-[var(--color-lime)]/55 hover:bg-[var(--color-card-hover)] hover:-translate-y-1 hover:scale-[1.015] active:scale-[0.99] motion-reduce:transform-none hover:!shadow-[0_22px_48px_-16px_rgba(var(--lime-rgb),0.22),0_14px_32px_-16px_rgba(10,16,36,0.28)] transition-all duration-200`}
                   >
+                    {!isNewYear && <SnowCap className="absolute top-0 inset-x-0 z-[3]" />}
                     <div className="relative aspect-[16/9] bg-[var(--color-bg-elevated)] overflow-hidden">
                       {event.img ? (
                         <AdaptiveEventImage
@@ -561,7 +627,7 @@ export function Schedule({
                         <EventActionPill event={event} soldOut={soldOut} onOpenRegister={onOpenRegister} />
                       </div>
                     </div>
-                  </motion.article>
+                  </article>
                 );
               })}
             </div>
@@ -612,15 +678,46 @@ function TimelineView({
   onOpenRegister: (eventId: string) => void;
 }) {
   const listRef = useRef<HTMLOListElement>(null);
-  const reduce = useReducedMotion();
-  const { scrollYProgress } = useScroll({ target: listRef, offset: ["start 65%", "end 60%"] });
-  const fill = useSpring(scrollYProgress, { stiffness: 120, damping: 26, mass: 0.4 });
+  const barRef = useRef<HTMLDivElement>(null);
+  const reduce = usePrefersReducedMotion();
   const days = groupByDay(events);
+
+  useEffect(() => {
+    if (reduce) return;
+    let raf = 0;
+    const update = () => {
+      raf = 0;
+      const el = listRef.current;
+      const bar = barRef.current;
+      if (!el || !bar) return;
+      const rect = el.getBoundingClientRect();
+      const vh = window.innerHeight;
+      const start = vh * 0.65;
+      const end = vh * 0.6;
+      const total = rect.height - (start - end);
+      const raw = total > 0 ? (start - rect.top) / total : 0;
+      const clamped = Math.max(0, Math.min(1, raw));
+      bar.style.transform = `scaleY(${clamped})`;
+    };
+    const onScroll = () => {
+      if (!raf) raf = requestAnimationFrame(update);
+    };
+    update();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      if (raf) cancelAnimationFrame(raf);
+      window.removeEventListener("scroll", onScroll);
+    };
+  }, [reduce]);
 
   return (
     <ol ref={listRef} className="relative mt-3">
       <div aria-hidden className="absolute left-[5px] md:left-[172px] top-[18px] bottom-[18px] w-px bg-[var(--color-border-bright)]">
-        <motion.div className="absolute inset-0 origin-top bg-[var(--color-lime)]" style={{ scaleY: reduce ? 1 : fill }} />
+        <div
+          ref={barRef}
+          className="absolute inset-0 origin-top bg-[var(--color-lime)] transition-transform duration-150 ease-out"
+          style={{ transform: reduce ? "scaleY(1)" : "scaleY(0)" }}
+        />
       </div>
 
       {days.map((day, dayIndex) => (
@@ -658,7 +755,24 @@ function Day({
 }) {
   const { month, day } = splitDate(date);
   const ref = useRef<HTMLLIElement>(null);
-  const reached = useInView(ref, { margin: "0px 0px -40% 0px", once: true });
+  const [reached, setReached] = useState(false);
+
+  useEffect(() => {
+    if (reduce || reached) return;
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const obs = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          setReached(true);
+          obs.disconnect();
+        }
+      },
+      { rootMargin: "0px 0px -40% 0px" },
+    );
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, [reduce, reached]);
 
   return (
     <li ref={ref} className="relative pl-7 md:pl-0 md:grid md:grid-cols-[132px_minmax(0,1fr)] md:gap-10 pb-10 last:pb-0">
@@ -675,7 +789,7 @@ function Day({
       </div>
 
       <div className="md:pl-10 space-y-3 overflow-x-clip">
-        {events.map((event, i) => {
+        {events.map((event) => {
           const eventHref = event.slug ? `/events/${event.slug}` : null;
           const rowInner = (
             <>
@@ -712,15 +826,9 @@ function Day({
           );
 
           return (
-            <motion.div
+            <div
               key={event.id}
-              initial={reduce ? false : { opacity: 0, x: 24 }}
-              whileInView={{ opacity: 1, x: 0 }}
-              whileHover={reduce ? undefined : { y: -3, scale: 1.01 }}
-              whileTap={reduce ? undefined : { scale: 0.99 }}
-              viewport={{ once: true, margin: "0px 0px -12% 0px" }}
-              transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1], delay: Math.min(i, 3) * 0.06 }}
-              className="group w-full flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-5 p-3 sm:p-4 rounded-2xl border border-[var(--color-border)] bg-[var(--color-card)] hover:border-[var(--color-lime)]/55 hover:bg-[var(--color-card-hover)] hover:!shadow-[0_16px_36px_-14px_rgba(var(--lime-rgb),0.2),0_10px_24px_-14px_rgba(10,16,36,0.2)] transition-colors"
+              className="group w-full flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-5 p-3 sm:p-4 rounded-2xl border border-[var(--color-border)] bg-[var(--color-card)] hover:border-[var(--color-lime)]/55 hover:bg-[var(--color-card-hover)] hover:-translate-y-0.5 hover:scale-[1.01] active:scale-[0.99] motion-reduce:transform-none hover:!shadow-[0_16px_36px_-14px_rgba(var(--lime-rgb),0.2),0_10px_24px_-14px_rgba(10,16,36,0.2)] transition-all duration-200"
               data-day={dayIndex}
             >
               {eventHref ? (
@@ -769,7 +877,7 @@ function Day({
                   </button>
                 )}
               </div>
-            </motion.div>
+            </div>
           );
         })}
       </div>

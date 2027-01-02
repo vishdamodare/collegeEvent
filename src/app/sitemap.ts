@@ -16,7 +16,7 @@ export const revalidate = 3600;
  */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // A cold/unreachable DB must not fail the build or the route: fall back to static URLs only
-  const [events, organizers, topics, campusList] = await Promise.all([
+  const [events, organizers, topics, campusList, communities] = await Promise.all([
     prisma.event.findMany({
       where: { status: { in: [EventStatus.PUBLISHED, EventStatus.COMPLETED] } },
       select: { slug: true, updatedAt: true },
@@ -25,9 +25,20 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     prisma.organizerProfile.findMany({ select: { college: true, updatedAt: true } }),
     indexableTopics(),
     allCampuses(),
+    prisma.community.findMany({
+      where: { visibility: { not: "PRIVATE" } },
+      select: { slug: true, updatedAt: true },
+      orderBy: { memberCount: "desc" },
+    }),
   ]).catch((err) => {
     console.error("sitemap: DB unavailable, serving static URLs only:", err);
-    return [[], [], [], []] as [{ slug: string; updatedAt: Date }[], { college: string | null; updatedAt: Date }[], Awaited<ReturnType<typeof indexableTopics>>, Awaited<ReturnType<typeof allCampuses>>];
+    return [[], [], [], [], []] as [
+      { slug: string; updatedAt: Date }[],
+      { college: string | null; updatedAt: Date }[],
+      Awaited<ReturnType<typeof indexableTopics>>,
+      Awaited<ReturnType<typeof allCampuses>>,
+      { slug: string; updatedAt: Date }[],
+    ];
   });
 
   // Same mapping the /colleges pages use (free-typed college names -> curated campus slugs)
@@ -41,9 +52,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   return [
     { url: absoluteUrl("/"), lastModified: latestEvent, changeFrequency: "daily", priority: 1 },
     { url: absoluteUrl("/events"), lastModified: latestEvent, changeFrequency: "daily", priority: 0.9 },
+    { url: absoluteUrl("/communities"), changeFrequency: "daily", priority: 0.85 },
+    { url: absoluteUrl("/events/past"), lastModified: latestEvent, changeFrequency: "daily", priority: 0.7 },
     { url: absoluteUrl("/colleges"), changeFrequency: "weekly", priority: 0.7 },
     ...topics.map((t) => ({ url: absoluteUrl(`/college-events/${t.slug}`), lastModified: latestEvent, changeFrequency: "daily" as const, priority: 0.8 })),
     ...events.map((e) => ({ url: absoluteUrl(`/events/${e.slug}`), lastModified: e.updatedAt, changeFrequency: "weekly" as const, priority: 0.8 })),
+    ...communities.map((c) => ({ url: absoluteUrl(`/communities/${c.slug}`), lastModified: c.updatedAt, changeFrequency: "weekly" as const, priority: 0.75 })),
     ...[...campuses].map(([slug, lastModified]) => ({ url: absoluteUrl(`/colleges/${slug}`), lastModified, changeFrequency: "weekly" as const, priority: 0.6 })),
   ];
 }
